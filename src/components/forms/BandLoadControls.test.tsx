@@ -119,7 +119,7 @@ describe('BandLoadControls — asking for a load where nothing prescribed one', 
 
     expect(body()).toContain('Target effective load')
     // Seeded from the load on screen rather than from a prescription nobody set.
-    expect(screen.getByRole('button', { name: /^Edit target effective load,/ }).textContent).toBe('141')
+    expect(screen.getByRole('textbox', { name: 'target effective load' })).toHaveValue('141')
 
     fireEvent.click(screen.getByLabelText('Increase target effective load'))
     fireEvent.click(screen.getByText('USE SUGGESTED LOAD'))

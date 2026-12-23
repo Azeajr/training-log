@@ -1,3 +1,9 @@
+import {
+  Calendar, CalendarDay, CalendarGrid, CalendarHeading, CalendarNext, CalendarPrevious,
+  CalendarWeekday, CalendarWeekdays, CalendarWeeks,
+} from '@ui-sdk/solid/calendar'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import { createSignal, createMemo, createEffect, onSettled, For, Show, untrack } from 'solid-js'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { db } from '../db/index'
@@ -17,25 +23,25 @@ import AsyncErrorBox from '../components/ui/AsyncErrorBox'
 import ExerciseHistoryModal from '../components/modals/ExerciseHistoryModal'
 import { gapsForSession } from '../store/save-failure-store'
 import { createAsyncRead } from '../lib/async-read'
+import Button from '../components/ui/Button'
+import ChoiceChips from '../components/ui/ChoiceChips'
+import Fold from '../components/ui/Fold'
+import FoldGlyph from '../components/ui/FoldGlyph'
+import ToggleChip from '../components/ui/ToggleChip'
+
+const MONTH_BUTTON = 'min-h-11 min-w-11 text-muted hover:text-text text-sm font-mono'
 
 type ViewMode = 'lift' | 'date' | 'calendar' | 'records'
 
 const dateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
+const longDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' })
 
-const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1)
-
-const monthLabel = (d: Date) =>
-  d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-
-const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-
-interface CalendarCell {
-  date: Date
-  isCurrentMonth: boolean
-  sessions: Session[]
+/** The local midnight an ISO calendar date names. */
+const dateOf = (iso: string) => {
+  const [year, month, day = 1] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day)
 }
 
 const HISTORY_LIFT_KEY = 'history-lift'
@@ -182,8 +188,20 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
     setActive(a => (a && a.x === p.x && a.y === p.y ? null : { x: p.x, y: p.y, label, color }))
   }
 
+  const range = (name: string, points: ChartPoint[]) => points.length < 2 ? null
+    : `${name} from ${points[0].weight} to ${points[points.length - 1].weight} lb`
+  const summary = () => [range('Training max', props.primary), range('estimated 1RM', props.secondary ?? [])]
+    .filter(Boolean).join(', ') + `, ${dateLabel(minDate())} to ${dateLabel(maxDate())}`
+
+  const [showData, setShowData] = createSignal(false)
+  const readings = createMemo(() => [
+    ...props.primary.map(p => ({ ...p, of: 'TM' })),
+    ...(props.secondary ?? []).map(p => ({ ...p, of: 'est. 1RM' })),
+  ].toSorted((a, b) => b.date.getTime() - a.date.getTime()))
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} class="w-full h-40 select-none">
+    <>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary()} class="w-full h-40 select-none">
       <line x1={PAD_LEFT} y1={PAD_TOP} x2={PAD_LEFT} y2={PAD_TOP + plotH} stroke="var(--color-border-dim)" stroke-width="0.5" />
       <line x1={PAD_LEFT} y1={PAD_TOP + plotH} x2={W - PAD_RIGHT} y2={PAD_TOP + plotH} stroke="var(--color-border-dim)" stroke-width="0.5" />
 
@@ -238,6 +256,31 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
         }}
       </Show>
     </svg>
+    <Fold
+      open={showData()}
+      onOpenChange={setShowData}
+      unmount
+      triggerClass="flex items-center gap-2 min-h-8 pointer-coarse:min-h-11 text-faint text-xs tracking-widest hover:text-accent"
+      trigger="chart data"
+    >
+      <table class="w-full text-xs text-text-dim">
+        <thead class="text-muted text-left uppercase tracking-widest">
+          <tr><th scope="col" class="font-normal py-1">Date</th><th scope="col" class="font-normal">Kind</th><th scope="col" class="font-normal text-right">lb</th></tr>
+        </thead>
+        <tbody>
+          <For each={readings()} keyed={false}>
+            {r => (
+              <tr class="border-t border-border-dim">
+                <th scope="row" class="font-normal text-left py-1">{dateLabel(r().date.getTime())}</th>
+                <td>{r().of}</td>
+                <td class="text-right">{r().weight}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </Fold>
+    </>
   )
 }
 
@@ -258,49 +301,44 @@ function HistorySessionRow(props: {
     ? estimated1RM(props.row.amrapWeight, props.row.amrapReps, settings.highRepDiscount).toFixed(1)
     : null
 
-  const panelId = () => `session-detail-${sid()}`
   // Sets this session logged that the database refused. Without this the only
   // trace of a failed save was a 2.5s toast at the time; the row would look
   // complete forever after.
   const gaps = () => gapsForSession(sid())
 
   return (
-    <div>
-      <button
-        onClick={() => props.onExpand(sid())}
-        aria-expanded={`${props.expanded}`}
-        aria-controls={panelId()}
-        class="w-full text-left border border-border px-3 py-2 text-sm flex justify-between hover:border-muted"
-      >
+    <Collapsible open={props.expanded} onOpenChange={() => props.onExpand(sid())} class="mb-1">
+      <CollapsibleTrigger class="w-full text-left border border-border px-3 py-2 min-h-11 text-sm flex items-center justify-between hover:border-muted">
         {/* Date carries the header weight (text-text semibold) and the week
             badge the accent, mirroring LiftHistoryModal's date header. The
             ▸/▾ fold glyph is the house fold/unfold idiom (see atlas below). */}
         <span class="text-text font-semibold">
-          <span class="text-muted font-normal mr-1">{props.expanded ? '▾' : '▸'}</span>
+          <FoldGlyph expanded={props.expanded} class="text-muted font-normal mr-1" />
           {dateStr()}
         </span>
         <span class="text-text">
           {props.row.liftName}
           <WeekBadge week={props.row.session.week} short />
           <Show when={gaps().length > 0}>
-            <span class="text-danger ml-2" title="Some sets failed to save">!</span>
+            <span class="text-danger ml-2"><span aria-hidden="true">!</span><span class="sr-only">, some sets failed to save</span></span>
           </Show>
         </span>
         <span class="text-muted">
           {/* A PR was previously a 5s toast and nothing else — the log kept no
               trace of the best moments in it. */}
           <Show when={props.isPr}>
-            <span class="text-warn mr-2 tracking-widest" title="Personal record when logged">PR</span>
+            <span class="text-warn mr-2 tracking-widest"><span aria-hidden="true">PR</span><span class="sr-only">personal record when logged,</span></span>
           </Show>
           {props.row.amrapWeight && props.row.amrapReps ? `${props.row.amrapWeight}×${props.row.amrapReps} ~ ${e1rm()}lb` : ''}
         </span>
-      </button>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
       <Show when={props.expanded ? props.detail : null}>
         {detail => (
-          <div id={panelId()} class="border border-t-0 border-border px-3 py-2 text-xs text-text-dim space-y-1">
+          <div class="border border-t-0 border-border px-3 py-2 text-xs text-text-dim space-y-1">
             <Show when={gaps().length > 0}>
               <div class="border border-danger px-2 py-1.5 mb-2">
-                <div class="text-danger uppercase tracking-widest text-[10px] mb-1">
+                <div class="text-danger uppercase tracking-widest text-[0.625rem] mb-1">
                   {gaps().length} set{gaps().length === 1 ? '' : 's'} failed to save
                 </div>
                 <For each={gaps()}>
@@ -315,12 +353,12 @@ function HistorySessionRow(props: {
                   ←  back to parent screen (HistoryEdit)
                   ‹ › page through siblings (calendar months, below)
                   ▸ ▾ fold/unfold in place (CollapsibleSection) */}
-              <button
+              <Button
                 onClick={() => navigate(`/history/${sid()}/edit`)}
                 class="text-xs text-muted hover:text-accent font-mono tracking-widest"
               >
                 EDIT →
-              </button>
+              </Button>
             </div>
             <LiftSetsByType sets={detail().sets} e1rm={e1rm()} liftNames={props.liftNames} />
             <Show when={detail().accessorySets.length > 0 || detail().notesByExercise.size > 0}>
@@ -348,7 +386,8 @@ function HistorySessionRow(props: {
           </div>
         )}
       </Show>
-    </div>
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 
@@ -377,14 +416,14 @@ export default function History() {
   const [expanded, setExpanded] = createSignal<number | null>(null)
   const [detail, setDetail] = createSignal<Detail | null>(null)
 
-  const [calendarMonth, setCalendarMonth] = createSignal(startOfMonth(new Date()))
+  const [calendarMonth, setCalendarMonth] = createSignal(dateKey(new Date()).slice(0, 7))
   const [monthSessions, setMonthSessions] = createSignal<Session[]>([])
-  const [selectedDay, setSelectedDay] = createSignal<Date | null>(null)
+  const [selectedDay, setSelectedDay] = createSignal<string | null>(null)
   const [selectedDayRows, setSelectedDayRows] = createSignal<SessionRow[]>([])
 
   const e1rmHistory = createMemo<ChartPoint[]>(() =>
-    [...sessions()]
-      .reverse()
+    sessions()
+      .toReversed()
       .filter(r => r.amrapWeight != null && r.amrapReps != null)
       .map(r => ({
         date: new Date(r.session.date),
@@ -447,26 +486,19 @@ export default function History() {
 
   createEffect(() => ({ day: selectedDay(), inMonth: monthSessions(), all: lifts() }), ({ day, inMonth, all }) => {
     if (!day) { setSelectedDayRows([]); return }
-    const k = dateKey(day)
-    const ds = inMonth.filter(s => dateKey(new Date(s.date)) === k)
+    const ds = inMonth.filter(s => dateKey(new Date(s.date)) === day)
     // Keyed on the day it was built for: a slow build for day A used to land
     // under day B and present A's sessions as B's (F20).
     void buildRows(ds, all)
       .then(rows => {
-        const now = selectedDay()
-        if (now && dateKey(now) === k) setSelectedDayRows(rows)
+        if (selectedDay() === day) setSelectedDayRows(rows)
       })
       .catch(() => setSelectedDayRows([]))
   })
 
-  const loadMonth = async (month: Date, isCurrent: () => boolean) => {
-    const start = startOfMonth(month)
-    const end = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59, 999)
+  const loadMonth = async (month: string, isCurrent: () => boolean) => {
     const all = await db.sessions
-      .filter(s => {
-        const d = new Date(s.date)
-        return d >= start && d <= end && s.status === 'completed'
-      })
+      .filter(s => s.status === 'completed' && dateKey(new Date(s.date)).startsWith(month))
       .toArray()
     // A late month read used to erase the selected month's badges by writing
     // the previous month's sessions over them (F20).
@@ -475,47 +507,25 @@ export default function History() {
     setSelectedDay(null)
   }
 
-  const calendarCells = createMemo<CalendarCell[]>(() => {
-    const month = calendarMonth()
-    const first = startOfMonth(month)
-    const startDow = first.getDay()
-    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-    const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7
-
-    const byDay = new Map<string, Session[]>()
+  const sessionsPerDay = createMemo(() => {
+    const perDay = new Map<string, number>()
     for (const s of monthSessions()) {
-      const k = dateKey(new Date(s.date))
-      const arr = byDay.get(k) ?? []
-      arr.push(s)
-      byDay.set(k, arr)
+      const day = dateKey(new Date(s.date))
+      perDay.set(day, (perDay.get(day) ?? 0) + 1)
     }
-
-    const cells: CalendarCell[] = []
-    for (let i = 0; i < totalCells; i++) {
-      const dayNum = i - startDow + 1
-      const date = new Date(month.getFullYear(), month.getMonth(), dayNum)
-      cells.push({
-        date,
-        isCurrentMonth: dayNum >= 1 && dayNum <= daysInMonth,
-        sessions: byDay.get(dateKey(date)) ?? [],
-      })
-    }
-    return cells
+    return perDay
   })
 
-  const dayCellClass = (cell: CalendarCell) => {
-    if (!cell.isCurrentMonth) return 'border border-border-dim text-faint'
-    const n = cell.sessions.length
+  const dayLabel = (iso: string) => {
+    const n = sessionsPerDay().get(iso) ?? 0
+    return `${longDate.format(dateOf(iso))}${n > 0 ? `, ${n} session${n === 1 ? '' : 's'}` : ''}`
+  }
+
+  const dayCellClass = (n: number) => {
     if (n === 0) return 'border border-border-dim text-muted'
     if (n === 1) return 'border border-accent/40 text-accent bg-accent/10'
     if (n === 2) return 'border border-accent/70 text-accent bg-accent/25'
     return 'border border-accent text-on-accent bg-accent'
-  }
-
-  const isToday = (d: Date) => dateKey(d) === dateKey(new Date())
-  const isSelected = (d: Date) => {
-    const sel = selectedDay()
-    return sel != null && dateKey(sel) === dateKey(d)
   }
 
   const load = async (m: ViewMode, selId: number | null, isCurrent: () => boolean) => {
@@ -603,182 +613,167 @@ export default function History() {
     setDetail({ sets, accessorySets: accSets, exerciseNames, notes: session?.notes ?? null, notesByExercise })
   }
 
+  const sessionRows = (rows: () => SessionRow[]) => (
+    <ul>
+      <For each={rows()} keyed={row => row.session.id}>
+        {row => (
+          <li class="[content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
+            <HistorySessionRow
+              row={row()}
+              onExpand={id => void handleExpand(id)}
+              expanded={expanded() === row().session.id}
+              detail={expanded() === row().session.id ? detail() : null}
+              isPr={prSessions().has(row().session.id!)}
+              onExerciseClick={(id, name) => setHistoryExercise({ id, name })}
+              liftNames={liftNames()}
+            />
+          </li>
+        )}
+      </For>
+    </ul>
+  )
+
+  const sessionList = () => (
+    <Show
+      when={sessions().length > 0}
+      fallback={<Show when={!readError()}><p class="text-muted text-sm">No completed sessions yet.</p></Show>}
+    >
+      <h2 class="sr-only">Sessions</h2>
+      {sessionRows(sessions)}
+    </Show>
+  )
+
+  // A screen that cannot read its data has to say so. Without this the empty
+  // session list rendered "No completed sessions yet." — which describes an
+  // empty log, not an unreadable one (F21). The tabs stay above it: changing
+  // view re-runs the read, which is a second way out besides RETRY.
+  const problem = () => (
+    <Show when={readError()}>
+      <AsyncErrorBox
+        title="Could not read your history"
+        error={readError()!}
+        onRetry={() => { void read.retry(); void monthRead.retry() }}
+        class="mb-4"
+      />
+    </Show>
+  )
+
   return (
     <div class="p-4 font-mono">
-      {/* RECORDS was its own nav destination answering the same question this
-          screen already answers per lift. Folded in as a fourth view. */}
-      <div class="flex gap-0 mb-4 border border-border">
-        <For each={VIEW_MODES}>
-          {m => (
-            <button
-              onClick={() => setMode(m)}
-              aria-pressed={`${mode() === m}`}
-              class={`flex-1 py-2 text-xs uppercase tracking-widest ${
-                mode() === m ? 'bg-surface-high text-accent' : 'text-muted hover:text-text'
-              }`}
-            >
-              {MODE_LABEL[m]}
-            </button>
-          )}
-        </For>
-      </div>
-
-      {/* A screen that cannot read its data has to say so. Without this the
-          empty session list rendered "No completed sessions yet." — which
-          describes an empty log, not an unreadable one, and is the same thing
-          the user sees when everything is working (F21). The mode switcher
-          stays above it: changing view re-runs the read, which is a second way
-          out besides RETRY. */}
-      <Show when={readError()}>
-        <AsyncErrorBox
-          title="Could not read your history"
-          error={readError()!}
-          onRetry={() => { void read.retry(); void monthRead.retry() }}
-          class="mb-4"
-        />
-      </Show>
-
-      <Show when={mode() === 'records'}>
-        <RecordsPanel />
-      </Show>
-
-      <Show when={mode() === 'lift'}>
-        <div class="flex gap-0 mb-4">
-          <For each={visibleLifts()}>
-            {l => (
-              <button
-                onClick={() => { setSelectedLiftId(l.id!); localStorage.setItem(HISTORY_LIFT_KEY, String(l.id!)) }}
-                class={`flex-1 border py-1 text-xs uppercase tracking-widest ${
-                  selectedLiftId() === l.id
-                    ? 'border-accent text-accent'
-                    : 'border-border text-muted'
-                }`}
+      {/* Manual: each view reads the database, so arrowing past one on the way
+          to another must not open it. */}
+      <Tabs value={mode()} onValueChange={m => { if (m) setMode(m) }} activation="manual">
+        <TabsList aria-label="View" class="flex mb-4 border border-border">
+          <For each={VIEW_MODES}>
+            {m => (
+              <TabsTab
+                value={m}
+                class="flex-1 min-h-11 py-2 text-xs uppercase tracking-widest text-muted hover:text-text border-b-2 border-transparent data-selected:border-accent data-selected:bg-surface-high data-selected:text-accent focus-visible:-outline-offset-2"
               >
-                {l.name}
-              </button>
+                {MODE_LABEL[m]}
+              </TabsTab>
             )}
           </For>
-        </div>
-        <Show when={lifts().some(l => l.archived)}>
-          <button
-            onClick={() => setShowArchived(v => !v)}
-            class="text-muted text-xs uppercase tracking-widest mb-4 hover:text-accent"
-          >
-            {showArchived() ? '− hide archived' : '+ show archived'}
-          </button>
-        </Show>
-        {/* Records for the lift already on screen, above its own chart — the
-            summary before the detail, instead of on another tab. */}
-        <Show when={selectedLiftId() != null}>
-          <div class="mb-4">
-            <RecordsPanel liftId={selectedLiftId()!} compact />
-          </div>
-        </Show>
-        <Show when={tmHistory().length > 1 || e1rmHistory().length > 1}>
-          <div class="mb-4">
-            <div class="flex gap-4 text-xs font-mono mb-1">
-              <Show when={tmHistory().length > 1}><span class="text-accent">— TM</span></Show>
-              <Show when={e1rmHistory().length > 1}><span class="text-warn">- - est. 1RM</span></Show>
+        </TabsList>
+
+        {problem()}
+
+        <TabsPanel value="records">
+          <RecordsPanel />
+        </TabsPanel>
+
+        <TabsPanel value="lift">
+          <ChoiceChips
+            label="Lift"
+            hideLabel
+            value={selectedLiftId() === null ? null : String(selectedLiftId())}
+            onChange={id => {
+              setSelectedLiftId(Number(id))
+              // A denied write costs the remembered choice, not the choice.
+              try { localStorage.setItem(HISTORY_LIFT_KEY, id) } catch { /* private mode */ }
+            }}
+            options={visibleLifts().map(l => ({ value: String(l.id!), label: l.name }))}
+            class="flex flex-wrap gap-1.5 mb-4"
+            chipClass="grow uppercase whitespace-nowrap"
+          />
+          <Show when={lifts().some(l => l.archived)}>
+            <ToggleChip active={showArchived()} onChange={setShowArchived} class="mb-4 uppercase">
+              archived lifts
+            </ToggleChip>
+          </Show>
+          {/* Records for the lift already on screen, above its own chart — the
+              summary before the detail, instead of on another tab. */}
+          <Show when={selectedLiftId() != null}>
+            <div class="mb-4">
+              <RecordsPanel liftId={selectedLiftId()!} compact />
             </div>
-            <TmChart primary={tmHistory()} secondary={e1rmHistory()} />
-          </div>
-        </Show>
-      </Show>
+          </Show>
+          <Show when={tmHistory().length > 1 || e1rmHistory().length > 1}>
+            <div class="mb-4">
+              <h2 class="sr-only">Progress</h2>
+              <div class="flex gap-4 text-xs font-mono mb-1">
+                <Show when={tmHistory().length > 1}><span class="text-accent">— TM</span></Show>
+                <Show when={e1rmHistory().length > 1}><span class="text-warn">- - est. 1RM</span></Show>
+              </div>
+              <TmChart primary={tmHistory()} secondary={e1rmHistory()} />
+            </div>
+          </Show>
+          {sessionList()}
+        </TabsPanel>
 
-      <Show when={mode() === 'calendar'}>
-        <div class="mb-4">
-          <div class="flex items-center justify-between mb-3">
-            <button
-              onClick={() => setCalendarMonth(m => addMonths(m, -1))}
-              class="text-muted hover:text-text px-3 py-1 text-sm font-mono"
-              aria-label="Previous month"
-            >
-              ‹
-            </button>
-            <span class="text-text uppercase tracking-widest text-sm">{monthLabel(calendarMonth())}</span>
-            <button
-              onClick={() => setCalendarMonth(m => addMonths(m, 1))}
-              class="text-muted hover:text-text px-3 py-1 text-sm font-mono"
-              aria-label="Next month"
-            >
-              ›
-            </button>
-          </div>
-          <div class="grid grid-cols-7 gap-1 mb-1">
-            <For each={WEEKDAY_LABELS}>
-              {d => <div class="text-center text-muted text-xs font-mono py-1">{d}</div>}
-            </For>
-          </div>
-          <div class="grid grid-cols-7 gap-1">
-            <For each={calendarCells()}>
-              {cell => (
-                <button
-                  aria-label={cell.sessions.length > 0
-                    ? `${cell.date.toDateString()}, ${cell.sessions.length} session${cell.sessions.length === 1 ? '' : 's'}`
-                    : cell.date.toDateString()}
-                  aria-pressed={`${isSelected(cell.date)}`}
-                  onClick={() => cell.isCurrentMonth && setSelectedDay(cell.date)}
-                  disabled={!cell.isCurrentMonth}
-                  class={`aspect-square flex flex-col items-center justify-center font-mono text-xs ${dayCellClass(cell)} ${isSelected(cell.date) ? 'ring-2 ring-accent' : ''} ${isToday(cell.date) && cell.isCurrentMonth ? 'font-bold outline outline-2 -outline-offset-2 outline-warn' : ''}`}
-                >
-                  <span>{cell.date.getDate()}</span>
-                  <Show when={cell.sessions.length > 0}>
-                    <span class="text-[10px] opacity-80">{cell.sessions.length}</span>
-                  </Show>
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
-        <Show when={selectedDay() && selectedDayRows().length > 0}>
-          <div class="mb-2">
-            <SectionLabel class="mb-2">{formatDateLong(selectedDay()!)}</SectionLabel>
-            <For each={selectedDayRows()}>
-              {row => (
-                <HistorySessionRow
-                  row={row}
-                  onExpand={handleExpand}
-                  expanded={expanded() === row.session.id}
-                  detail={expanded() === row.session.id ? detail() : null}
-                  isPr={prSessions().has(row.session.id!)}
-                  onExerciseClick={(id, name) => setHistoryExercise({ id, name })}
-                  liftNames={liftNames()}
-                />
-              )}
-            </For>
-          </div>
-        </Show>
-        <Show when={selectedDay() && selectedDayRows().length === 0}>
-          <div class="text-muted text-sm">No sessions on this day.</div>
-        </Show>
-      </Show>
+        <TabsPanel value="date">{sessionList()}</TabsPanel>
 
-      <Show when={mode() === 'lift' || mode() === 'date'}>
-        <Show
-          when={sessions().length > 0}
-          fallback={
-            <Show when={!readError()}>
-              <div class="text-muted text-sm">No completed sessions yet.</div>
-            </Show>
-          }
-        >
-          <div>
-            <For each={sessions()}>
-              {row => (
-                <HistorySessionRow
-                  row={row}
-                  onExpand={handleExpand}
-                  expanded={expanded() === row.session.id}
-                  detail={expanded() === row.session.id ? detail() : null}
-                  isPr={prSessions().has(row.session.id!)}
-                  onExerciseClick={(id, name) => setHistoryExercise({ id, name })}
-                  liftNames={liftNames()}
-                />
-              )}
-            </For>
-          </div>
-        </Show>
-      </Show>
+        <TabsPanel value="calendar">
+          <Calendar
+            value={selectedDay()}
+            onValueChange={day => setSelectedDay(day as string | null)}
+            month={calendarMonth()}
+            onMonthChange={month => setCalendarMonth(month)}
+            weekStartsOn={0}
+            weekdayFormat="narrow"
+            locale="en-US"
+            showOutsideDays={false}
+            class="mb-4"
+          >
+            <div class="flex items-center justify-between mb-3">
+              <CalendarPrevious aria-label="Previous month" class={MONTH_BUTTON}>‹</CalendarPrevious>
+              <CalendarHeading class="text-text uppercase tracking-widest text-sm" />
+              <CalendarNext aria-label="Next month" class={MONTH_BUTTON}>›</CalendarNext>
+            </div>
+            <CalendarGrid class="table-fixed border-separate -mx-1 w-[calc(100%+0.5rem)] border-spacing-1">
+              <CalendarWeekdays>
+                {index => <CalendarWeekday index={index} class="text-center text-muted text-xs font-normal py-1" />}
+              </CalendarWeekdays>
+              <CalendarWeeks>
+                {cell => (
+                  <CalendarDay
+                    value={cell.date}
+                    aria-label={dayLabel(cell.date)}
+                    class={`p-0 text-xs data-selected:ring-2 data-selected:ring-accent data-today:font-bold data-today:outline-2 data-today:-outline-offset-2 data-today:outline-warn focus-visible:outline-2 focus-visible:outline-text ${dayCellClass(sessionsPerDay().get(cell.date) ?? 0)}`}
+                  >
+                    <span class="aspect-square flex flex-col items-center justify-center">
+                      {Number(cell.date.slice(8))}
+                      <Show when={sessionsPerDay().get(cell.date)}>
+                        {n => <span class="text-[0.625rem]">{n()}</span>}
+                      </Show>
+                    </span>
+                  </CalendarDay>
+                )}
+              </CalendarWeeks>
+            </CalendarGrid>
+          </Calendar>
+          <Show when={selectedDay()}>
+            {day => (
+              <Show when={selectedDayRows().length > 0} fallback={<p role="status" class="text-muted text-sm">No sessions on this day.</p>}>
+                <div class="mb-2">
+                  <SectionLabel class="mb-2">{formatDateLong(dateOf(day()))}</SectionLabel>
+                  {sessionRows(selectedDayRows)}
+                </div>
+              </Show>
+            )}
+          </Show>
+        </TabsPanel>
+      </Tabs>
 
       <Show when={historyExercise()}>
         {ex => (

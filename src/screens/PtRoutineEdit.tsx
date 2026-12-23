@@ -1,7 +1,8 @@
+import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field'
+import { NumberInput, NumberInputControl } from '@ui-sdk/solid/number-input'
 import { createEffect, createSignal, For, Show, onSettled } from 'solid-js'
 import { useNavigate, useParams } from '@solidjs/router'
 import { db } from '../db/index'
-import type { PtDistanceUnit, PtMeasure, PtResistanceKind } from '../types/domain'
 import {
   archivePtRoutine,
   formatPtPrescription,
@@ -27,19 +28,28 @@ import {
 } from '../store/pt-routine-draft'
 import Rule from '../components/layout/Rule'
 import AsyncErrorBox from '../components/ui/AsyncErrorBox'
-import FoldGlyph from '../components/ui/FoldGlyph'
 import NotesField from '../components/forms/NotesField'
 import SectionLabel from '../components/layout/SectionLabel'
 import SubLabel from '../components/layout/SubLabel'
 import Stepper from '../components/forms/Stepper'
 import DurationInput from '../components/forms/DurationInput'
-import ToggleChip from '../components/ui/ToggleChip'
+import ChoiceChips from '../components/ui/ChoiceChips'
+import Fold from '../components/ui/Fold'
+import MoveButtons from '../components/ui/MoveButtons'
+import TextField from '../components/ui/TextField'
+import { FIELD } from '../components/ui/styles'
 import InlineConfirm from '../components/ui/InlineConfirm'
+import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
 
-const INPUT_CLASS = 'w-full bg-surface border border-border text-text px-2 py-1 text-sm focus:outline-none focus:border-accent'
+const MEASURES = PT_MEASURES.map(value => ({ value, label: PT_MEASURE_LABEL[value] }))
+const DISTANCE_UNITS = PT_DISTANCE_UNITS.map(value => ({ value, label: value }))
+const RESISTANCE_KINDS = PT_RESISTANCE_KINDS.map(value => ({ value, label: PT_RESISTANCE_LABEL[value] }))
+const HEIGHT_UNITS = [{ value: 'in', label: 'in' }, { value: 'cm', label: 'cm' }] as const
+
+const title = (draft: PtExerciseDraft, index: number) => draft.name.trim() || `Exercise ${index + 1}`
 
 const emptyDraft = (): PtExerciseDraft => ({
   name: '',
@@ -315,17 +325,13 @@ export default function PtRoutineEdit() {
       <div class="p-4 md:p-8 font-mono max-w-5xl mx-auto">
         <Rule label={isNew() ? 'NEW PT ROUTINE' : 'EDIT PT ROUTINE'} class="text-muted mb-4" />
 
-        <div class="mb-4">
-          <SectionLabel class="mb-1">NAME</SectionLabel>
-          <input
-            type="text"
-            value={name()}
-            onInput={e => setName(e.currentTarget.value)}
-            placeholder="Shoulder rehab"
-            aria-label="Routine name"
-            class={INPUT_CLASS}
-          />
-        </div>
+        <TextField
+          class="mb-4"
+          label={<><span class="sr-only">Routine </span>name</>}
+          value={name()}
+          onChange={setName}
+          placeholder="Shoulder rehab"
+        />
 
         <div class="mb-6">
           <SectionLabel class="mb-1">NOTES</SectionLabel>
@@ -335,7 +341,6 @@ export default function PtRoutineEdit() {
             rows={2}
             placeholder="From the clinic, 3x/week"
             ariaLabel="Routine notes"
-            textareaClass={INPUT_CLASS}
           />
         </div>
 
@@ -343,265 +348,216 @@ export default function PtRoutineEdit() {
 
         <For keyed={false} each={drafts()}>
           {(draft, index) => (
-            <div class="border border-border mb-2">
-              <div class="flex items-center justify-between gap-2 px-3 py-2">
-                <button
-                  onClick={() => setOpenIndex(openIndex() === index ? null : index)}
-                  aria-expanded={`${openIndex() === index}`}
-                  aria-controls={`pt-exercise-${index}`}
-                  class="flex-1 text-left min-w-0 flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  <FoldGlyph expanded={openIndex() === index} class="text-faint text-xs shrink-0" />
-                  <span class="min-w-0">
-                    <span class="block text-text text-sm uppercase tracking-widest truncate">
-                      {draft().name.trim() === '' ? `EXERCISE ${index + 1}` : draft().name}
-                    </span>
-                    <span class="block text-faint text-xs">{formatPtPrescription(draft())}</span>
-                  </span>
-                </button>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button
-                    onClick={() => move(index, -1)}
-                    disabled={index === 0}
-                    aria-label={`Move ${draft().name || `exercise ${index + 1}`} up`}
-                    class="text-muted hover:text-accent text-xs px-1 disabled:opacity-30"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    onClick={() => move(index, 1)}
-                    disabled={index === drafts().length - 1}
-                    aria-label={`Move ${draft().name || `exercise ${index + 1}`} down`}
-                    class="text-muted hover:text-accent text-xs px-1 disabled:opacity-30"
-                  >
-                    ↓
-                  </button>
+            <Fold
+              class="border border-border mb-2"
+              open={openIndex() === index}
+              onOpenChange={open => setOpenIndex(open ? index : null)}
+              unmount
+              triggerClass="flex-1 text-left min-w-0 min-h-14 px-3 py-2 flex flex-row-reverse items-center justify-end gap-2"
+              glyphClass="text-muted text-xs shrink-0"
+              panelClass="border-t border-border px-3 py-3 space-y-3"
+              trigger={
+                <span class="min-w-0">
+                  <span class="block text-text text-sm uppercase tracking-widest wrap-break-word">{title(draft(), index)}</span>
+                  <span class="block text-muted text-xs">{formatPtPrescription(draft())}</span>
+                </span>
+              }
+              actions={
+                <div class="flex items-center gap-1 shrink-0 pr-3">
+                  <MoveButtons name={title(draft(), index)} index={index} count={drafts().length} onMove={delta => move(index, delta)} />
                   <InlineConfirm
                     label="✕"
-                    ariaLabel={`Remove ${draft().name || `exercise ${index + 1}`}`}
+                    ariaLabel={`Remove ${title(draft(), index)}`}
                     confirmText="remove?"
                     onConfirm={() => removeExercise(index)}
                   />
                 </div>
+              }
+            >
+              <TextField
+                label={<><span class="sr-only">Exercise {index + 1} </span>name</>}
+                value={draft().name}
+                onChange={name => patch(index, { name })}
+                placeholder="Band pull-apart"
+              />
+              <TextField
+                label={<><span class="sr-only">Exercise {index + 1} </span>description</>}
+                value={draft().description ?? ''}
+                onChange={description => patch(index, { description })}
+                rows={2}
+                placeholder="Elbows locked, squeeze the shoulder blades"
+              />
+              <TextField
+                label={<><span class="sr-only">Exercise {index + 1} </span>video link</>}
+                type="url"
+                value={draft().videoUrl ?? ''}
+                onChange={videoUrl => patch(index, { videoUrl })}
+                placeholder="https://…"
+              />
+
+              <div>
+                <SubLabel class="mb-1">SETS</SubLabel>
+                <Stepper
+                  value={draft().sets}
+                  onChange={v => patch(index, { sets: v })}
+                  step={1}
+                  min={1}
+                  max={99}
+                  fieldLabel={`exercise ${index + 1} sets`}
+                />
               </div>
 
-              <Show when={openIndex() === index}>
-                <div id={`pt-exercise-${index}`} class="border-t border-border px-3 py-3 space-y-3">
-                  <div>
-                    <SubLabel class="mb-1">NAME</SubLabel>
-                    <input
-                      type="text"
-                      value={draft().name}
-                      onInput={e => patch(index, { name: e.currentTarget.value })}
-                      placeholder="Band pull-apart"
-                      aria-label={`Exercise ${index + 1} name`}
-                      class={INPUT_CLASS}
-                    />
-                  </div>
+              <div>
+                <SubLabel class="mb-1">EACH SET IS</SubLabel>
+                <ChoiceChips
+                  hideLabel
+                  label={`Exercise ${index + 1}: each set is`}
+                  class="flex gap-2 mb-2"
+                  chipClass="flex-1"
+                  value={draft().measure}
+                  onChange={measure => patch(index, { measure })}
+                  options={MEASURES}
+                />
 
-                  <div>
-                    <SubLabel class="mb-1">DESCRIPTION</SubLabel>
-                    <textarea
-                      value={draft().description ?? ''}
-                      onInput={e => patch(index, { description: e.currentTarget.value })}
-                      rows={2}
-                      placeholder="Elbows locked, squeeze the shoulder blades"
-                      aria-label={`Exercise ${index + 1} description`}
-                      class={INPUT_CLASS}
-                    />
-                  </div>
-
-                  <div>
-                    <SubLabel class="mb-1">VIDEO LINK</SubLabel>
-                    <input
-                      type="url"
-                      inputmode="url"
-                      value={draft().videoUrl ?? ''}
-                      onInput={e => patch(index, { videoUrl: e.currentTarget.value })}
-                      placeholder="https://…"
-                      aria-label={`Exercise ${index + 1} video link`}
-                      class={INPUT_CLASS}
-                    />
-                  </div>
-
-                  <div>
-                    <SubLabel class="mb-1">SETS</SubLabel>
+                <Show when={draft().measure === 'reps'}>
+                  <Stepper
+                    value={draft().targetReps ?? 10}
+                    onChange={v => patch(index, { targetReps: v })}
+                    step={1}
+                    min={1}
+                    fieldLabel={`exercise ${index + 1} reps`}
+                  />
+                </Show>
+                <Show when={draft().measure === 'time'}>
+                  <DurationInput
+                    value={draft().targetSeconds ?? 30}
+                    onChange={v => patch(index, { targetSeconds: v })}
+                    fieldLabel={`exercise ${index + 1} hold`}
+                  />
+                </Show>
+                <Show when={draft().measure === 'distance'}>
+                  <div class="flex items-center gap-2 flex-wrap">
                     <Stepper
-                      value={draft().sets}
-                      onChange={v => patch(index, { sets: v })}
-                      step={1}
+                      value={draft().targetDistance ?? 25}
+                      onChange={v => patch(index, { targetDistance: v })}
+                      step={5}
                       min={1}
-                      max={99}
-                      fieldLabel={`exercise ${index + 1} sets`}
+                      fieldLabel={`exercise ${index + 1} distance`}
+                    />
+                    <ChoiceChips
+                      hideLabel
+                      label={`Exercise ${index + 1} distance unit`}
+                      value={draft().distanceUnit ?? 'yd'}
+                      onChange={distanceUnit => patch(index, { distanceUnit })}
+                      options={DISTANCE_UNITS}
                     />
                   </div>
+                </Show>
+              </div>
 
-                  <div>
-                    <SubLabel class="mb-1">EACH SET IS</SubLabel>
-                    <div class="flex gap-2 mb-2">
-                      <For keyed={false} each={PT_MEASURES}>
-                        {measure => (
-                          <ToggleChip
-                            active={draft().measure === measure()}
-                            onClick={() => patch(index, { measure: measure() as PtMeasure })}
-                            class="flex-1"
-                          >
-                            {PT_MEASURE_LABEL[measure()]}
-                          </ToggleChip>
-                        )}
-                      </For>
-                    </div>
-
-                    <Show when={draft().measure === 'reps'}>
-                      <Stepper
-                        value={draft().targetReps ?? 10}
-                        onChange={v => patch(index, { targetReps: v })}
-                        step={1}
-                        min={1}
-                        fieldLabel={`exercise ${index + 1} reps`}
-                      />
-                    </Show>
-                    <Show when={draft().measure === 'time'}>
-                      <DurationInput
-                        value={draft().targetSeconds ?? 30}
-                        onChange={v => patch(index, { targetSeconds: v })}
-                        fieldLabel={`exercise ${index + 1} hold`}
-                      />
-                    </Show>
-                    <Show when={draft().measure === 'distance'}>
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <Stepper
-                          value={draft().targetDistance ?? 25}
-                          onChange={v => patch(index, { targetDistance: v })}
-                          step={5}
-                          min={1}
-                          fieldLabel={`exercise ${index + 1} distance`}
-                        />
-                        <For keyed={false} each={PT_DISTANCE_UNITS}>
-                          {unit => (
-                            <ToggleChip
-                              active={(draft().distanceUnit ?? 'yd') === unit()}
-                              onClick={() => patch(index, { distanceUnit: unit() as PtDistanceUnit })}
-                            >
-                              {unit()}
-                            </ToggleChip>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-
-                  <div>
-                    <SubLabel class="mb-1">EQUIPMENT HEIGHT (OPTIONAL)</SubLabel>
-                    <p class="text-text-dim text-xs mb-2">Box or step height. Leave blank when it doesn't apply.</p>
-                    <div class="flex gap-2">
-                      <input
-                        type="number"
-                        inputmode="decimal"
-                        min="0"
-                        step="any"
-                        value={draft().equipmentHeight ?? ''}
-                        onInput={e => patch(index, { equipmentHeight: e.currentTarget.value === '' ? null : e.currentTarget.valueAsNumber })}
-                        aria-label={`Exercise ${index + 1} equipment height`}
-                        class={INPUT_CLASS}
-                      />
-                      <select
-                        value={draft().equipmentHeightUnit ?? 'in'}
-                        onChange={e => patch(index, { equipmentHeightUnit: e.currentTarget.value as 'in' | 'cm' })}
-                        aria-label={`Exercise ${index + 1} equipment height unit`}
-                        class="bg-surface border border-border text-text px-2 py-1 text-sm"
-                      >
-                        <option value="in">in</option>
-                        <option value="cm">cm</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <SubLabel class="mb-1">RESISTANCE</SubLabel>
-                    <div class="flex gap-2 mb-2">
-                      <For keyed={false} each={PT_RESISTANCE_KINDS}>
-                        {kind => (
-                          <ToggleChip
-                            active={draft().resistanceKind === kind()}
-                            onClick={() => patch(index, { resistanceKind: kind() as PtResistanceKind })}
-                            class="flex-1"
-                          >
-                            {PT_RESISTANCE_LABEL[kind()]}
-                          </ToggleChip>
-                        )}
-                      </For>
-                    </div>
-
-                    <Show when={draft().resistanceKind === 'weight'}>
-                      <Stepper
-                        value={draft().resistanceWeight ?? 10}
-                        onChange={v => patch(index, { resistanceWeight: v })}
-                        step={5}
-                        min={1}
-                        fieldLabel={`exercise ${index + 1} resistance weight`}
-                      />
-                    </Show>
-                    <Show when={draft().resistanceKind === 'band'}>
-                      <input
-                        type="text"
-                        value={draft().resistanceBand ?? ''}
-                        onInput={e => patch(index, { resistanceBand: e.currentTarget.value })}
-                        placeholder="red"
-                        aria-label={`Exercise ${index + 1} band`}
-                        class={INPUT_CLASS}
-                      />
-                    </Show>
-                  </div>
+              <Field>
+                <FieldLabel class="block text-muted text-xs uppercase tracking-widest mb-1">
+                  <span class="sr-only">Exercise {index + 1} </span>equipment height (optional)
+                </FieldLabel>
+                <FieldDescription class="text-text-dim text-xs mb-2">Box or step height. Leave blank when it doesn't apply.</FieldDescription>
+                <div class="flex gap-2">
+                  <NumberInput
+                    class="flex-1 min-w-0"
+                    value={draft().equipmentHeight ?? null}
+                    min={0}
+                    step={0.01}
+                    format={{ maximumFractionDigits: 2, useGrouping: false }}
+                    onValueChange={equipmentHeight => patch(index, { equipmentHeight })}
+                  >
+                    <NumberInputControl class={FIELD} />
+                  </NumberInput>
+                  <ChoiceChips
+                    hideLabel
+                    label={`Exercise ${index + 1} equipment height unit`}
+                    value={draft().equipmentHeightUnit ?? 'in'}
+                    onChange={equipmentHeightUnit => patch(index, { equipmentHeightUnit })}
+                    options={HEIGHT_UNITS}
+                  />
                 </div>
-              </Show>
-            </div>
+              </Field>
+
+              <div>
+                <SubLabel class="mb-1">RESISTANCE</SubLabel>
+                <ChoiceChips
+                  hideLabel
+                  label={`Exercise ${index + 1} resistance`}
+                  class="flex gap-2 mb-2"
+                  chipClass="flex-1"
+                  value={draft().resistanceKind}
+                  onChange={resistanceKind => patch(index, { resistanceKind })}
+                  options={RESISTANCE_KINDS}
+                />
+
+                <Show when={draft().resistanceKind === 'weight'}>
+                  <Stepper
+                    value={draft().resistanceWeight ?? 10}
+                    onChange={v => patch(index, { resistanceWeight: v })}
+                    step={5}
+                    min={1}
+                    fieldLabel={`exercise ${index + 1} resistance weight`}
+                  />
+                </Show>
+                <Show when={draft().resistanceKind === 'band'}>
+                  <TextField
+                    label={<><span class="sr-only">Exercise {index + 1} </span>band</>}
+                    value={draft().resistanceBand ?? ''}
+                    onChange={resistanceBand => patch(index, { resistanceBand })}
+                    placeholder="red"
+                  />
+                </Show>
+              </div>
+            </Fold>
           )}
         </For>
 
-        <button
+        <Button
           onClick={addExercise}
           class="w-full border border-border text-muted hover:border-accent hover:text-accent px-4 py-2 text-xs tracking-widest uppercase mb-6"
         >
           + ADD EXERCISE
-        </button>
+        </Button>
 
         <Show when={isDirty()}>
-          <button
+          <Button
             onClick={() => void handleDiscard()}
             disabled={saving()}
             class="w-full border border-border text-muted hover:border-danger hover:text-danger px-4 py-2 text-xs tracking-widest uppercase mb-6 disabled:opacity-40"
           >
             DISCARD DRAFT
-          </button>
+          </Button>
         </Show>
 
         <Show when={!isNew()}>
-          <button
+          <Button
             onClick={() => void handleArchive()}
             disabled={saving()}
             class="w-full border border-border text-muted hover:border-warn hover:text-warn px-4 py-2 text-xs tracking-widest uppercase mb-6 disabled:opacity-40"
           >
             ARCHIVE ROUTINE
-          </button>
+          </Button>
         </Show>
 
         <div class="flex gap-2">
           {/* Not "CANCEL": leaving keeps the draft now, so a word that
               promises to undo would be a lie about where the work went. */}
-          <button
+          <Button
             onClick={() => navigate('/pt')}
             class="flex-1 border border-border text-muted hover:text-text px-4 py-3 text-xs tracking-widest uppercase"
           >
             BACK
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => void handleSave()}
             disabled={saving()}
             class="flex-1 border border-accent text-accent px-4 py-3 text-xs tracking-widest uppercase disabled:opacity-40 disabled:cursor-not-allowed"
           >
             SAVE ROUTINE
-          </button>
+          </Button>
         </div>
       </div>
     </Show>

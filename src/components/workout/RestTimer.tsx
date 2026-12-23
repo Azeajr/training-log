@@ -1,3 +1,5 @@
+import { announce } from '@ui-sdk/core'
+import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/solid/progress'
 import { createSignal, createEffect, onCleanup, Show, untrack } from 'solid-js'
 import { workout, stopRest } from '../../store/workout-store'
 import { settings } from '../../store/settings-store'
@@ -16,6 +18,7 @@ import {
   cancelStalled,
   cancelAll,
 } from '../../lib/notifications'
+import Button from '../ui/Button'
 
 // Seconds one tap of the extend button buys.
 const BONUS_STEP = 30
@@ -101,11 +104,6 @@ export default function RestTimer() {
 
   const target = () => restTarget(workout.restType, activeThresholds())
   const remaining = () => target() - elapsed()
-  const progress = () => {
-    const t = target()
-    return t > 0 ? Math.min(1, elapsed() / t) : 1
-  }
-
   createEffect(() => ({
     isResting: workout.isResting,
     restStartedAt: workout.restStartedAt,
@@ -202,6 +200,9 @@ export default function RestTimer() {
       const cue = phaseToCue[currPhase]
       trace('cue.phase', { prev: prevPhase, curr: currPhase, elapsed: e, cue, hidden: document.hidden })
       if (cue) playCue(cue)
+      // The bell for someone who has it muted and is not looking.
+      const { message } = restStatus(e, type, t)
+      if (message) announce(message)
     }
   })
 
@@ -213,7 +214,7 @@ export default function RestTimer() {
       {/* A row inside `BottomBar`, not a bar of its own. It used to draw the
           whole strip and so replaced the session bar underneath it, taking
           FINISH and section navigation off screen for the length of a rest. */}
-      <div class="py-3 border-b border-border-dim">
+      <div class="py-3">
         <div class="flex items-end justify-between gap-4">
           <div class="min-w-0">
             {/* The countdown targets the first completed-set bell or the
@@ -234,7 +235,7 @@ export default function RestTimer() {
             </div>
           </div>
           <div class="flex gap-2 shrink-0">
-            <button
+            <Button
               onClick={() => {
                 trace('rest.extend', { by: BONUS_STEP, elapsed: elapsed() })
                 setBonus(b => b + BONUS_STEP)
@@ -243,24 +244,29 @@ export default function RestTimer() {
               class="border border-border px-3 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               +30s
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => { trace('rest.skip', { elapsed: elapsed() }); stopRest() }}
               aria-label="SKIP REST"
               class="border border-border px-5 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               SKIP
-            </button>
+            </Button>
           </div>
         </div>
         {/* One depleting rule. Cheaper to read at arm's length than digits.
             Volatile: its per-tick width is not a layout change worth sampling. */}
-        <div data-layout-volatile class="h-0.5 bg-border-dim mt-3">
-          <div
-            class={`h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`}
-            style={{ width: `${progress() * 100}%` }}
-          />
-        </div>
+        <Progress
+          aria-label="Rest"
+          value={Math.min(elapsed(), target())}
+          max={Math.max(1, target())}
+          getValueLabel={() => overrun() ? `${formatDuration(-remaining())} over` : `${formatDuration(remaining())} left of ${formatDuration(target())}`}
+          class="mt-3"
+        >
+          <ProgressTrack data-layout-volatile class="block h-0.5 bg-border-dim">
+            <ProgressIndicator class={`block h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`} />
+          </ProgressTrack>
+        </Progress>
         <Show when={status().message}>
           <div class="text-warn text-xs uppercase tracking-widest mt-2">{status().message}</div>
         </Show>

@@ -106,7 +106,7 @@ describe('Setup screen — flow', () => {
       return btns
     })
     fireEvent.click(plusBtns[0]) // OHP baseWeight=95, step=5 → 100
-    await waitFor(() => expect(document.body.textContent).toContain('100'))
+    await waitFor(() => expect(screen.getByTestId('stepper-tm-ohp').querySelector('input')).toHaveValue('100'))
 
     fireEvent.click(screen.getByText('START TRAINING'))
     await waitFor(async () => {
@@ -148,7 +148,7 @@ describe('Setup screen — roster editing', () => {
   it('reordering swaps the order of adjacent lifts', async () => {
     renderSetup()
     await screen.findByText('OHP')
-    const downBtns = await screen.findAllByLabelText('Move down')
+    const downBtns = await screen.findAllByLabelText(/^Move .* down$/)
     fireEvent.click(downBtns[0]) // move OHP (order 1) down past Deadlift (order 2)
 
     await waitFor(async () => {
@@ -164,7 +164,7 @@ describe('Setup screen — roster editing', () => {
     await screen.findByText('OHP')
     fireEvent.click(screen.getByText('+ ADD LIFT'))
 
-    const nameInput = await screen.findByPlaceholderText('Lift name')
+    const nameInput = await screen.findByLabelText('Lift name')
     fireEvent.input(nameInput, { target: { value: 'Front Squat' } })
     fireEvent.click(screen.getByText('ADD'))
 
@@ -186,7 +186,7 @@ describe('Setup screen — roster editing', () => {
     await screen.findByText('OHP')
     fireEvent.click(screen.getByText('+ ADD LIFT'))
 
-    const nameInput = await screen.findByPlaceholderText('Lift name')
+    const nameInput = await screen.findByLabelText('Lift name')
     fireEvent.input(nameInput, { target: { value: 'Front Squat' } })
     fireEvent.click(screen.getByText('ADD'))
 
@@ -197,7 +197,7 @@ describe('Setup screen — roster editing', () => {
     await waitFor(() => expect(screen.queryByText('DONE')).not.toBeInTheDocument())
     expect((await db.lifts.toArray()).some(l => l.name === 'Front Squat')).toBe(false)
     // ...and the add form is back with the entered name still populated.
-    const restored = await screen.findByPlaceholderText('Lift name') as HTMLInputElement
+    const restored = await screen.findByLabelText('Lift name') as HTMLInputElement
     expect(restored.value).toBe('Front Squat')
   })
 
@@ -213,7 +213,7 @@ describe('Setup screen — roster editing', () => {
 
     await waitFor(() => expect(screen.queryByText('DONE')).not.toBeInTheDocument())
     // No draft was in flight, so no add form should reopen.
-    expect(screen.queryByPlaceholderText('Lift name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Lift name')).not.toBeInTheDocument()
   })
 
   it('SAVE on a rename trimmed to empty is a no-op (keeps the original name)', async () => {
@@ -252,7 +252,7 @@ describe('Setup screen — onboarding import', () => {
     const file = new File(['{ not json'], 'bad.json', { type: 'application/json' })
     fireEvent.change(fileInput(), { target: { files: [file] } })
 
-    await screen.findByText('Invalid JSON file')
+    await screen.findByText(/Invalid JSON file/)
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 })

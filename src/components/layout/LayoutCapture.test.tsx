@@ -1,3 +1,4 @@
+import { settle } from '@ui-sdk/core/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flush } from 'solid-js'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
@@ -20,9 +21,10 @@ afterEach(() => { setTraceEnabled(false) })
 const captures = () => readTrace().filter(e => e.ev === 'layout.capture')
 
 describe('LayoutCapture', () => {
-  it('captures via shortcut inside a focus-trapped modal without moving focus', () => {
+  it('captures via shortcut inside a focus-trapped modal without moving focus', async () => {
     render(() => <><LayoutCapture /><Modal title="Issue" onClose={() => {}}><button>Modal action</button></Modal></>)
     const action = screen.getByRole('button', { name: 'Modal action' })
+    await settle()
     expect(document.activeElement).toBe(action)
     fireEvent.keyDown(action, { key: 'Tab' })
     expect(document.activeElement).toBe(action)

@@ -53,7 +53,7 @@ function renderToday() {
 // that read — they clicked START while the outgoing lift's TM still stood — so
 // they now give the lift a TM of its own and wait for the button.
 const selectLiftAndWaitForStart = async (name: string) => {
-  fireEvent.click(screen.getAllByRole('button').find(b => b.textContent?.includes(name))!)
+  fireEvent.click(screen.getAllByRole('radio').find(b => b.textContent?.includes(name))!)
   const startBtn = await screen.findByText('START WORKOUT') as HTMLButtonElement
   await waitFor(() => expect(startBtn.disabled).toBe(false))
   return startBtn
@@ -138,11 +138,11 @@ describe('Today — select PT routines together', () => {
 })
 
 describe('Today screen', () => {
-  it('renders a button for each lift', async () => {
+  it('offers every lift', async () => {
     renderToday()
-    // Lift names appear in multiple places (button + rule); use role query for buttons
+    // Lift names appear in multiple places (choice + rule); use a role query
     await waitFor(() => {
-      const buttons = screen.getAllByRole('button')
+      const buttons = screen.getAllByRole('radio')
       const names = buttons.map(b => b.textContent ?? '')
       expect(names.some(t => t.includes('OHP'))).toBe(true)
       expect(names.some(t => t.includes('Deadlift'))).toBe(true)
@@ -218,7 +218,7 @@ describe('Today screen', () => {
     await screen.findByText('START WORKOUT')
 
     // Deadlift (id 2) has no TM in beforeEach
-    const allBtns = screen.getAllByRole('button')
+    const allBtns = screen.getAllByRole('radio')
     const deadliftBtn = allBtns.find(b => b.textContent?.includes('Deadlift'))!
     fireEvent.click(deadliftBtn)
 
@@ -252,7 +252,7 @@ describe('Today screen', () => {
     renderToday()
     await waitFor(() => expect(document.body.textContent).toContain('WEEK 1'))
     // OHP (id 1) is auto-selected (marked with ▸); the rest are pending → no 'done'.
-    const liftButtons = screen.getAllByRole('button').filter(b => /OHP|Deadlift|Bench|Squat/.test(b.textContent ?? ''))
+    const liftButtons = screen.getAllByRole('radio').filter(b => /OHP|Deadlift|Bench|Squat/.test(b.textContent ?? ''))
     expect(liftButtons.some(b => b.textContent?.includes('done'))).toBe(false)
   })
 
@@ -300,15 +300,15 @@ describe('Today screen', () => {
     }
   })
 
-  // Selection is its own channel (▸ + aria-pressed) so status keeps the colour
+  // Selection is its own channel (▸ + aria-checked) so status keeps the colour
   // and a completed lift still reads as done while selected.
   it('marks the selected lift without spending the status colour on it', async () => {
     renderToday()
     await waitFor(() => {
-      const btns = screen.getAllByRole('button')
+      const btns = screen.getAllByRole('radio')
       const ohp = btns.find(b => b.textContent?.includes('OHP'))
       expect(ohp?.textContent).toContain('▸')
-      expect(ohp?.getAttribute('aria-pressed')).toBe('true')
+      expect(ohp?.getAttribute('aria-checked')).toBe('true')
     })
   })
 
@@ -316,7 +316,7 @@ describe('Today screen', () => {
     renderToday()
     await screen.findByText('START WORKOUT')
 
-    const allBtns = screen.getAllByRole('button')
+    const allBtns = screen.getAllByRole('radio')
     const deadliftBtn = allBtns.find(b => b.textContent?.includes('Deadlift'))!
     fireEvent.click(deadliftBtn)
 
@@ -405,7 +405,7 @@ describe('Today screen', () => {
 
     // OHP is done, so auto-select moved on — pick OHP back explicitly, then
     // wait for its TM to load (START stays disabled until tm > 0).
-    const ohpBtn = screen.getAllByRole('button').find(b => b.textContent?.includes('OHP'))!
+    const ohpBtn = screen.getAllByRole('radio').find(b => b.textContent?.includes('OHP'))!
     fireEvent.click(ohpBtn)
     const startBtn = await screen.findByText('START WORKOUT') as HTMLButtonElement
     await waitFor(() => expect(startBtn.disabled).toBe(false))
@@ -425,7 +425,7 @@ describe('Today screen', () => {
     renderToday()
     await screen.findByText('START WORKOUT')
 
-    const ohpBtn = screen.getAllByRole('button').find(b => b.textContent?.includes('OHP'))!
+    const ohpBtn = screen.getAllByRole('radio').find(b => b.textContent?.includes('OHP'))!
     fireEvent.click(ohpBtn)
     const startBtn = await screen.findByText('START WORKOUT') as HTMLButtonElement
     await waitFor(() => expect(startBtn.disabled).toBe(false))
@@ -563,7 +563,7 @@ describe('Today screen — stale selection results', () => {
     renderToday()
     await screen.findByText('START WORKOUT')
     const btn = (name: string) =>
-      screen.getAllByRole('button').find(b => b.textContent?.includes(name))!
+      screen.getAllByRole('radio').find(b => b.textContent?.includes(name))!
 
     fireEvent.click(btn('Deadlift'))
     fireEvent.click(btn('OHP'))
@@ -580,7 +580,7 @@ describe('Today screen — stale selection results', () => {
 
     renderToday()
     await screen.findByText('START WORKOUT')
-    fireEvent.click(screen.getAllByRole('button').find(b => b.textContent?.includes('Bench'))!)
+    fireEvent.click(screen.getAllByRole('radio').find(b => b.textContent?.includes('Bench'))!)
 
     expect((screen.getByText('START WORKOUT') as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() =>

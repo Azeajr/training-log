@@ -12,6 +12,7 @@ import SetReadout from '../forms/SetReadout'
 import PlateDisplay from '../forms/PlateDisplay'
 import InlineConfirm from '../ui/InlineConfirm'
 import type { PlateLoading } from '../../lib/plate-loading'
+import Button from '../ui/Button'
 
 interface Props {
   set: Omit<Set, 'id' | 'sessionId'> & { isAmrap?: boolean }
@@ -128,13 +129,13 @@ export default function SetRow(props: Props) {
             class="flex-1 min-w-0"
             badges={<span class="text-faint text-xs tracking-widest">skipped</span>}
           />
-          <button
+          <Button
             onClick={() => props.onUnskip?.()}
             aria-label={`Undo skipping ${props.set.type} set ${props.set.setNumber}`}
             class="shrink-0 text-muted text-xs font-mono tracking-widest hover:text-accent"
           >
             UNDO SKIP
-          </button>
+          </Button>
         </div>
       </Match>
 
@@ -218,13 +219,13 @@ export default function SetRow(props: Props) {
           </Show>
           <span class="text-text-dim font-mono text-sm">×</span>
           <Stepper value={editReps()} onChange={setEditReps} step={1} min={0} label="edit-reps" fieldLabel="reps" />
-          <button
+          <Button
             onClick={() => { props.onEdit(editReps(), editWeight(), editBandLoad()); setEditing(false) }}
             class="border border-accent text-accent px-3 py-2 text-xs font-mono tracking-widest"
           >
             SAVE
-          </button>
-          <button onClick={() => setEditing(false)} class="text-muted text-xs font-mono">cancel</button>
+          </Button>
+          <Button onClick={() => setEditing(false)} class="text-muted text-xs font-mono">cancel</Button>
         </div>
       </Match>
 

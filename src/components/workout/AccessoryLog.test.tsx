@@ -388,11 +388,11 @@ describe('copying a drop sequence forward', () => {
     // Not taken on the first press.
     fireEvent.click(copyButton()!)
     expect(screen.getByText('replace the rounds below?')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Edit drop 1 reps, currently 9' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'drop 1 reps' })).toHaveValue('9')
 
     fireEvent.click(screen.getByRole('button', { name: /^Yes, copy previous drops/i }))
     expect(screen.getByRole('button', { name: 'Remove drop 2' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Edit drop 1 reps, currently 10' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'drop 1 reps' })).toHaveValue('10')
   })
 
   /** A copied band setup is a record of the calibration it was built under. */

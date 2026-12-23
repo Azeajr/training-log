@@ -1,3 +1,4 @@
+import { flush } from 'solid-js'
 import { defaultBandProfile } from '../lib/band-loading'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@solidjs/testing-library'
@@ -1342,10 +1343,11 @@ describe('Workout screen — joker sets', () => {
   // Sets a value on an inline-edit Stepper via its text input.
   const setEditStepper = (label: 'edit-weight' | 'edit-reps', value: number) => {
     const stepper = screen.getByTestId(`stepper-${label}`)
-    fireEvent.click(within(stepper).getByTestId('stepper-value'))
     const input = within(stepper).getByTestId('stepper-input')
+    input.focus()
     fireEvent.input(input, { target: { value: String(value) } })
-    fireEvent.blur(input)
+    input.blur()
+    flush()
   }
 
   // Weight shown on the active set row (the big "<n>lb" readout).
@@ -1370,6 +1372,7 @@ describe('Workout screen — joker sets', () => {
     await screen.findByText('LOG') // pending joker is the active row at 180
 
     // Edit the logged AMRAP (last "done" row) 170 → 180
+    fireEvent.click(screen.getByRole('button', { name: /^(?!warm).*3 sets done/i, expanded: false }))
     const doneSigns = screen.getAllByText('done')
     fireEvent.click(doneSigns[doneSigns.length - 1])
     await screen.findByText('SAVE')
@@ -1396,6 +1399,7 @@ describe('Workout screen — joker sets', () => {
     fireEvent.click(jokerBtn) // pending joker at 180 (5% increment)
 
     // Edit AMRAP reps 5 → 11 (> 2× the week-1 goal of 5) → increment becomes 10%
+    fireEvent.click(screen.getByRole('button', { name: /^(?!warm).*3 sets done/i, expanded: false }))
     const doneSigns = screen.getAllByText('done')
     fireEvent.click(doneSigns[doneSigns.length - 1])
     await screen.findByText('SAVE')

@@ -7,6 +7,8 @@ import { settings } from '../../store/settings-store'
 import { showToast } from '../../store/toast-store'
 import { useConfirmation } from '../../hooks/use-confirmation'
 import SectionLabel from '../layout/SectionLabel'
+import Button from '../ui/Button'
+import Fold from '../ui/Fold'
 
 /**
  * The read-back end of the diagnostic trace.
@@ -27,6 +29,7 @@ export default function DiagnosticsPanel() {
   const [stats, setStats] = createSignal(traceStats())
   const [text, setText] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
+  const [more, setMore] = createSignal(false)
 
   const refresh = () => setStats(traceStats())
 
@@ -115,9 +118,9 @@ export default function DiagnosticsPanel() {
         Start recording, reproduce the problem, then tap ● REC in the top corner
         while it is visible. Stop recording and share the trace here. No screenshot needed.
       </div>
-      <button class="border border-accent text-accent px-3 py-2 text-xs uppercase tracking-widest" onClick={toggle}>
+      <Button class="border border-accent text-accent px-3 py-2 text-xs uppercase tracking-widest" onClick={toggle}>
         {on() ? 'Stop recording' : 'Start recording'}
-      </button>
+      </Button>
       <div class="text-faint text-xs py-2" data-testid="trace-stats">
         {on() ? 'Recording' : 'Stopped'} · {stats().count} events · {span()}
         <Show when={stats().degraded}>
@@ -125,57 +128,56 @@ export default function DiagnosticsPanel() {
         </Show>
       </div>
       <div class="flex flex-wrap gap-2 mb-2">
-        <button
+        <Button
           onClick={copy}
           disabled={busy()}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
         >
           Copy trace
-        </button>
+        </Button>
         <Show when={typeof navigator !== 'undefined' && 'share' in navigator}>
-          <button
+          <Button
             onClick={share}
             disabled={busy()}
             class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
           >
             Share trace
-          </button>
+          </Button>
         </Show>
       </div>
-      <details>
-        <summary class="text-muted text-xs cursor-pointer py-2">More options</summary>
+      <Fold open={more()} onOpenChange={setMore} trigger={<span class="text-muted text-xs">More options</span>}>
         <p class="text-faint text-xs mb-2">
           Keeps recent layout, scrolling, viewport and focus changes, plus timer,
           sound and notification events. Notes and form values are excluded.
           Older events roll off the local log; stop recording to preserve it.
         </p>
         <div class="flex flex-wrap gap-2">
-        <button
+        <Button
           onClick={testCue}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent"
         >
           Test sound
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={show}
           disabled={busy()}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
         >
           Show trace
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={clear}
           disabled={busy()}
           class="border border-border px-3 py-2 text-danger text-xs uppercase tracking-widest hover:border-danger disabled:opacity-50"
         >
           Clear trace
-        </button>
+        </Button>
       </div>
-      </details>
+      </Fold>
       <Show when={text()}>
         <pre
           data-testid="trace-text"
-          class="mt-3 max-h-64 overflow-auto border border-border-dim p-2 text-faint text-[10px] leading-tight whitespace-pre-wrap select-text"
+          class="mt-3 max-h-64 overflow-auto border border-border-dim p-2 text-faint text-[0.625rem] leading-tight whitespace-pre-wrap select-text"
         >
           {text()}
         </pre>

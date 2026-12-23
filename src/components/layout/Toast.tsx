@@ -1,35 +1,25 @@
-import { Show } from 'solid-js'
-import { toast } from '../../store/toast-store'
-import { workout } from '../../store/workout-store'
+import { Toast as ToastItem, ToastClose, ToastRegion, ToastTitle } from '@ui-sdk/solid/toast'
+import { toaster } from '../../store/toast-store'
 
 export default function Toast() {
-  // RestTimer and SessionBar both occupy the strip just above the BottomNav,
-  // one or the other, whenever a session is active. Raise the toast above
-  // whichever is showing so the text isn't hidden behind it.
-  const bottom = () => workout.isResting
-    ? 'calc(var(--nav-h) + 6.5rem)'
-    : workout.activeSession
-      ? 'calc(var(--nav-h) + 5rem)'
-      : 'calc(var(--nav-h) + 0.75rem)'
-
-  // The live region is always mounted, not swapped in with the toast: a region
-  // inserted into the DOM at the same time as its text is inconsistently
-  // announced. Keeping the container and mutating only its text is the reliable
-  // pattern. `role="status"` implies aria-live="polite"; both are stated so the
-  // contract survives a future class/attribute edit.
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      class="fixed left-1/2 -translate-x-1/2 z-50 font-mono text-xs tracking-widest uppercase pointer-events-none"
-      style={{ bottom: bottom() }}
+    <ToastRegion
+      toaster={toaster}
+      aria-label="Messages"
+      maxVisible={1}
+      class="fixed inset-x-4 top-auto bottom-[calc(var(--nav-h)+var(--bar-h,0px)+0.75rem)] mx-auto w-fit max-w-md bg-transparent"
     >
-      <Show when={toast()}>
-        <div class="bg-surface border border-accent text-accent px-4 py-2">
-          {toast()}
-        </div>
-      </Show>
-    </div>
+      {() => (
+        <ToastItem class="flex items-center gap-1 bg-surface border border-accent text-accent font-mono text-xs tracking-widest uppercase pl-4 motion-safe:transition-[opacity,translate] motion-reduce:transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:translate-y-2 translate-x-(--toast-swipe-x,0px)">
+          <ToastTitle class="py-3 min-w-0 wrap-break-word" />
+          <ToastClose
+            aria-label="Dismiss message"
+            class="shrink-0 min-w-11 min-h-11 text-muted hover:text-text active:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          >
+            ✕
+          </ToastClose>
+        </ToastItem>
+      )}
+    </ToastRegion>
   )
 }

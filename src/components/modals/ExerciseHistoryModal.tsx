@@ -33,7 +33,6 @@ export default function ExerciseHistoryModal(props: Props) {
       title={`HISTORY — ${props.exerciseName}`}
       label={`Exercise history for ${props.exerciseName}`}
       onClose={props.onClose}
-      class="px-4 pb-4 overflow-y-auto"
     >
       <ModalAsyncStates error={error()} entries={entries()} emptyText="No sessions logged yet.">
         <div class="space-y-3 divide-y divide-accent">

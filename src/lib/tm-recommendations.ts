@@ -131,7 +131,7 @@ export async function getCycleDoublingCandidates(
     if (hasBump) continue
 
     // The TM in effect at cycle start (auto-progression entry)
-    const cycleTm = [...tms].reverse().find(
+    const cycleTm = tms.findLast(
       tm => new Date(tm.setAt).getTime() <= cycleStartTs + CYCLE_START_TOLERANCE_MS
     )
     if (!cycleTm) continue

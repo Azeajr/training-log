@@ -1,5 +1,8 @@
 import { createSignal, Show } from 'solid-js'
-import ToggleChip from '../ui/ToggleChip'
+import { Textarea } from '@ui-sdk/solid/textarea'
+import { Toggle } from '@ui-sdk/solid/toggle'
+import { Toolbar, ToolbarButton } from '@ui-sdk/solid/toolbar'
+import { CHIP, CHIP_PRESSED, FIELD } from '../ui/styles'
 
 const BULLET = '- '
 const INDENT = '  '
@@ -23,7 +26,6 @@ interface Props {
   onInput: (value: string) => void
   placeholder?: string
   rows?: number
-  textareaClass: string
   class?: string
   // Accessible name, for fields whose own label is not adjacent — a per-row
   // note repeated down a list needs to say which row it belongs to.
@@ -44,7 +46,6 @@ interface Props {
 // synchronously and unmodified — a debounced or transformed echo desyncs the
 // caret math.
 export default function NotesField(props: Props) {
-  // eslint-disable-next-line no-unassigned-vars -- Solid `ref={ref}` reassigns at runtime
   let ref: HTMLTextAreaElement | undefined
   const [listMode, setListMode] = createSignal(false)
 
@@ -143,23 +144,28 @@ export default function NotesField(props: Props) {
 
   return (
     <div class={props.class}>
-      <div class="flex justify-end gap-2 mb-1">
+      <Toolbar aria-label="List formatting" class="flex justify-end gap-2 mb-1">
         <Show when={listMode()}>
-          <ToggleChip active={false} ariaLabel="Outdent list item" onClick={() => retab(-1)}>←</ToggleChip>
-          <ToggleChip active={false} ariaLabel="Indent list item" onClick={() => retab(1)}>→</ToggleChip>
+          <ToolbarButton aria-label="Outdent list item" onClick={() => retab(-1)} class={CHIP}>←</ToolbarButton>
+          <ToolbarButton aria-label="Indent list item" onClick={() => retab(1)} class={CHIP}>→</ToolbarButton>
         </Show>
-        <ToggleChip active={listMode()} onClick={toggleList}>• LIST</ToggleChip>
-      </div>
-      <textarea
-        ref={ref}
+        <ToolbarButton
+          render={buttonProps => (
+            <Toggle {...buttonProps} pressed={listMode()} onPressedChange={toggleList} class={`${CHIP} ${CHIP_PRESSED}`}>• LIST</Toggle>
+          )}
+        />
+      </Toolbar>
+      <Textarea
+        ref={el => { ref = el }}
         value={props.value}
-        onInput={e => props.onInput(e.currentTarget.value)}
+        onValueChange={value => props.onInput(value)}
+        autoResize
         onKeyDown={handleKeyDown}
         placeholder={props.placeholder}
         rows={props.rows ?? 3}
         aria-label={props.ariaLabel}
         autocapitalize="off"
-        class={props.textareaClass}
+        class={`${FIELD} max-h-[50dvh]`}
       />
     </div>
   )

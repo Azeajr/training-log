@@ -1,3 +1,4 @@
+import { settle } from '@ui-sdk/core/testing'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
 import CycleCompleteModal from './CycleCompleteModal'
@@ -28,10 +29,11 @@ describe('CycleCompleteModal', () => {
   })
 
   // ── F47 ───────────────────────────────────────────────────────────────────
-  it('does not land focus on the training-max write button', () => {
+  it('does not land focus on the training-max write button', async () => {
     render(() => (
       <CycleCompleteModal data={DATA} onDismiss={noop} onDeloadComplete={noop} onDoubleIncrement={noop} />
     ))
+    await settle()
     // The first focusable is "+10 LBS", which writes a TM. Focus on open must
     // not arm it under the next Enter keypress.
     expect(document.activeElement).not.toBe(screen.getByRole('button', { name: '+10 LBS' }))

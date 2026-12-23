@@ -464,8 +464,7 @@ describe('Settings — TM editing', () => {
 
     fireEvent.click(screen.getByText('edit'))
 
-    // Stepper appears showing 200 (current TM)
-    await waitFor(() => expect(screen.getByText('200')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'OHP training max' })).toHaveValue('200'))
     expect(screen.getByText('cancel')).toBeInTheDocument()
   })
 
@@ -479,7 +478,7 @@ describe('Settings — TM editing', () => {
     fireEvent.click(screen.getByText('edit'))
 
     // Click + on the TM stepper (step=5, value=200 → 205)
-    await waitFor(() => screen.getByText('200'))
+    await waitFor(() => screen.getByRole('textbox', { name: 'OHP training max' }))
     const plusBtns = screen.getAllByText('+')
     fireEvent.click(plusBtns[0])
 
@@ -517,7 +516,7 @@ describe('Settings — TM editing', () => {
     await waitFor(() => expect(document.body.textContent).toContain('OHP'))
 
     // click edit; tmInput = tms()[id] ?? 0 = undefined ?? 0 = 0
-    fireEvent.click(screen.getAllByText('edit')[0])
+    fireEvent.click((await screen.findAllByText('edit'))[0])
     await screen.findByText('cancel')
 
     fireEvent.click(screen.getByText('SAVE')) // hits if (tmInput() <= 0) return
@@ -546,7 +545,7 @@ describe('Settings — exercises', () => {
     renderSettings()
     fireEvent.click(await screen.findByText('+ ADD EXERCISE'))
 
-    expect(screen.getByPlaceholderText('Exercise name')).toBeInTheDocument()
+    expect(screen.getByLabelText('Exercise name')).toBeInTheDocument()
     expect(screen.getByText('ADD')).toBeInTheDocument()
   })
 
@@ -554,7 +553,7 @@ describe('Settings — exercises', () => {
     renderSettings()
     fireEvent.click(await screen.findByText('+ ADD EXERCISE'))
 
-    const nameInput = screen.getByPlaceholderText('Exercise name') as HTMLInputElement
+    const nameInput = screen.getByLabelText('Exercise name') as HTMLInputElement
     nameInput.value = 'Pull-up'
     fireEvent.input(nameInput, { target: { value: 'Pull-up' } })
 
@@ -585,12 +584,12 @@ describe('Settings — exercises', () => {
     await db.exercises.add({ name: 'Pull-up', type: 'reps', archived: true })
     renderSettings()
     fireEvent.click(await screen.findByText('+ ADD EXERCISE'))
-    fireEvent.input(screen.getByPlaceholderText('Exercise name'), { target: { value: ' pull-UP ' } })
+    fireEvent.input(screen.getByLabelText('Exercise name'), { target: { value: ' pull-UP ' } })
     fireEvent.click(screen.getByText('ADD'))
 
-    await waitFor(() => expect(toast()).toMatch(/already exists/))
+    await waitFor(() => expect(screen.getByText(/already exists/)).toBeInTheDocument())
     expect(await db.exercises.count()).toBe(1)
-    expect(screen.getByPlaceholderText('Exercise name')).toBeInTheDocument()
+    expect(screen.getByLabelText('Exercise name')).toBeInTheDocument()
   })
 
   it('add exercise with empty name does nothing', async () => {
@@ -1102,13 +1101,13 @@ describe('Settings — SUPPLEMENTAL', () => {
   // One switch for all cross-lift work, rather than a pause on each block.
   it('turns cross-lift supplemental off and back on, and saves it', async () => {
     renderSettings()
-    const chip = await screen.findByRole('button', { name: 'Cross-lift supplemental' })
-    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    const chip = await screen.findByRole('switch', { name: 'Cross-lift' })
+    expect(chip).toHaveAttribute('aria-checked', 'true')
     expect(chip).toHaveTextContent('ON')
 
     fireEvent.click(chip)
     await waitFor(async () => expect((await db.settings.toArray())[0].crossLiftSupplemental).toBe(false))
-    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(chip).toHaveAttribute('aria-checked', 'false')
     expect(chip).toHaveTextContent('OFF')
 
     fireEvent.click(chip)
@@ -1492,7 +1491,7 @@ describe('Settings — lift roster', () => {
   it('moving a lift down swaps its order with the next lift', async () => {
     const ids = await seedLifts() // Squat(0), Bench(1), Deadlift(2), OHP(3)
     renderSettings()
-    const downBtns = await screen.findAllByLabelText('Move down')
+    const downBtns = await screen.findAllByLabelText(/^Move .* down$/)
     fireEvent.click(downBtns[0]) // Squat down past Bench
 
     await waitFor(async () => {
@@ -1507,7 +1506,7 @@ describe('Settings — lift roster', () => {
     await screen.findByText('+ ADD LIFT')
     fireEvent.click(screen.getByText('+ ADD LIFT'))
 
-    const nameInput = await screen.findByPlaceholderText('Lift name')
+    const nameInput = await screen.findByLabelText('Lift name')
     fireEvent.input(nameInput, { target: { value: 'Row' } })
     fireEvent.click(screen.getByText('ADD'))
 
@@ -1522,7 +1521,7 @@ describe('Settings — lift roster', () => {
     await screen.findByText('+ ADD LIFT')
     fireEvent.click(screen.getByText('+ ADD LIFT'))
 
-    const nameInput = await screen.findByPlaceholderText('Lift name')
+    const nameInput = await screen.findByLabelText('Lift name')
     fireEvent.input(nameInput, { target: { value: 'Row' } })
     fireEvent.click(screen.getByText('ADD'))
 
@@ -1530,7 +1529,7 @@ describe('Settings — lift roster', () => {
     fireEvent.click(screen.getByText('CANCEL'))
 
     await waitFor(() => expect(screen.queryByText('DONE')).not.toBeInTheDocument())
-    const restored = await screen.findByPlaceholderText('Lift name') as HTMLInputElement
+    const restored = await screen.findByLabelText('Lift name') as HTMLInputElement
     expect(restored.value).toBe('Row')
   })
 

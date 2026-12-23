@@ -7,8 +7,12 @@ import { noteTrainingMaxAdded } from '../../lib/training-max'
 import { settings } from '../../store/settings-store'
 import Rule from '../layout/Rule'
 import Stepper from '../forms/Stepper'
-import ToggleChip from '../ui/ToggleChip'
+import ChoiceChips from '../ui/ChoiceChips'
 import Modal from './Modal'
+import Button from '../ui/Button'
+
+const MODES = PLATE_MODES.map(value => ({ value, label: PLATE_MODE_LABEL[value] }))
+const WEIGHT_MODES = [{ value: 'fsl', label: 'FSL' }, { value: 'percent', label: '% TM' }] as const
 
 export interface DraftLiftFields {
   name: string
@@ -185,33 +189,29 @@ export default function LiftSetupModal(props: Props) {
     <Modal
       title={`${liftLabel()} · SETUP`}
       onClose={() => { if (!saving()) props.onCancel() }}
-      class="bg-surface border border-accent p-6 font-mono max-w-md w-full max-h-[90vh] overflow-y-auto"
+      class="border-accent max-w-md"
     >
       <div>
 
         <Show when={props.collectTm}>
-          <Rule label="TRAINING MAX" class="text-muted mb-2" />
+          <Rule level={3} label="TRAINING MAX" class="text-muted mb-2" />
           <div class="flex items-center gap-2 mb-6">
             <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} max={1000} label="tm-new-lift" fieldLabel="training max" />
             <span class="text-muted text-xs">lb</span>
           </div>
         </Show>
 
-        <Rule label="EQUIPMENT" class="text-muted mb-2" />
-        <div class="flex gap-2 mb-2">
-          <For each={PLATE_MODES}>
-            {m => (
-              <ToggleChip
-                class="flex-1"
-                disabled={!loaded()}
-                active={plateMode() === m}
-                onClick={() => { setPlateMode(m); if (m !== 'none') setImplementBase(m === 'paired' ? settings.barWeight : 0) }}
-              >
-                {PLATE_MODE_LABEL[m]}
-              </ToggleChip>
-            )}
-          </For>
-        </div>
+        <Rule level={3} label="EQUIPMENT" class="text-muted mb-2" />
+        <ChoiceChips
+          hideLabel
+          label="Plate loading"
+          class="flex gap-2 mb-2"
+          chipClass="flex-1"
+          disabled={!loaded()}
+          value={plateMode()}
+          onChange={m => { setPlateMode(m); if (m !== 'none') setImplementBase(m === 'paired' ? settings.barWeight : 0) }}
+          options={MODES}
+        />
         <Show
           when={plateMode() !== 'none'}
           fallback={<div class="text-faint text-xs mb-6">no plate readout</div>}
@@ -219,11 +219,11 @@ export default function LiftSetupModal(props: Props) {
           <div class="flex items-center gap-2 mb-6">
             <span class="text-muted text-xs w-16">base lb</span>
             <Stepper value={implementBase()} onChange={setImplementBase} step={5} min={0} max={200} label="implement-base" fieldLabel="implement base weight" disabled={!loaded()} />
-            <span class="text-faint text-[10px]">{plateMode() === 'paired' ? 'bar weight' : '0 = belt/dip'}</span>
+            <span class="text-faint text-[0.625rem]">{plateMode() === 'paired' ? 'bar weight' : '0 = belt/dip'}</span>
           </div>
         </Show>
 
-        <Rule label="CROSS-LIFT SUPPLEMENTAL" class="text-muted mb-2" />
+        <Rule level={3} label="CROSS-LIFT SUPPLEMENTAL" class="text-muted mb-2" />
         {/* Only over blocks: above "none" it read as a warning about nothing. */}
         <Show when={!settings.crossLiftSupplemental && blocks().length > 0}>
           <div class="text-faint text-xs py-1">off in Settings — these blocks won't run</div>
@@ -236,20 +236,16 @@ export default function LiftSetupModal(props: Props) {
             <div class="border border-border-dim p-2 mb-2">
               <div class="flex items-center justify-between mb-1">
                 <span class="text-text text-xs uppercase tracking-widest">{liftName(block().movementLiftId)}</span>
-                <button onClick={() => handleRemoveBlock(i)} class="text-muted text-xs hover:text-danger">del</button>
+                <Button onClick={() => handleRemoveBlock(i)} class="text-muted text-xs hover:text-danger">del</Button>
               </div>
-              <div class="flex gap-2 mb-2">
-                <For each={(['fsl', 'percent'] as const)}>
-                  {mode => (
-                    <ToggleChip
-                      active={block().weightMode === mode}
-                      onClick={() => patchBlock(i, { weightMode: mode, percent: mode === 'percent' ? (block().percent ?? 0.75) : null })}
-                    >
-                      {mode === 'fsl' ? 'FSL' : '% TM'}
-                    </ToggleChip>
-                  )}
-                </For>
-              </div>
+              <ChoiceChips
+                hideLabel
+                label={`${liftName(block().movementLiftId)} weight`}
+                class="flex gap-2 mb-2"
+                value={block().weightMode}
+                onChange={mode => patchBlock(i, { weightMode: mode, percent: mode === 'percent' ? (block().percent ?? 0.75) : null })}
+                options={WEIGHT_MODES}
+              />
               <Show when={block().weightMode === 'percent'}>
                 <div class="flex items-center gap-2 mb-1">
                   <span class="text-muted text-xs w-12">%TM</span>
@@ -275,29 +271,22 @@ export default function LiftSetupModal(props: Props) {
         }>
           <div class="border border-border p-2 mt-1">
             <div class="text-muted text-xs uppercase tracking-widest mb-2">add block</div>
-            {/* Chips, not a select: same pick-one idiom as everywhere else, and
-                no OS picker interrupting a modal. */}
-            <div class="flex gap-1 flex-wrap mb-2">
-              <For each={movementOptions()}>
-                {l => (
-                  <ToggleChip
-                    active={newMovementId() === l.id}
-                    onClick={() => setNewMovementId(newMovementId() === l.id ? null : l.id!)}
-                  >
-                    {l.name.toUpperCase()}
-                  </ToggleChip>
-                )}
-              </For>
-            </div>
-            <div class="flex gap-2 mb-2">
-              <For each={(['fsl', 'percent'] as const)}>
-                {mode => (
-                  <ToggleChip active={newMode() === mode} onClick={() => setNewMode(mode)}>
-                    {mode === 'fsl' ? 'FSL' : '% TM'}
-                  </ToggleChip>
-                )}
-              </For>
-            </div>
+            <ChoiceChips
+              hideLabel
+              label="Movement"
+              class="flex gap-1.5 flex-wrap mb-2"
+              value={newMovementId() === null ? null : String(newMovementId())}
+              onChange={id => setNewMovementId(Number(id))}
+              options={movementOptions().map(l => ({ value: String(l.id), label: l.name.toUpperCase() }))}
+            />
+            <ChoiceChips
+              hideLabel
+              label="Weight"
+              class="flex gap-2 mb-2"
+              value={newMode()}
+              onChange={setNewMode}
+              options={WEIGHT_MODES}
+            />
             <Show when={newMode() === 'percent'}>
               <div class="flex items-center gap-2 mb-1">
                 <span class="text-muted text-xs w-12">%TM</span>
@@ -312,13 +301,13 @@ export default function LiftSetupModal(props: Props) {
               <span class="text-muted text-xs w-12">reps</span>
               <Stepper value={newReps()} onChange={setNewReps} step={1} min={1} max={50} fieldLabel="reps" />
             </div>
-            <button
+            <Button
               onClick={handleAddBlock}
               disabled={!newMovementId()}
               class="border border-accent text-accent px-3 py-1 text-xs w-full disabled:border-border disabled:text-muted"
             >
               ADD BLOCK
-            </button>
+            </Button>
           </div>
         </Show>
 
@@ -331,20 +320,20 @@ export default function LiftSetupModal(props: Props) {
         </Show>
 
         <div class="flex gap-3 mt-6">
-          <button
+          <Button
             onClick={() => void handleCommit()}
             disabled={saving()}
             class="flex-1 border border-accent text-accent py-3 text-xs tracking-widest font-mono disabled:opacity-40"
           >
             {saving() ? 'SAVING…' : 'DONE'}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => props.onCancel()}
             disabled={saving()}
             class="flex-1 border border-border text-muted py-3 text-xs tracking-widest font-mono disabled:opacity-40"
           >
             CANCEL
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

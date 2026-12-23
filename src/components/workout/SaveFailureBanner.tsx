@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from 'solid-js'
 import { failuresForSession, clearSaveFailure, type SaveFailure } from '../../store/save-failure-store'
+import Button from '../ui/Button'
 
 // The persistent half of failed-save reporting. The toast still fires for the
 // glance case; this stays put until the user retries or dismisses, so a set the
@@ -64,21 +65,21 @@ export default function SaveFailureBanner(props: { sessionId: number | undefined
                     </Show>
                   }
                 >
-                  <button
+                  <Button
                     onClick={() => void handleRetry(f)}
                     disabled={isRetrying(f.id)}
                     class="border border-danger text-danger px-3 py-1 text-xs tracking-widest uppercase disabled:opacity-40"
                   >
                     {isRetrying(f.id) ? 'RETRYING…' : 'RETRY'}
-                  </button>
+                  </Button>
                 </Show>
-                <button
+                <Button
                   onClick={() => clearSaveFailure(f.id)}
                   aria-label={`Dismiss unsaved ${f.describe}`}
                   class="text-muted px-3 py-1 text-xs tracking-widest uppercase"
                 >
                   dismiss
-                </button>
+                </Button>
               </div>
             </div>
           )}

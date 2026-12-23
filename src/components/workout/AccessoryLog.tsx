@@ -1,7 +1,8 @@
 import BandLoadControls from '../forms/BandLoadControls'
 import BandSettings from '../forms/BandSettings'
 import { bandProfileFor, copyBandLoad, effectiveBandLoad, makeBandLoad, suggestBandLoad } from '../../lib/band-loading'
-import { createSignal, createMemo, createEffect, createUniqueId, For, Show, untrack } from 'solid-js'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
+import { createSignal, createMemo, createEffect, For, Show, untrack } from 'solid-js'
 import { logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory, startRest, setAccessoryNotes, type ActiveAccessory } from '../../store/workout-store'
 import type { AccessorySet, Exercise, DropRound, BandLoad, BandProfile } from '../../types/domain'
 import { ACCESSORY_SETS, ACCESSORY_REPS, restTypeAfterSet } from '../../lib/calc'
@@ -19,6 +20,7 @@ import DropRoundsEditor from '../forms/DropRoundsEditor'
 import FoldGlyph from '../ui/FoldGlyph'
 
 import InlineConfirm from '../ui/InlineConfirm'
+import Button from '../ui/Button'
 
 interface Props {
   accessory: ActiveAccessory
@@ -44,7 +46,6 @@ export default function AccessoryLog(props: Props) {
   const done = createMemo(() => props.accessory.loggedSets.length >= ACCESSORY_SETS && !addingExtra())
 
   const [userExpanded, setUserExpanded] = createSignal(false)
-  const contentId = createUniqueId()
   const expanded = () => !done() || userExpanded()
   createEffect(done, complete => { if (complete) setUserExpanded(false) }, { defer: true })
   const [dropRounds, setDropRounds] = createSignal<DropRound[]>([])
@@ -152,25 +153,25 @@ export default function AccessoryLog(props: Props) {
   }
 
   return (
-    <div class="border border-border p-3 mb-3">
+    <Collapsible open={expanded()} onOpenChange={open => setUserExpanded(open)} class="border border-border p-3 mb-3">
       <div class="text-text text-sm mb-1 uppercase tracking-widest flex items-center">
-        {/* Real <button>, not a span with role="button": keyboard support comes
+        {/* Real <Button>, not a span with role="button": keyboard support comes
             free and it matches the other two history tap targets (Workout
             header, CollapsibleSection label). */}
         <Show
           when={props.onExerciseClick}
           fallback={
-            <span class="flex-1">
+            <h3 class="flex-1">
               <span>{props.accessory.exerciseName}</span>
               <span class="text-muted ml-2 text-xs">{ACCESSORY_SETS}x{ACCESSORY_REPS} @</span>
               <span class="text-muted text-xs font-mono ml-1">{weight()}lb</span>
-            </span>
+            </h3>
           }
         >
-          <button
+          <h3 class="flex-1"><Button
             // uppercase must be explicit here: preflight sets button
             // { text-transform: none }, which beats inheriting it from the row.
-            class="flex-1 text-left cursor-pointer uppercase hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            class="w-full text-left pointer-coarse:min-h-11 uppercase hover:text-accent"
             onClick={() => props.onExerciseClick!(props.accessory.exerciseId)}
             aria-label={`View history for ${props.accessory.exerciseName}`}
           >
@@ -179,7 +180,7 @@ export default function AccessoryLog(props: Props) {
             </span>
             <span class="text-muted ml-2 text-xs">{ACCESSORY_SETS}x{ACCESSORY_REPS} @</span>
             <span class="text-muted text-xs font-mono ml-1">{weight()}lb</span>
-          </button>
+          </Button></h3>
         </Show>
         {/* The same gate, and it matters more here: a session logs several
             accessories and every one of them carried this. Settings reaches an
@@ -188,11 +189,11 @@ export default function AccessoryLog(props: Props) {
           <BandSettings entity={entity()!} kind="exercise" onSaved={props.onBandProfileSaved} />
         </Show>
         <Show when={done()}>
-          <button type="button" aria-expanded={`${expanded()}`} aria-controls={contentId}
+          <CollapsibleTrigger
             aria-label={`${expanded() ? 'Collapse' : 'Expand'} ${props.accessory.exerciseName}`}
-            onClick={() => setUserExpanded(v => !v)} class="flex items-center gap-2 ml-2 text-accent text-xs">
+            class="flex items-center gap-2 ml-2 min-h-8 pointer-coarse:min-h-11 text-accent text-xs">
             Complete <FoldGlyph expanded={expanded()} />
-          </button>
+          </CollapsibleTrigger>
         </Show>
         <InlineConfirm
           label="✕"
@@ -203,18 +204,18 @@ export default function AccessoryLog(props: Props) {
           strong
         />
       </div>
-      <div id={contentId} hidden={!expanded()}>
+      <CollapsiblePanel hiddenUntilFound>
         <Show
           when={noteOpen()}
           fallback={
-            <button
+            <Button
               onClick={() => setNoteOpen(true)}
               class={props.accessory.notes?.trim()
                 ? 'block w-full text-left pl-2 mb-1 text-faint text-xs font-mono hover:text-accent truncate'
                 : 'block pl-2 mb-1 text-faint text-xs font-mono hover:text-accent tracking-widest'}
             >
               {props.accessory.notes?.trim() || '+ NOTE'}
-            </button>
+            </Button>
           }
         >
           <div class="pl-2 mb-2">
@@ -223,14 +224,13 @@ export default function AccessoryLog(props: Props) {
               onInput={v => setAccessoryNotes(props.accessory.exerciseId, v)}
               rows={2}
               placeholder="e.g. switched grip after set 3…"
-              textareaClass="w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none"
             />
-            <button
+            <Button
               onClick={() => setNoteOpen(false)}
               class="text-muted text-xs mt-0.5"
             >
               done
-            </button>
+            </Button>
           </div>
         </Show>
         <For each={props.accessory.loggedSets}>
@@ -304,8 +304,8 @@ export default function AccessoryLog(props: Props) {
                   <Show when={type() === 'reps'}>
                     <DropRoundsEditor profile={profile()} loading={loading() ?? undefined} bandLoad={editBandLoad()} rounds={editDropRounds()} onChange={setEditDropRounds} weight={editWeight()} reps={editReps()} />
                   </Show>
-                  <button onClick={() => saveEditSet(i())} class="border border-accent text-accent px-2 py-0.5 font-mono text-xs">SAVE</button>
-                  <button onClick={() => setEditingSetIdx(null)} class="text-muted text-xs">cancel</button>
+                  <Button onClick={() => saveEditSet(i())} class="border border-accent text-accent px-2 py-0.5 font-mono text-xs">SAVE</Button>
+                  <Button onClick={() => setEditingSetIdx(null)} class="text-muted text-xs">cancel</Button>
                 </div>
               </Show>
             )
@@ -343,9 +343,9 @@ export default function AccessoryLog(props: Props) {
                   <Show
                     when={dropRounds().length > 0}
                     fallback={
-                      <button type="button" onClick={copyPreviousDrops} class="text-left text-accent text-xs tracking-widest">
+                      <Button onClick={copyPreviousDrops} class="text-left text-accent text-xs tracking-widest">
                         COPY PREVIOUS DROPS
-                      </button>
+                      </Button>
                     }
                   >
                     {/* Replacing rounds already entered is a decision, so it is
@@ -379,14 +379,14 @@ export default function AccessoryLog(props: Props) {
           </div>
         </Show>
         <Show when={props.accessory.loggedSets.length >= ACCESSORY_SETS && !addingExtra()}>
-          <button
+          <Button
             onClick={() => setAddingExtra(true)}
             class="w-full text-left pl-2 mt-1 text-faint text-xs font-mono hover:text-accent tracking-widest"
           >
             + ADD SET
-          </button>
+          </Button>
         </Show>
-      </div>
-    </div>
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }

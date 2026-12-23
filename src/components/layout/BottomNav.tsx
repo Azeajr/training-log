@@ -5,11 +5,12 @@ import { workout } from '../../store/workout-store'
 // `data-active`; there is no link component to hand the two states to.
 const TAB = 'flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors '
   + 'not-data-active:text-muted not-data-active:hover:text-text '
-  + 'data-active:text-accent data-active:border-t data-active:border-accent data-active:-mt-px'
+  + 'data-active:text-accent data-active:border-t-2 data-active:border-accent data-active:-mt-px'
 
 export default function BottomNav() {
   return (
     <nav
+      aria-label="Main"
       data-layout-anchor="bottom-nav"
       class="fixed bottom-0 left-0 right-0 bg-bg border-t border-border flex h-[var(--nav-h)]"
       style={{ 'padding-bottom': 'env(safe-area-inset-bottom, 0px)' }}
@@ -26,7 +27,7 @@ export default function BottomNav() {
       >
         WORKOUT
         <Show when={workout.activeSession !== null}>
-          <span class="w-1.5 h-1.5 rounded-full bg-accent inline-block" />
+          <span class="w-1.5 h-1.5 rounded-full bg-accent inline-block"><span class="sr-only">, in progress</span></span>
         </Show>
       </a>
       {/* No STATS tab: records and TM progression live inside HISTORY, which

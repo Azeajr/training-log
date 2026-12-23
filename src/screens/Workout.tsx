@@ -34,6 +34,7 @@ import AccessoryLog from '../components/workout/AccessoryLog'
 import CrossBlockLog from '../components/workout/CrossBlockLog'
 import { liftWeightFloor, resolveLiftLoading, type PlateLoading } from '../lib/plate-loading'
 import RestTimer from '../components/workout/RestTimer'
+import { reveal } from '../lib/scroll'
 import SessionBar, { isOutstanding, scrollToSection, type SessionSegment } from '../components/workout/SessionBar'
 import BottomBar from '../components/layout/BottomBar'
 import NotesField from '../components/forms/NotesField'
@@ -50,6 +51,8 @@ import SectionLabel from '../components/layout/SectionLabel'
 import ExerciseHistoryModal from '../components/modals/ExerciseHistoryModal'
 import LiftHistoryModal from '../components/modals/LiftHistoryModal'
 import { ASSISTANCE_SECTIONS, SECTION_LABEL, type AssistanceSlot } from '../lib/assistance'
+import Button from '../components/ui/Button'
+import Fold from '../components/ui/Fold'
 
 interface LoadedCrossBlock {
   movementLiftId: number
@@ -192,12 +195,7 @@ export default function Workout() {
   // whenever it changes follows the cursor as you log. Independent sections
   // (cross, accessories) don't report, so they never pull focus.
   const [activeRowEl, setActiveRowEl] = createSignal<HTMLDivElement>()
-  createEffect(activeRowEl, el => {
-    // Honor reduce-motion: the CSS scroll-behavior override can't reach an
-    // explicit JS 'smooth', so gate the scroll-to-active-set here too.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-  })
+  createEffect(activeRowEl, el => reveal(el))
 
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {
@@ -1087,12 +1085,12 @@ export default function Workout() {
           <p class="mb-4">No active session.</p>
           {/* Was a bare span styled like a link. The accent colour means
               "tappable" everywhere else in the app; make it true here. */}
-          <button
+          <Button
             onClick={() => navigate('/today')}
             class="border border-accent text-accent px-5 py-3 text-xs tracking-widest"
           >
             GO TO TODAY
-          </button>
+          </Button>
         </div>
       }
     >
@@ -1103,18 +1101,19 @@ export default function Workout() {
           went under it on desktop and "session options" — the only route to
           SKIP LIFT and EXIT WITHOUT SAVING — could not be tapped at all. */}
       <div class="p-4 md:px-8 md:pt-8 font-mono pb-48 max-w-3xl mx-auto">
-        <button
+        <h2 class="mb-6"><Button
           onClick={() => setLiftHistoryId(workout.activeSession!.liftId)}
-          class="w-full text-left cursor-pointer mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          class="w-full text-left pointer-coarse:min-h-11"
           aria-label={`View history for ${liftName()}`}
         >
           <Rule
+            level={0}
             label={liftName()}
             labelSuffix={`. WEEK ${workout.activeSession!.week}${workout.activeSession!.week === 4 ? ' . DELOAD' : ''}`}
             class={workout.activeSession!.week === 4 ? 'text-info hover:text-info/70' : 'text-muted hover:text-text-dim'}
             labelClass={`${workout.activeSession!.week === 4 ? 'text-info' : 'text-text'} underline underline-offset-2 decoration-faint hover:decoration-accent`}
           />
-        </button>
+        </Button></h2>
 
         {/* Logged sets are in the database; the cursor, the accessory work
             and the session notes are not — they live in the workout store
@@ -1168,12 +1167,12 @@ export default function Workout() {
                 keeps an UNDO SKIP. Offered only while the cursor is still in the
                 block and something is left to skip. */}
             <Show when={workout.currentSetIndex < warmupCount() && settledIn(0, warmupCount()) < warmupCount()}>
-              <button
+              <Button
                 onClick={skipRemainingWarmups}
                 class="mt-2 text-muted text-xs font-mono tracking-widest hover:text-accent"
               >
                 SKIP REMAINING WARMUPS
-              </button>
+              </Button>
             </Show>
           </CollapsibleSection>
 
@@ -1218,12 +1217,12 @@ export default function Workout() {
               </CollapsibleSection>
             </Show>
             <Show when={showJokerButton()}>
-              <button
+              <Button
                 onClick={handleAddJoker}
                 class="w-full border border-warn text-warn py-3 font-mono text-xs tracking-widest hover:bg-warn/10 mt-4"
               >
                 + JOKER SET  {nextJokerWeight()}lb
-              </button>
+              </Button>
             </Show>
           </div>
 
@@ -1251,12 +1250,12 @@ export default function Workout() {
                 />
               </CollapsibleSection>
               <Show when={workout.loggedSets.filter(s => isSupplementalType(s.type)).length >= fslSets().length}>
-                <button
+                <Button
                   onClick={handleAddSupplementalSet}
                   class="w-full border border-border text-muted py-2 font-mono text-xs tracking-widest hover:border-accent hover:text-accent mt-2"
                 >
                   + ADD SET
-                </button>
+                </Button>
               </Show>
             </div>
           </Show>
@@ -1310,23 +1309,23 @@ export default function Workout() {
                   <Show
                     when={acc()}
                     fallback={
-                      <button
+                      <Button
                         onClick={() => setPickerSlot(section)}
                         class="w-full border border-border py-2 text-muted text-xs tracking-widest hover:border-accent hover:text-accent"
                       >
                         + CHOOSE {SECTION_LABEL[section]}
-                      </button>
+                      </Button>
                     }
                   >
                     <AccessoryLog accessory={acc()!} exercise={exercises().find(e => e.id === acc()!.exerciseId)} onExerciseClick={id => setHistoryExerciseId(id)}
                       onBandProfileSaved={bandProfile => setExercises(list => list.map(e =>
                         e.id === acc()!.exerciseId ? { ...e, bandProfile } : e))} />
-                    <button
+                    <Button
                       onClick={() => setPickerSlot(section)}
                       class="text-faint text-xs font-mono hover:text-accent tracking-widest pl-2"
                     >
                       swap
-                    </button>
+                    </Button>
                   </Show>
                 </div>
               )
@@ -1347,12 +1346,12 @@ export default function Workout() {
               </For>
             </div>
           </Show>
-          <button
+          <Button
             onClick={() => setPickerSlot('extra')}
             class="w-full border border-border py-2 text-muted text-xs tracking-widest hover:border-accent hover:text-accent"
           >
             + ADD EXTRA ASSISTANCE
-          </button>
+          </Button>
         </div>
 
         <div class="mb-6">
@@ -1362,38 +1361,36 @@ export default function Workout() {
             onInput={setNotes}
             rows={3}
             placeholder="session notes..."
-            textareaClass="w-full bg-surface border border-border text-text font-mono px-3 py-3 text-sm focus:outline-none focus:border-accent resize-none"
           />
         </div>
 
         {/* The two ways to end a session without keeping it, one deliberate tap
             back from the one way to keep it. */}
         <div class="mt-3">
-          <button
-            onClick={() => setShowOptions(v => !v)}
-            aria-expanded={`${showOptions()}`}
-            class="text-faint hover:text-text-dim font-mono text-xs tracking-widest"
+          <Fold
+            open={showOptions()}
+            onOpenChange={setShowOptions}
+            unmount
+            triggerClass="flex items-center gap-2 min-h-8 pointer-coarse:min-h-11 text-faint hover:text-text-dim font-mono text-xs tracking-widest"
+            trigger="session options"
           >
-            session options {showOptions() ? '▾' : '▸'}
-          </button>
-          <Show when={showOptions()}>
             <div class="flex gap-3 mt-3">
-              <button
+              <Button
                 onClick={() => void handleSkip()}
                 disabled={finishing()}
                 class="flex-1 border border-danger text-danger py-3 font-mono text-xs tracking-widest disabled:opacity-40"
               >
                 SKIP LIFT
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => void handleExit()}
                 disabled={finishing()}
                 class="flex-1 border border-border text-muted py-3 font-mono text-xs tracking-widest hover:border-danger hover:text-danger disabled:opacity-40"
               >
                 EXIT WITHOUT SAVING
-              </button>
+              </Button>
             </div>
-          </Show>
+          </Fold>
         </div>
 
         <Show when={pickerSlot() !== null && lift()}>

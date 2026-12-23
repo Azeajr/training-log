@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, it, expect } from 'vitest'
 import type { JSX } from '@solidjs/web'
-import { render, screen, fireEvent } from '@solidjs/testing-library'
+import { render, screen, fireEvent, within } from '@solidjs/testing-library'
 import { db } from '../../db/index'
 import { __resetForTest } from '../../db/sqlite-client'
 import { clearSession } from '../../store/workout-store'
@@ -50,12 +50,7 @@ async function completedSessionWithAccessory(day: number, exerciseId: number) {
 // it from the alphabetical rest).
 function usedGroupNames(): string[] {
   const header = screen.getByText('Used for this lift')
-  const kids = Array.from(header.parentElement!.children)
-  const start = kids.indexOf(header) + 1
-  const dividerIdx = kids.findIndex(el => el.textContent?.trim() === 'all')
-  const end = dividerIdx === -1 ? kids.length : dividerIdx
-  return kids.slice(start, end)
-    .filter(el => el.tagName === 'BUTTON')
+  return within(header.nextElementSibling as HTMLElement).getAllByRole('button')
     .map(el => el.querySelector('span')?.textContent?.replace('✓', '').trim() ?? '')
 }
 

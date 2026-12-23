@@ -1,3 +1,4 @@
+import Button from './Button'
 interface Props {
   /** Omit for all active lifts. */
   liftName?: string
@@ -11,8 +12,7 @@ interface Props {
 /** Shared entry control; percentages belong in the deload dialog. */
 export default function DeloadButton(props: Props) {
   return (
-    <button
-      type="button"
+    <Button
       onClick={() => props.onClick()}
       disabled={props.disabled}
       aria-label={props.liftName ? `Deload ${props.liftName}` : undefined}
@@ -21,6 +21,6 @@ export default function DeloadButton(props: Props) {
         : 'border border-border px-3 py-3 font-mono tracking-widest uppercase hover:border-warn hover:text-warn'}${props.fullWidth ? ' w-full' : ''}`}
     >
       {props.liftName ? 'deload' : 'DELOAD ALL'}
-    </button>
+    </Button>
   )
 }

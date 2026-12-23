@@ -13,20 +13,23 @@
       Mirror any other change in public/_headers, which production AND every harness-served
       build (E2E, smoke) send as real headers.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- iOS ignores the manifest's icons for the home screen and reads this
          instead, so without it the installed app had no icon at all (F70). -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="text-scale" content="scale" />
     <meta name="theme-color" content="#000000" />
+    <meta name="description" content="A 5/3/1 strength training log that works offline and keeps its data on this device." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Training" />
     <title>Training Log</title>
   </head>
   <body>
-    <div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#09090b;color:#3f3f46;font-family:monospace;font-size:0.75rem;letter-spacing:0.1em">LOADING…</div></div>
+    <div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;height:100dvh;background:#000;color:#a3a3a3;font-family:monospace;font-size:0.75rem;letter-spacing:0.1em">LOADING…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

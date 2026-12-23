@@ -11,13 +11,19 @@ import { prepareApp } from './startup'
 import { StartupError, StorageUnavailable } from './components/StartupScreen'
 import { installLayoutTrace } from './lib/layout-trace'
 import { appUpdate } from './store/update-store'
+import { watchInstall } from './lib/install'
 
 const stopLayoutTrace = installLayoutTrace()
 if (import.meta.hot) import.meta.hot.dispose(stopLayoutTrace)
 
+watchInstall()
+
+// Only a browser with an agent of its own (WebMCP) downloads the bridge to it.
+if ('modelContext' in document) void import('./agent').then(agent => agent.connectAgent(), () => {})
+
 const root = document.getElementById('root')!
 const mount = (ui: () => unknown) => {
-  root.innerHTML = ''
+  root.replaceChildren()
   render(ui as never, root)
 }
 

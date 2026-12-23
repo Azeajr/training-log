@@ -8,7 +8,7 @@ import NotesField from './NotesField'
 function setup(initial = '') {
   const [value, setValue] = createSignal(initial)
   const utils = render(() => (
-    <NotesField value={value()} onInput={setValue} textareaClass="w-full" />
+    <NotesField value={value()} onInput={setValue} />
   ))
   const textarea = utils.container.querySelector('textarea') as HTMLTextAreaElement
   const chip = utils.getByText('• LIST')
@@ -134,7 +134,7 @@ describe('NotesField — indent chips', () => {
 describe('NotesField keyboard trap (F60)', () => {
   const renderField = (value: string) => {
     const onInput = vi.fn()
-    const utils = render(() => <NotesField value={value} onInput={onInput} textareaClass="" />)
+    const utils = render(() => <NotesField value={value} onInput={onInput} />)
     return { ...utils, onInput, field: utils.getByRole('textbox') as HTMLTextAreaElement }
   }
 

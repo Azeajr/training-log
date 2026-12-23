@@ -1,3 +1,5 @@
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { createSignal, For, onCleanup, Show, onSettled } from 'solid-js'
 import { useBeforeLeave, useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
@@ -35,6 +37,8 @@ import SectionLabel from '../components/layout/SectionLabel'
 // inline yes/no is for undoing work still in progress, so these rows borrow
 // only InlineConfirm's look for their ✕.
 import { GLYPH_BUTTON_CLASS } from '../components/ui/InlineConfirm'
+import Button from '../components/ui/Button'
+import { CHECKBOX } from '../components/ui/CheckRow'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -275,12 +279,12 @@ export default function PT() {
     >
       <div class="p-4 md:p-8 font-mono max-w-5xl mx-auto">
         <Show when={ptSessionRoutineIds().length > 0}>
-          <button
+          <Button
             onClick={() => navigate('/pt/run')}
             class="block w-full text-left border border-warn text-warn px-4 py-3 text-xs tracking-widest uppercase mb-6"
           >
             RESUME PT SESSION . {ptSessionRoutineIds().length} routine{ptSessionRoutineIds().length === 1 ? '' : 's'}
-          </button>
+          </Button>
         </Show>
 
         <Rule label="PT ROUTINES" class="text-muted mb-4" />
@@ -303,16 +307,17 @@ export default function PT() {
                 {routine => (
                   <div class="border border-border px-3 py-2">
                     <div class="flex items-center justify-between gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         aria-label={`Include ${routine.name}`}
                         checked={!!getPtRun(routine.id!) || selected().includes(routine.id!)}
                         disabled={!!getPtRun(routine.id!) || (counts()[routine.id!] ?? 0) === 0}
-                        onChange={e => setSelected(ids => e.currentTarget.checked
+                        onCheckedChange={checked => setSelected(ids => checked === true
                           ? [...ids, routine.id!]
                           : ids.filter(id => id !== routine.id))}
-                        class="h-5 w-5 shrink-0 accent-accent"
-                      />
+                        class={`${CHECKBOX} relative after:absolute after:-inset-2.5`}
+                      >
+                        <CheckboxIndicator aria-hidden="true">✓</CheckboxIndicator>
+                      </Checkbox>
                       <div class="min-w-0">
                         <div class="text-text text-sm uppercase tracking-widest truncate">{routine.name}</div>
                         <div class="text-faint text-xs tracking-widest">
@@ -320,26 +325,26 @@ export default function PT() {
                         </div>
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
-                        <button
+                        <Button
                           onClick={() => navigate(`/pt/${routine.id}/run`)}
                           disabled={(counts()[routine.id!] ?? 0) === 0}
                           class="border border-accent text-accent px-3 py-1 text-xs tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           {getPtRun(routine.id!) ? 'RESUME' : 'START'}
-                        </button>
+                        </Button>
                         <a
                           href={`/pt/${routine.id}/edit`}
                           class="border border-border text-muted hover:border-accent hover:text-accent px-3 py-1 text-xs tracking-widest"
                         >
                           EDIT
                         </a>
-                        <button
+                        <Button
                           onClick={() => void handleRemoveRoutine(routine)}
                           aria-label={`Remove ${routine.name}`}
                           class={GLYPH_BUTTON_CLASS}
                         >
                           ✕
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     <Show when={routine.notes}>
@@ -354,7 +359,7 @@ export default function PT() {
 
         <Show when={routines().length > 0}>
           <p class="text-text-dim text-xs mb-2">Select routines to do together in one session.</p>
-          <button
+          <Button
             disabled={selected().length === 0}
             onClick={() => {
               startPtSession(selected().filter(id => routines().some(r => r.id === id) && (counts()[id] ?? 0) > 0))
@@ -363,7 +368,7 @@ export default function PT() {
             class="w-full border border-accent text-accent px-4 py-3 text-xs tracking-widest mb-4 disabled:opacity-40"
           >
             {ptSessionRoutineIds().length ? 'ADD TO SESSION' : 'START SESSION'} ({selected().length})
-          </button>
+          </Button>
         </Show>
 
         <a
@@ -385,19 +390,19 @@ export default function PT() {
                   <div class="border border-border/50 px-3 py-2 flex items-center justify-between gap-2">
                     <span class="text-muted text-sm uppercase tracking-widest truncate">{routine.name}</span>
                     <div class="flex items-center gap-2 shrink-0">
-                      <button
+                      <Button
                         onClick={() => void handleRestore(routine)}
                         class="border border-border text-muted hover:border-accent hover:text-accent px-3 py-1 text-xs tracking-widest"
                       >
                         RESTORE
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={() => void handleDeleteArchivedRoutine(routine)}
                         aria-label={`Delete ${routine.name}`}
                         class={GLYPH_BUTTON_CLASS}
                       >
                         ✕
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -414,13 +419,14 @@ export default function PT() {
           <div class="space-y-1">
             <For each={history()}>
               {summary => (
-                <div class="border-b border-border/50 py-2">
+                <Collapsible
+                  open={openSession() === summary.session.id}
+                  onOpenChange={() => void toggleDetail(summary.session.id!)}
+                  class="border-b border-border/50 py-2"
+                >
                   <div class="flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => void toggleDetail(summary.session.id!)}
-                      aria-expanded={`${openSession() === summary.session.id}`}
-                      aria-controls={`pt-session-${summary.session.id}`}
-                      class="flex-1 min-w-0 text-left flex items-center justify-between gap-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    <CollapsibleTrigger
+                      class="flex-1 min-w-0 min-h-11 text-left flex items-center justify-between gap-3 text-sm"
                     >
                       <FoldGlyph expanded={openSession() === summary.session.id} class="text-faint text-xs shrink-0" />
                       <span class="text-faint text-xs tracking-widest w-20 shrink-0">
@@ -436,18 +442,17 @@ export default function PT() {
                       <span class={summary.done === summary.total ? 'text-accent text-xs tracking-widest' : 'text-warn text-xs tracking-widest'}>
                         {summary.done}/{summary.total}
                       </span>
-                    </button>
-                    <button
+                    </CollapsibleTrigger>
+                    <Button
                       onClick={() => void handleDeleteSession(summary)}
                       aria-label={`Delete ${summary.routineName} run from ${runWhen(summary.session.date)}`}
                       class={GLYPH_BUTTON_CLASS}
                     >
                       ✕
-                    </button>
+                    </Button>
                   </div>
 
-                  <Show when={openSession() === summary.session.id}>
-                    <div id={`pt-session-${summary.session.id}`} class="pl-16 pt-2 pb-1">
+                  <CollapsiblePanel class="pl-16 pt-2 pb-1">
                       <Show when={detail()} fallback={<p class={LOADING_CLASS}>Loading…</p>}>
                         <Show when={!editing()} fallback={
                           <PtSessionEditor
@@ -462,7 +467,7 @@ export default function PT() {
                             onCancel={() => { setEditing(false); dropDraft(summary.session.id!) }}
                           />
                         }>
-                        <button
+                        <Button
                           onClick={() => {
                             editDraft(detail()!, draft => draft)
                             setEditing(true)
@@ -470,7 +475,7 @@ export default function PT() {
                           class="border border-border text-muted px-3 py-1 mb-2 text-xs tracking-widest uppercase"
                         >
                           EDIT RUN
-                        </button>
+                        </Button>
                         <For each={detail()!.exercises}>
                           {row => (
                             <div class="mb-2">
@@ -513,9 +518,8 @@ export default function PT() {
                         </Show>
                         </Show>
                       </Show>
-                    </div>
-                  </Show>
-                </div>
+                  </CollapsiblePanel>
+                </Collapsible>
               )}
             </For>
           </div>

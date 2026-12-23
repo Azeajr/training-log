@@ -16,9 +16,11 @@ import { getLatestAccessoryTms } from '../../lib/training-max'
 import { groupByAssistanceSection, sectionForCategory, accessoryRecencyRanks, setAssistanceDefault, ASSISTANCE_SECTIONS, ASSISTANCE_SUGGESTION_SESSIONS, CATEGORY_LABEL, EXERCISE_CATEGORIES, SECTION_LABEL, type AssistanceSlot } from '../../lib/assistance'
 import { createExercise, ExerciseNameConflictError } from '../../lib/exercise'
 import type { ExerciseCategory } from '../../types/domain'
-import ToggleChip from '../ui/ToggleChip'
+import ChoiceChips from '../ui/ChoiceChips'
+import TextField from '../ui/TextField'
 import Stepper from '../forms/Stepper'
 import Modal from '../modals/Modal'
+import Button from '../ui/Button'
 
 interface Props {
   // The slot being filled. A fixed section ('push'|'pull'|'legs_core')
@@ -45,6 +47,9 @@ interface PickerRow {
   // lift (0 = most recent). null = never used here.
   usedRank: number | null
 }
+
+const TYPE_CHOICES = (['reps', 'timed', 'distance'] as const).map(value => ({ value, label: value.toUpperCase() }))
+const CATEGORY_CHOICES = EXERCISE_CATEGORIES.map(value => ({ value, label: CATEGORY_LABEL[value].toUpperCase() }))
 
 export default function AccessoryPicker(props: Props) {
   const { confirmWithChoice } = useConfirmation()
@@ -135,7 +140,8 @@ export default function AccessoryPicker(props: Props) {
   const restSlotRows = () => slotRows().filter(r => r.usedRank == null)
 
   const renderRow = (row: PickerRow) => (
-    <button
+    <li>
+    <Button
       onClick={() => { void guard(() => handleSelect(row))() }}
       disabled={alreadyAdded(row.exercise.id!) || busy()}
       class={`w-full text-left px-3 py-2 border font-mono text-sm flex justify-between ${
@@ -157,7 +163,8 @@ export default function AccessoryPicker(props: Props) {
       <span class="text-muted">
         {row.calculatedWeight != null ? `${ACCESSORY_SETS}x${ACCESSORY_REPS} @ ${row.calculatedWeight}lb` : 'NOT SET'}
       </span>
-    </button>
+    </Button>
+    </li>
   )
 
   // Any pick for a fixed section (push/pull/legs_core) becomes that lift's new
@@ -262,7 +269,7 @@ export default function AccessoryPicker(props: Props) {
 
   const handleCreate = async () => {
     const name = newName().trim()
-    if (!name) return
+    if (!name) { setCreateError('Enter a name for the exercise'); return }
     setCreateError('')
     let id: number
     try {
@@ -306,13 +313,12 @@ export default function AccessoryPicker(props: Props) {
   }
 
   const newExerciseButton = () => (
-    <button
-      type="button"
+    <Button
       onClick={openCreate}
       class="w-full text-left px-3 py-2 border border-border-dim text-accent font-mono text-sm tracking-widest"
     >
       + NEW EXERCISE
-    </button>
+    </Button>
   )
 
   return (
@@ -322,51 +328,33 @@ export default function AccessoryPicker(props: Props) {
         <Show
           when={!creating()}
           fallback={
-            <Modal variant="sheet" title="NEW EXERCISE" onClose={() => setCreating(false)} class="px-4 pb-4">
+            <Modal variant="sheet" title="NEW EXERCISE" onClose={() => setCreating(false)}>
               <div class="space-y-5">
-                <input
-                  type="text"
+                <TextField
+                  label="New exercise name"
                   value={newName()}
-                  onInput={e => { setNewName(e.currentTarget.value); setCreateError('') }}
-                  aria-label="New exercise name"
+                  onChange={value => { setNewName(value); setCreateError('') }}
+                  onEnter={() => { void guard(handleCreate)() }}
+                  error={createError()}
                   placeholder="Close-grip bench"
-                  class="w-full bg-surface border border-border text-text px-2 py-2 text-sm focus:outline-none focus:border-accent"
+                  autocapitalize="sentences"
                 />
-                <div class="flex flex-wrap gap-2">
-                  <For each={['reps', 'timed', 'distance'] as const}>
-                    {type => (
-                      <ToggleChip active={newType() === type} onClick={() => setNewType(type)}>
-                        {type.toUpperCase()}
-                      </ToggleChip>
-                    )}
-                  </For>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  <For each={EXERCISE_CATEGORIES}>
-                    {category => (
-                      <ToggleChip active={newCategory() === category} onClick={() => { setNewCategory(category) }}>
-                        {CATEGORY_LABEL[category].toUpperCase()}
-                      </ToggleChip>
-                    )}
-                  </For>
-                </div>
-                <Show when={createError()}><p role="alert" class="text-warn text-xs">{createError()}</p></Show>
+                <ChoiceChips label="Type" value={newType()} onChange={setNewType} options={TYPE_CHOICES} />
+                <ChoiceChips label="Category" value={newCategory()} onChange={setNewCategory} options={CATEGORY_CHOICES} />
                 <div class="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => setCreating(false)}
                     class="flex-1 border border-border text-muted px-3 py-3 text-xs tracking-widest uppercase"
                   >
                     BACK
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy() || newName().trim() === ''}
+                  </Button>
+                  <Button
+                    disabled={busy()}
                     onClick={() => { void guard(handleCreate)() }}
                     class="flex-1 border border-accent text-accent px-3 py-3 text-xs tracking-widest uppercase disabled:opacity-40"
                   >
                     CREATE AND SELECT
-                  </button>
+                  </Button>
                 </div>
               </div>
             </Modal>
@@ -376,7 +364,6 @@ export default function AccessoryPicker(props: Props) {
           variant="sheet"
           title={props.slot === 'extra' ? 'SELECT ASSISTANCE EXERCISE' : `CHOOSE ${SECTION_LABEL[props.slot]}`}
           onClose={props.onClose}
-          class="px-4 pb-4 overflow-y-auto"
         >
           <Show
             when={props.slot === 'extra'}
@@ -386,17 +373,17 @@ export default function AccessoryPicker(props: Props) {
                   <div class="text-faint text-xs py-2">No {SECTION_LABEL[props.slot as Exclude<AssistanceSlot, 'extra'>]} exercises yet.</div>
                 </Show>
                 <Show when={usedSlotRows().length > 0}>
-                  <div class="text-faint text-[10px] uppercase tracking-widest pb-0.5">Used for this lift</div>
-                  <For each={usedSlotRows()}>{row => renderRow(row)}</For>
+                  <h3 class="text-faint text-[0.625rem] uppercase tracking-widest pb-0.5">Used for this lift</h3>
+                  <ul class="space-y-1"><For each={usedSlotRows()}>{row => renderRow(row)}</For></ul>
                   <Show when={restSlotRows().length > 0}>
                     <div class="flex items-center gap-2 py-2">
                       <div class="flex-1 border-t border-border-dim" />
-                      <span class="text-faint text-[10px] uppercase tracking-widest">all</span>
+                      <span class="text-faint text-[0.625rem] uppercase tracking-widest">all</span>
                       <div class="flex-1 border-t border-border-dim" />
                     </div>
                   </Show>
                 </Show>
-                <For each={restSlotRows()}>{row => renderRow(row)}</For>
+                <ul class="space-y-1"><For each={restSlotRows()}>{row => renderRow(row)}</For></ul>
                 {/* Also in the empty state, which is where it is needed most. */}
                 {newExerciseButton()}
               </div>
@@ -407,16 +394,16 @@ export default function AccessoryPicker(props: Props) {
                 {section => (
                   <Show when={grouped()[section].length > 0}>
                     <div class="space-y-1">
-                      <div class="text-muted text-xs uppercase tracking-widest">{SECTION_LABEL[section]}</div>
-                      <For each={grouped()[section]}>{row => renderRow(row)}</For>
+                      <h3 class="text-muted text-xs uppercase tracking-widest">{SECTION_LABEL[section]}</h3>
+                      <ul class="space-y-1"><For each={grouped()[section]}>{row => renderRow(row)}</For></ul>
                     </div>
                   </Show>
                 )}
               </For>
               <Show when={grouped().uncategorized.length > 0}>
                 <div class="space-y-1">
-                  <div class="text-faint text-xs uppercase tracking-widest">UNCATEGORIZED</div>
-                  <For each={grouped().uncategorized}>{row => renderRow(row)}</For>
+                  <h3 class="text-faint text-xs uppercase tracking-widest">UNCATEGORIZED</h3>
+                  <ul class="space-y-1"><For each={grouped().uncategorized}>{row => renderRow(row)}</For></ul>
                 </div>
               </Show>
               {newExerciseButton()}
@@ -433,12 +420,11 @@ export default function AccessoryPicker(props: Props) {
           variant="sheet"
           title="SET TRAINING MAX"
           onClose={() => setSettingTm(null)}
-          class="px-4 pb-4"
         >
           <div class="text-text mb-6 uppercase tracking-widest">{ex().name}</div>
           <div class="space-y-5">
             <div class="flex items-center gap-4">
-              <label class="text-muted text-sm uppercase tracking-widest w-32">TM</label>
+              <span class="text-muted text-sm uppercase tracking-widest w-32">TM</span>
               <Stepper value={tmWeight()} onChange={setTmWeight} step={5} min={0} fieldLabel="training max" />
               <span class="text-muted text-sm">lb</span>
             </div>
@@ -449,20 +435,20 @@ export default function AccessoryPicker(props: Props) {
               </div>
             </Show>
             <div class="flex items-center gap-4">
-              <label class="text-muted text-sm uppercase tracking-widest w-32">Increment</label>
+              <span class="text-muted text-sm uppercase tracking-widest w-32">Increment</span>
               <Stepper value={tmIncrement()} onChange={setTmIncrement} step={2.5} min={0} fieldLabel="increment" />
               <span class="text-muted text-sm">lb</span>
             </div>
           </div>
           {/* Only SAVE here: the way out is the header's ← BACK, and two
               controls both labelled BACK on one screen is worse than one. */}
-          <button
+          <Button
             onClick={() => { void guard(handleSaveTm)() }}
             disabled={tmWeight() < 0}
             class="w-full border border-accent text-accent py-3 mt-8 font-mono text-xs tracking-widest uppercase disabled:opacity-40"
           >
             SAVE
-          </button>
+          </Button>
         </Modal>
       )}
     </Show>

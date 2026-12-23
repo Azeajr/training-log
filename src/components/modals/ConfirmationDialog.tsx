@@ -1,6 +1,12 @@
+import {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
+} from '@ui-sdk/solid/alert-dialog'
 import { Show } from 'solid-js'
-import { useConfirmation } from '../../hooks/use-confirmation'
-import Modal from './Modal'
+import { useConfirmation, type ConfirmResult } from '../../hooks/use-confirmation'
+import { BACKDROP_CLASS, CARD_CLASS, CARD_TITLE_CLASS, PERSISTENT_ELEMENTS } from './Modal'
+
+const BUTTON = 'min-h-11 border py-3 text-xs tracking-widest font-mono active:bg-surface-high '
+  + 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 export default function ConfirmationDialog() {
   const { pending, respond } = useConfirmation()
@@ -8,49 +14,53 @@ export default function ConfirmationDialog() {
   return (
     <Show when={pending()}>
       {req => (
-        // initialFocus="container": the first control here is CONFIRM, and for a
-        // destructive request that would put "delete everything" one Enter away
-        // from a dialog the user has not read yet. Focus the dialog instead —
-        // the name and message are announced, and Tab reaches the buttons.
-        <Modal
-          title={req().opts.title}
-          titleTone="text"
-          label={req().opts.title ? undefined : 'Confirm'}
-          onClose={() => respond('cancel')}
-          initialFocus="container"
-          class="bg-surface border border-border p-6 font-mono max-w-sm w-full"
+        <AlertDialog
+          open
+          persistentElements={PERSISTENT_ELEMENTS}
+          onOpenChange={(open, details) => {
+            if (!open) respond((details.returnValue as ConfirmResult | undefined) ?? 'cancel')
+          }}
         >
-          {/* pre-line: a message may carry a list (one lift per line). */}
-          <div class="text-text-dim text-sm mb-6 whitespace-pre-line">{req().message}</div>
-          <div class="flex flex-col gap-3">
-            <div class="flex gap-3">
-              <button
-                onClick={() => respond('confirm')}
-                class={`flex-1 border py-3 text-xs tracking-widest font-mono ${
-                  req().opts.destructive
-                    ? 'border-danger text-danger'
-                    : 'border-accent text-accent'
-                }`}
-              >
-                {req().opts.confirmLabel ?? 'CONFIRM'}
-              </button>
-              <button
-                onClick={() => respond('cancel')}
-                class="flex-1 border border-border text-muted py-3 text-xs tracking-widest font-mono"
-              >
-                {req().opts.cancelLabel ?? 'CANCEL'}
-              </button>
-            </div>
-            <Show when={req().opts.secondaryLabel}>
-              <button
-                onClick={() => respond('secondary')}
-                class="w-full border border-danger text-danger py-3 text-xs tracking-widest font-mono"
-              >
-                {req().opts.secondaryLabel}
-              </button>
+          <AlertDialogBackdrop class={BACKDROP_CLASS} />
+          {/* CONFIRM comes first on screen, so focus is sent to CANCEL: otherwise
+              the dialog opens with "delete everything" one Enter away. */}
+          <AlertDialogContent
+            initialFocus="[data-cancel]"
+            aria-label={req().opts.title ? undefined : 'Confirm'}
+            class={`${CARD_CLASS} border-border max-w-sm`}
+          >
+            <Show when={req().opts.title}>
+              <AlertDialogTitle class={CARD_TITLE_CLASS}>{req().opts.title}</AlertDialogTitle>
             </Show>
-          </div>
-        </Modal>
+            {/* pre-line: a message may carry a list (one lift per line). */}
+            <AlertDialogDescription class="text-text-dim text-sm mb-6 whitespace-pre-line wrap-break-word">
+              {req().message}
+            </AlertDialogDescription>
+            <div class="flex flex-col gap-3">
+              <div class="flex gap-3">
+                <AlertDialogClose
+                  value="confirm"
+                  data-agent-confirm={req().opts.destructive ? req().message : undefined}
+                  class={`${BUTTON} flex-1 ${req().opts.destructive ? 'border-danger text-danger' : 'border-accent text-accent'}`}
+                >
+                  {req().opts.confirmLabel ?? 'CONFIRM'}
+                </AlertDialogClose>
+                <AlertDialogClose value="cancel" data-cancel class={`${BUTTON} flex-1 border-border text-muted hover:text-text`}>
+                  {req().opts.cancelLabel ?? 'CANCEL'}
+                </AlertDialogClose>
+              </div>
+              <Show when={req().opts.secondaryLabel}>
+                <AlertDialogClose
+                  value="secondary"
+                  data-agent-confirm={req().message}
+                  class={`${BUTTON} w-full border-danger text-danger`}
+                >
+                  {req().opts.secondaryLabel}
+                </AlertDialogClose>
+              </Show>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </Show>
   )

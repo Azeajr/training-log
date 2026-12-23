@@ -82,12 +82,12 @@ describe('PtRun screen', () => {
     const fold = screen.getAllByRole('button', { expanded: true })[0]
     fireEvent.click(fold)
     expect(fold.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(`pt-group-${knee}`)?.hasAttribute('hidden')).toBe(true)
+    expect(document.getElementById(fold.getAttribute('aria-controls')!)?.hasAttribute('hidden')).toBe(true)
 
     // Folding is a view concern — the run underneath it is untouched.
     expect(doneSets(getPtRun(knee))).toHaveLength(1)
     fireEvent.click(fold)
-    expect(document.getElementById(`pt-group-${knee}`)?.hasAttribute('hidden')).toBe(false)
+    expect(document.getElementById(fold.getAttribute('aria-controls')!)?.hasAttribute('hidden')).toBe(false)
     expect(checkbox(/Knee bends set 1/).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -105,7 +105,8 @@ describe('PtRun screen', () => {
     expect(doneSets(getPtRun(shoulder))).toHaveLength(1)
     // One foldable group per routine, both open, each owning its panel.
     const folds = screen.getAllByRole('button', { expanded: true })
-    expect(folds.map(f => f.getAttribute('aria-controls'))).toEqual([`pt-group-${knee}`, `pt-group-${shoulder}`])
+    expect(folds.map(f => document.getElementById(f.getAttribute('aria-controls')!)?.textContent))
+      .toEqual([expect.stringContaining('Knee bends'), expect.stringContaining('Band pull-apart')])
 
     fireEvent.click(screen.getByText('BACK TO ROUTINES'))
     view.unmount()
@@ -544,7 +545,7 @@ describe('PtRun screen', () => {
 
     fireEvent.click(screen.getByText('DISCARD'))
     // Scoped to the dialog: the screen's own DISCARD button carries the same word.
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByText('DISCARD'))
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/pt'))

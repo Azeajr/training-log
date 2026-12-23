@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { onSettled } from 'solid-js'
 
 /**
  * The fixed strip a logging screen keeps at the bottom of the viewport.
@@ -13,8 +14,21 @@ import type { JSX } from '@solidjs/web'
  * covers has to be paid for in the page's own bottom padding.
  */
 export default function BottomBar(props: { children: JSX.Element }) {
+  let bar: HTMLElement | undefined
+  // Toasts sit above the bar and focus scrolls clear of it, both by `--bar-h`:
+  // its height changes as a rest starts and ends.
+  onSettled(() => {
+    if (!bar || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new ResizeObserver(([entry]) => {
+      root.style.setProperty('--bar-h', `${entry.borderBoxSize[0].blockSize}px`)
+    })
+    observer.observe(bar)
+    return () => { observer.disconnect(); root.style.removeProperty('--bar-h') }
+  })
+
   return (
-    <div data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 bg-bg border-t-2 border-border">
+    <div ref={el => { bar = el }} data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 bg-bg border-t-2 border-border">
       <div class="max-w-3xl mx-auto px-4">{props.children}</div>
     </div>
   )

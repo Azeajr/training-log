@@ -1,13 +1,10 @@
-import { onSettled, Show } from 'solid-js'
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/solid/dialog'
+import { Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import Rule from '../layout/Rule'
 
-// Every full-screen surface in the app used to be a bare `fixed inset-0` div:
-// no dialog role, no focus management, no Escape. That put the confirmation
-// gate in front of every destructive action (archive, delete, deload,
-// import-overwrite) out of reach of a keyboard or screen-reader user, who could
-// Tab straight past it into the page behind. This wrapper is the one place that
-// contract lives; the overlay call sites supply only their content.
+// The one place the app's dialogs are built: UI SDK owns the role, focus, the
+// trap, Escape and the top layer; the call sites supply only their content.
 //
 // ── Which variant ────────────────────────────────────────────────────────────
 // Both were already in the codebase and both are right for what they were doing,
@@ -24,7 +21,15 @@ import Rule from '../layout/Rule'
 // If neither fits, widen one of these two rather than adding a third.
 type Variant = 'card' | 'sheet'
 
-let seq = 0
+// What stays usable while a dialog makes the rest of the page inert.
+export const PERSISTENT_ELEMENTS = ['[data-layout-anchor="capture-control"]']
+
+// Shared with ConfirmationDialog, which is an alert dialog and so has its own parts.
+export const BACKDROP_CLASS = 'fixed inset-0 bg-black/80 motion-safe:transition-opacity duration-150 data-starting-style:opacity-0'
+export const CARD_CLASS = 'fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain bg-surface border text-text p-6 font-mono focus:outline-none'
+export const CARD_TITLE_CLASS = 'uppercase tracking-widest text-sm mb-4 wrap-break-word text-balance'
+
+const SHEET_CLASS = 'fixed inset-0 m-0 w-full h-full max-w-none max-h-none border-0 bg-bg text-text px-4 overflow-y-auto overscroll-contain focus:outline-none'
 
 interface Props {
   /**
@@ -55,9 +60,8 @@ interface Props {
    * Modal itself owns — Escape and "← BACK" — so the dialog cannot be dismissed
    * into a second, concurrent run of the same work.
    *
-   * This belongs here rather than at the call site: Modal owns Escape, stops its
-   * propagation and calls `onClose` unconditionally, so a dialog's own buttons
-   * have no way to gate it. Tapping ACCEPT and then pressing Escape while the
+   * This belongs here rather than at the call site: Modal owns Escape, so a
+   * dialog's own buttons have no way to gate it. Tapping ACCEPT and then pressing Escape while the
    * handler awaited fired both callbacks, which is one tap and one keypress away
    * from running a non-idempotent write twice.
    *
@@ -72,82 +76,22 @@ interface Props {
    * sheet that already offers its own way out lower down.
    */
   backButton?: boolean
-  /** Extra classes for the inner panel (card variant) or the sheet root. */
+  /** Extra classes for the panel: a card's border color and width, mostly. */
   class?: string
   children: JSX.Element
 }
 
-// Hidden-but-focusable elements are excluded in the selector rather than by
-// measuring layout: `offsetParent`/`getClientRects()` both report "invisible"
-// for every element under jsdom, which would silently reduce the trap to a
-// no-op in tests. The app hides things by unmounting (`<Show>`), so the
-// attribute checks cover the real cases.
-const NOT_HIDDEN = ':not([hidden]):not([aria-hidden="true"])'
-const FOCUSABLE = [
-  `a[href]${NOT_HIDDEN}`,
-  `button:not([disabled])${NOT_HIDDEN}`,
-  `textarea:not([disabled])${NOT_HIDDEN}`,
-  `input:not([disabled]):not([type="hidden"])${NOT_HIDDEN}`,
-  `select:not([disabled])${NOT_HIDDEN}`,
-  `[tabindex]:not([tabindex="-1"])${NOT_HIDDEN}`,
-].join(',')
-
 export default function Modal(props: Props) {
-  // eslint-disable-next-line no-unassigned-vars -- Solid `ref={root}` assigns at runtime
-  let root!: HTMLDivElement
-
-  const focusables = () => Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
-
-  onSettled(() => {
-    // Captured before we move focus, restored on unmount so closing the dialog
-    // returns the user to the control that opened it rather than the top of the
-    // document.
-    const opener = document.activeElement as HTMLElement | null
-
-    if (props.initialFocus === 'container') root.focus()
-    else (focusables()[0] ?? root).focus()
-
-    return () => {
-      if (opener?.isConnected) opener.focus()
-    }
-  })
-
-  // Keydown, not keyup: Escape must beat any native default (a number input's
-  // revert-on-Escape) to the punch. Bound on the dialog rather than the window
-  // because focus is trapped inside it, so every keystroke passes through here.
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      // Still swallow the key while busy: it must not reach a native default
-      // behind the dialog either. It simply does not close.
-      e.stopPropagation()
-      if (!props.busy) props.onClose()
-      return
-    }
-    if (e.key !== 'Tab') return
-
-    const items = focusables()
-    // Nothing focusable inside: keep the caret here rather than letting Tab
-    // escape to the page behind.
-    if (items.length === 0) { e.preventDefault(); root.focus(); return }
-
-    const first = items[0]
-    const last = items[items.length - 1]
-    const active = document.activeElement
-    if (e.shiftKey && (active === first || active === root)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
-
   const sheet = () => props.variant === 'sheet'
-  const titleId = `modal-title-${++seq}`
-  // Explicit wins: a caller that spelled out a name meant it. The rendered
-  // title is the default so the two can't silently drift.
-  const labelledBy = () =>
-    props.labelledBy ?? (props.label ? undefined : props.title ? titleId : undefined)
+  const titled = () => !!props.title && !props.labelledBy && !props.label
+
+  // Keeps the title from being announced twice when the dialog is named another
+  // way: only the title part that names the dialog is a UI SDK title.
+  const Heading = (p: { class: string }) => (
+    <Show when={titled()} fallback={<h2 class={p.class}>{props.title}</h2>}>
+      <DialogTitle class={p.class}>{props.title}</DialogTitle>
+    </Show>
+  )
 
   // The sheet header — "← BACK", the title, and a spacer that keeps the title
   // optically centered against the back button. Three call sites hand-rolled
@@ -158,61 +102,61 @@ export default function Modal(props: Props) {
         <Show when={props.backButton !== false} fallback={<div class="w-14 shrink-0" />}>
           {/* Never shrinks: as a flex item it gave way beside the rule on a
               375px phone and broke "← BACK" over two lines, into the dashes. */}
-          <button
-            onClick={() => props.onClose()}
+          <DialogClose
             disabled={props.busy}
-            class="shrink-0 whitespace-nowrap text-muted hover:text-text text-xs tracking-widest disabled:opacity-40"
+            class="shrink-0 whitespace-nowrap min-h-11 text-muted hover:text-text active:text-text text-xs tracking-widest disabled:opacity-40"
           >
             ← BACK
-          </button>
+          </DialogClose>
         </Show>
-        {/* Rule keeps its own dash fill out of the accessible text now (F64),
-            so this aria-hidden is no longer working around the dashes. It stays
-            because the sr-only h2 below is what `aria-labelledby` points at:
-            without it the title would be announced twice. */}
-        <h2 id={titleId} class="sr-only">{props.title}</h2>
-        <Rule label={props.title!} class="text-muted" aria-hidden="true" />
+        {/* The sr-only heading is what names the dialog, so the drawn one is hidden. */}
+        <Heading class="sr-only" />
+        <Rule level={0} label={props.title!} class="text-muted" aria-hidden="true" />
         <div class="w-14 shrink-0" />
       </div>
     </Show>
   )
 
-  const cardTitle = () => (
-    <Show when={props.title}>
-      <div
-        id={titleId}
-        class={`uppercase tracking-widest text-sm mb-4 ${
-          props.titleTone === 'text' ? 'text-text' : 'text-accent'
-        }`}
-      >
-        {props.title}
-      </div>
-    </Show>
-  )
-
   return (
-    <div
-      ref={root}
-      role="dialog"
-      aria-modal="true"
-      aria-label={labelledBy() ? undefined : props.label}
-      aria-labelledby={labelledBy()}
-      tabindex={-1}
-      onKeyDown={onKeyDown}
-      class={
-        sheet()
-          ? `fixed inset-0 bg-bg z-50 focus:outline-none ${props.class ?? ''}`
-          : 'fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 focus:outline-none'
-      }
-      style={sheet() ? { 'padding-top': 'max(1rem, env(safe-area-inset-top, 0px))' } : undefined}
+    // Open for as long as it is mounted: the caller decides when it goes, so a
+    // refused close (Escape on an unsaved form) simply leaves it where it is.
+    <Dialog
+      open
+      onOpenChange={open => { if (!open) props.onClose() }}
+      dismissible={!props.busy}
+      closeOnOutsidePress={false}
+      persistentElements={PERSISTENT_ELEMENTS}
     >
-      <Show
-        when={sheet()}
-        fallback={<div class={props.class}>{cardTitle()}{props.children}</div>}
-      >
-        {header()}
-        {props.children}
+      <Show when={!sheet()}>
+        <DialogBackdrop class={BACKDROP_CLASS} />
       </Show>
-    </div>
+      <DialogContent
+        initialFocus={props.initialFocus === 'container' ? 'content' : 'auto'}
+        aria-label={props.labelledBy ? undefined : props.label}
+        aria-labelledby={props.labelledBy}
+        class={`${sheet() ? SHEET_CLASS : CARD_CLASS} ${props.class ?? ''}`}
+        style={sheet()
+          ? {
+              'padding-top': 'max(1rem, env(safe-area-inset-top, 0px))',
+              'padding-bottom': 'max(1rem, env(safe-area-inset-bottom, 0px))',
+            }
+          : undefined}
+      >
+        <Show
+          when={sheet()}
+          fallback={
+            <>
+              <Show when={props.title}>
+                <Heading class={`${CARD_TITLE_CLASS} ${props.titleTone === 'text' ? 'text-text' : 'text-accent'}`} />
+              </Show>
+              {props.children}
+            </>
+          }
+        >
+          {header()}
+          {props.children}
+        </Show>
+      </DialogContent>
+    </Dialog>
   )
 }

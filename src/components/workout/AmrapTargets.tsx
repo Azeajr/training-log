@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import type { AmrapTarget } from '../../lib/calc'
+import Button from '../ui/Button'
 
 interface Props {
   targets: AmrapTarget[]
@@ -25,7 +26,7 @@ export default function AmrapTargets(props: Props) {
                 </div>
               }
             >
-              <button
+              <Button
                 onClick={() => props.onPick!(t.reps)}
                 aria-label={`Set reps to ${t.reps} — ${t.label}`}
                 class="block w-full text-left text-xs text-warn font-mono hover:text-accent"
@@ -33,7 +34,7 @@ export default function AmrapTargets(props: Props) {
                 -&gt; <span class="whitespace-pre">{t.label.toUpperCase().padEnd(14)}</span>{' '}
                 <span class="underline underline-offset-2 decoration-faint">{t.reps} reps</span>{' '}
                 <span class="text-muted">({t.est1RM}lb est. 1RM)</span>
-              </button>
+              </Button>
             </Show>
           )}
         </For>

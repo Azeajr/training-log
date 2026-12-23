@@ -20,13 +20,13 @@ A progressive strength training tracker built for the **5/3/1 program**. Designe
 - **Stats** — best estimated 1RM and heaviest actual lift per lift, plus training-max progression
 - **Theming** — 11 themes (OLED, OLED Light, Rosé Pine, Frappé, Macchiato, Mocha, Latte, Solarized, Gruvbox, Nord, Dracula) driven by 14 CSS-variable tokens
 - **Export / Import** — full JSON backup and restore; CSV export for training and PT history
-- **PWA** — installable, works offline
+- **PWA** — installable (INSTALL APP in Settings where the browser offers it), works offline
 
 ## Stack
 
 | Layer | Library |
 |---|---|
-| UI | SolidJS 2, TypeScript 7, Tailwind CSS 4 |
+| UI | SolidJS 2, UI SDK, TypeScript 7, Tailwind CSS 4 |
 | Routing | @solidjs/router 2 |
 | State | SolidJS stores |
 | Database | SQLite Wasm (dedicated Web Worker + OPFS) |

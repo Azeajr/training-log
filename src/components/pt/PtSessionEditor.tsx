@@ -23,6 +23,7 @@ import SectionLabel from '../layout/SectionLabel'
 import SubLabel from '../layout/SubLabel'
 import NotesField from '../forms/NotesField'
 import PtSetList, { ptSetDraftChanged, type PtSetDraft } from './PtSetList'
+import Button from '../ui/Button'
 
 interface Props {
   detail: PtSessionDetail
@@ -82,8 +83,6 @@ export function seedPtRunDraft(detail: PtSessionDetail): PtRunDraft {
 /** Whether a draft is holding anything a fold or a departure would lose. */
 export const ptRunDraftDirty = (draft: PtRunDraft | undefined): boolean =>
   draft != null && (draft.dirty || Object.values(draft.pending).some(ptSetDraftChanged))
-
-const NOTE_CLASS = 'w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -222,7 +221,6 @@ export default function PtSessionEditor(props: Props) {
               rows={2}
               placeholder="Swapped to the green band"
               ariaLabel={`Note for ${row.exercise.name}`}
-              textareaClass={NOTE_CLASS}
             />
           </div>
         )}
@@ -236,7 +234,6 @@ export default function PtSessionEditor(props: Props) {
           rows={2}
           placeholder="Shoulder felt better than Tuesday"
           ariaLabel="Session notes"
-          textareaClass={NOTE_CLASS}
         />
       </div>
 
@@ -245,18 +242,18 @@ export default function PtSessionEditor(props: Props) {
             own with a much smaller scope, and two nested controls under one
             word with opposite reach is how the draft got lost in the first
             place. This one is the pair to SAVE CHANGES beside it. */}
-        <button
+        <Button
           onClick={() => props.onCancel()}
           class="flex-1 border border-border text-muted px-3 py-2 text-xs tracking-widest uppercase"
         >
           DISCARD CHANGES
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => void handleSave()}
           class="flex-1 border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:opacity-40"
         >
           <Show when={saving()} fallback="SAVE CHANGES">SAVING…</Show>
-        </button>
+        </Button>
       </div>
     </fieldset>
   )

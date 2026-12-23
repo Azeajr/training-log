@@ -452,7 +452,7 @@ describe('History — view modes', () => {
     await screen.findByText('Bench')
 
     // OHP tab should be visible; click it
-    const ohpTab = (await screen.findAllByRole('button')).find(b => b.textContent?.trim() === 'OHP')!
+    const ohpTab = (await screen.findAllByRole('radio')).find(b => b.textContent?.trim() === 'OHP')!
     fireEvent.click(ohpTab)
 
     // OHP session (W2) should appear
@@ -464,6 +464,8 @@ describe('History — view modes', () => {
 })
 
 // ─── calendar mode ────────────────────────────────────────────────────────────
+
+const fullDate = (d: Date) => d.toLocaleDateString('en-US', { dateStyle: 'full' })
 
 describe('History — calendar', () => {
   beforeEach(async () => {
@@ -485,18 +487,18 @@ describe('History — calendar', () => {
     await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument())
   })
 
-  it('marks today with the warn outline, not other current-month days (issue #53)', async () => {
+  it('marks today, not other current-month days (issue #53)', async () => {
     await seedLift()
     renderHistory()
     fireEvent.click(screen.getByText('Calendar'))
 
     const today = new Date()
-    await waitFor(() => expect(screen.queryByLabelText(today.toDateString())).toBeInTheDocument())
-    expect(screen.getByLabelText(today.toDateString()).className).toContain('outline-warn')
+    await waitFor(() => expect(screen.queryByLabelText(fullDate(today))).toBeInTheDocument())
+    expect(screen.getByLabelText(fullDate(today))).toHaveAttribute('aria-current', 'date')
 
     // A different current-month day must not carry the today marker.
     const otherDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() === 1 ? 2 : 1)
-    expect(screen.getByLabelText(otherDay.toDateString()).className).not.toContain('outline-warn')
+    expect(screen.getByLabelText(fullDate(otherDay))).not.toHaveAttribute('aria-current')
   })
 
   it('shows session count badge on the day when a session exists', async () => {
@@ -513,7 +515,7 @@ describe('History — calendar', () => {
 
     // Verify the cell for today contains both the day number and a session count of 1.
     await waitFor(() => {
-      const cell = screen.queryByLabelText(`${todayMidday.toDateString()}, 1 session`)
+      const cell = screen.queryByLabelText(`${fullDate(todayMidday)}, 1 session`)
       const compact = (cell?.textContent ?? '').replace(/\s+/g, '')
       expect(compact).toBe(`${today.getDate()}1`)
     })
@@ -534,7 +536,7 @@ describe('History — calendar', () => {
 
     // Wait for the count badge to render before clicking — guards against an empty
     // monthSessions racing with the click handler.
-    const cellLabel = `${todayMidday.toDateString()}, 1 session`
+    const cellLabel = `${fullDate(todayMidday)}, 1 session`
     await waitFor(() => {
       const cell = screen.queryByLabelText(cellLabel)
       const compact = (cell?.textContent ?? '').replace(/\s+/g, '')
@@ -561,7 +563,7 @@ describe('History — calendar', () => {
     renderHistory()
     fireEvent.click(screen.getByText('Calendar'))
 
-    const cellLabel = `${todayMidday.toDateString()}, 1 session`
+    const cellLabel = `${fullDate(todayMidday)}, 1 session`
     await waitFor(() => {
       const cell = screen.queryByLabelText(cellLabel)
       const compact = (cell?.textContent ?? '').replace(/\s+/g, '')
@@ -597,7 +599,7 @@ describe('History — calendar', () => {
     fireEvent.click(screen.getByText('Calendar'))
 
     await waitFor(() => {
-      const cell = screen.queryByLabelText(`${todayMidday.toDateString()}, 2 sessions`)
+      const cell = screen.queryByLabelText(`${fullDate(todayMidday)}, 2 sessions`)
       expect(cell).not.toBeNull()
       expect(cell!.className).toContain('bg-accent/25')
       const compact = (cell!.textContent ?? '').replace(/\s+/g, '')
@@ -620,7 +622,7 @@ describe('History — calendar', () => {
     fireEvent.click(screen.getByText('Calendar'))
 
     await waitFor(() => {
-      const cell = screen.queryByLabelText(`${todayMidday.toDateString()}, 3 sessions`)
+      const cell = screen.queryByLabelText(`${fullDate(todayMidday)}, 3 sessions`)
       expect(cell).not.toBeNull()
       expect(cell!.className).toContain('bg-accent')
       expect(cell!.className).not.toContain('bg-accent/')

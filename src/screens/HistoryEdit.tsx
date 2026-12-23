@@ -15,6 +15,7 @@ import Stepper from '../components/forms/Stepper'
 import NotesField from '../components/forms/NotesField'
 import DropRoundsEditor from '../components/forms/DropRoundsEditor'
 import Modal from '../components/modals/Modal'
+import Button from '../components/ui/Button'
 
 type PickerMode = { kind: 'add' } | { kind: 'swap'; accIdx: number } | null
 
@@ -362,23 +363,23 @@ export default function HistoryEdit() {
       {info => (
         <div class="p-4 font-mono pb-24 max-w-3xl mx-auto">
           <div class="flex items-center justify-between mb-6">
-            <button
+            <Button
               onClick={() => navigate(liftId() != null ? `/history?liftId=${liftId()}` : '/history')}
               class="text-muted hover:text-text text-xs tracking-widest"
             >
               ← BACK
-            </button>
+            </Button>
             <div class="text-muted text-xs tracking-widest uppercase">
               {info().liftName} W{info().week}
               <span class="text-muted ml-2">{info().date}</span>
             </div>
-            <button
+            <Button
               onClick={handleSave}
               disabled={isSaving()}
               class="border border-accent text-accent px-4 py-1 text-xs font-mono tracking-widest disabled:opacity-50"
             >
               {isSaving() ? 'SAVING...' : 'SAVE'}
-            </button>
+            </Button>
           </div>
 
           <For each={SET_TYPE_EDIT_ORDER}>
@@ -438,22 +439,22 @@ export default function HistoryEdit() {
                 <div class="border border-border p-3 mb-3">
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-2">
-                      <span class="text-text text-sm uppercase tracking-widest">{accAcc().exerciseName}</span>
-                      <button
+                      <h3 class="text-text text-sm uppercase tracking-widest">{accAcc().exerciseName}</h3>
+                      <Button
                         onClick={() => setPicker({ kind: 'swap', accIdx: ai })}
                         aria-label={`Swap ${accAcc().exerciseName}`}
                         class="text-muted text-xs hover:text-accent"
                       >
                         swap
-                      </button>
+                      </Button>
                     </div>
-                    <button
+                    <Button
                       onClick={() => deleteAccessory(ai)}
                       aria-label={`Remove ${accAcc().exerciseName}`}
                       class="text-muted hover:text-danger text-xs font-mono px-1"
                     >
                       ✕
-                    </button>
+                    </Button>
                   </div>
                   <For keyed={false} each={accAcc().sets}>
                     {(setRow, si) => (
@@ -545,17 +546,16 @@ export default function HistoryEdit() {
                     rows={2}
                     placeholder="e.g. switched grip after set 3…"
                     class="mt-2"
-                    textareaClass="w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none"
                   />
                 </div>
               )}
             </For>
-            <button
+            <Button
               onClick={() => setPicker({ kind: 'add' })}
               class="w-full border border-border py-2 text-muted text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               + ADD ACCESSORY
-            </button>
+            </Button>
           </div>
 
           <div class="mb-6">
@@ -565,24 +565,22 @@ export default function HistoryEdit() {
               onInput={setNotes}
               rows={3}
               placeholder="session notes..."
-              textareaClass="w-full bg-surface border border-border text-text font-mono px-3 py-3 text-sm focus:outline-none focus:border-accent resize-none"
             />
           </div>
 
-          <button
+          <Button
             onClick={handleSave}
             disabled={isSaving()}
             class="w-full border border-accent text-accent py-4 font-mono text-sm tracking-widest disabled:opacity-50"
           >
             {isSaving() ? 'SAVING...' : 'SAVE CHANGES'}
-          </button>
+          </Button>
 
           <Show when={picker() !== null}>
             <Modal
               variant="sheet"
               title="SELECT EXERCISE"
               onClose={() => setPicker(null)}
-              class="px-4 pb-4 overflow-y-auto"
             >
               <div class="space-y-1">
                 <For each={libraryExercises()}>
@@ -591,7 +589,7 @@ export default function HistoryEdit() {
                     // a card would duplicate its set rows and clobber its note.
                     const alreadyAdded = () => editAccessories().some(a => a.exerciseId === exercise.id)
                     return (
-                      <button
+                      <Button
                         onClick={() => !alreadyAdded() && handlePickExercise(exercise)}
                         disabled={alreadyAdded()}
                         class={`w-full text-left px-3 py-2 border font-mono text-sm flex justify-between ${
@@ -603,7 +601,7 @@ export default function HistoryEdit() {
                         {/* uppercase, same as AccessoryPicker rows and the logged accessory header */}
                         <span class="uppercase tracking-widest">{exercise.name}{alreadyAdded() ? ' ✓' : ''}</span>
                         <span class="text-muted text-xs uppercase">{exercise.type}</span>
-                      </button>
+                      </Button>
                     )
                   }}
                 </For>

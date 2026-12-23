@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Locator, Page } from 'playwright/test'
-import { completeSetupWizard, startWorkout } from './helpers'
+import { advanceToAmrap, completeSetupWizard, logSet, startWorkout } from './helpers'
 
 // An iPhone 13 mini, the narrowest phone this is used on. Layout is the one
 // thing jsdom cannot check, so these read real boxes from a real build.
@@ -33,7 +33,7 @@ test('long lift names keep workout headers whole on a 375px phone', async ({ pag
   const row = page.locator('div.py-1').filter({ has: page.getByText(main, { exact: true }) })
   await row.getByRole('button', { name: 'advanced' }).click()
   const modal = page.getByRole('dialog')
-  await modal.getByRole('button', { name: cross.toUpperCase(), exact: true }).click()
+  await modal.getByRole('radio', { name: cross.toUpperCase(), exact: true }).click()
   await modal.getByRole('button', { name: 'ADD BLOCK' }).click()
   await modal.getByRole('button', { name: 'DONE' }).click()
   await expect(modal).toHaveCount(0)
@@ -41,7 +41,6 @@ test('long lift names keep workout headers whole on a 375px phone', async ({ pag
   await page.getByRole('button', { name: 'NEXT' }).click()
   for (const name of [main, 'Deadlift', cross, 'Squat']) {
     const stepper = page.getByTestId(`stepper-tm-${name.toLowerCase().replace(/\s+/g, '-')}`)
-    await stepper.getByTestId('stepper-value').click()
     await stepper.getByTestId('stepper-input').fill('135')
     await stepper.getByTestId('stepper-input').press('Enter')
   }
@@ -79,7 +78,13 @@ test('long lift names keep workout headers whole on a 375px phone', async ({ pag
   // A sheet's "← BACK" gave way beside its title rule and broke over two lines.
   await page.getByRole('button', { name: '+ ADD EXTRA ASSISTANCE' }).click()
   const back = page.getByRole('dialog').getByRole('button', { name: '← BACK' })
-  expect((await box(back)).height).toBeLessThan(ONE_LINE)
+  // The button is a 44px target whatever its text does, so measure the text.
+  const textHeight = await back.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().height
+  })
+  expect(textHeight).toBeLessThan(ONE_LINE)
 })
 
 // The document never scrolls; <main> does (COMMON_MISTAKES #13). On iOS 27 a
@@ -116,4 +121,18 @@ test('screens scroll inside main, never the document, and open at the top', asyn
   await page.getByRole('link', { name: 'SETTINGS' }).click()
   await expect(page.getByRole('button', { name: 'Start recording' })).toBeAttached()
   expect(await scroll()).toEqual({ doc: 0, room: 0, main: 0 })
+})
+
+test('a message during a rest stays clear of the bottom bar', async ({ page }) => {
+  await completeSetupWizard(page)
+  await startWorkout(page)
+  await advanceToAmrap(page)
+  await logSet(page, 8)
+  const toast = page.getByRole('region', { name: 'Messages' }).getByText(/E1RM/i)
+  await expect(toast).toBeVisible()
+  await expect.poll(async () => {
+    const message = await toast.boundingBox()
+    const bar = await page.locator('[data-layout-anchor="session-bar"]').boundingBox()
+    return message && bar ? message.y + message.height <= bar.y : false
+  }).toBe(true)
 })

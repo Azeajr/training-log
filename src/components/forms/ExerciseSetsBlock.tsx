@@ -4,6 +4,7 @@ import { accessorySetValue } from '../../lib/format'
 import SetReadout from './SetReadout'
 import NotesBlock from './NotesBlock'
 import SectionLabel from '../layout/SectionLabel'
+import Button from '../ui/Button'
 
 interface Props {
   /** Section eyebrow — an exercise name or a formatted date. */
@@ -35,17 +36,17 @@ export default function ExerciseSetsBlock(props: Props) {
           <SectionLabel tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>{props.name}</SectionLabel>
         }
       >
-        <button
+        <h3><Button
           onClick={props.onNameClick}
           aria-label={`View history for ${props.name}`}
-          class="text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          class="text-left pointer-coarse:min-h-11"
         >
-          <SectionLabel tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>
+          <SectionLabel level={0} tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>
             <span class="underline underline-offset-2 decoration-faint hover:decoration-accent">
               {props.name}
             </span>
           </SectionLabel>
-        </button>
+        </Button></h3>
       </Show>
       <For each={props.sets}>
         {s => (
