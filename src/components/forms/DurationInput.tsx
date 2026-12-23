@@ -1,4 +1,4 @@
-import { createSignal, createEffect, on } from 'solid-js'
+import { createSignal } from 'solid-js'
 import { toSeconds, fromSeconds } from '../../lib/calc'
 import Stepper from './Stepper'
 
@@ -11,16 +11,12 @@ interface Props {
 }
 
 export default function DurationInput(props: Props) {
-  const initial = props.value != null ? fromSeconds(props.value) : { mm: 0, ss: 0 }
-  const [mm, setMm] = createSignal(initial.mm)
-  const [ss, setSs] = createSignal(initial.ss)
-
-  createEffect(on(() => props.value, v => {
-    if (v == null) { setMm(0); setSs(0); return }
-    const next = fromSeconds(v)
-    if (next.mm !== mm()) setMm(next.mm)
-    if (next.ss !== ss()) setSs(next.ss)
-  }, { defer: true }))
+  // Derived from the value and still writable: typing moves one field at once,
+  // and a new value from the parent (a set logged, another row opened) resets
+  // both.
+  const parts = () => props.value != null ? fromSeconds(props.value) : { mm: 0, ss: 0 }
+  const [mm, setMm] = createSignal(() => parts().mm)
+  const [ss, setSs] = createSignal(() => parts().ss)
 
   const prefix = () => props.fieldLabel ? `${props.fieldLabel} ` : ''
 

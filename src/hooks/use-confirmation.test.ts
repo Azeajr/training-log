@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { createConfirmation, type ConfirmResult } from './use-confirmation'
 
 const api = () => createRoot(() => createConfirmation())
@@ -56,6 +56,7 @@ describe('a displaced confirmation (F48)', () => {
     const c = api()
     void c.confirmWithChoice('first?', {})
     void c.confirmWithChoice('second?', {})
+    flush()
     expect(c.pending()?.message).toBe('second?')
   })
 })
@@ -64,14 +65,17 @@ describe('respond', () => {
   it('clears the pending request', () => {
     const c = api()
     void c.confirmWithChoice('sure?', {})
+    flush()
     expect(c.pending()).not.toBeNull()
     c.respond('cancel')
+    flush()
     expect(c.pending()).toBeNull()
   })
 
   it('is a no-op with nothing pending', () => {
     const c = api()
     expect(() => c.respond('confirm')).not.toThrow()
+    flush()
     expect(c.pending()).toBeNull()
   })
 
@@ -96,12 +100,14 @@ describe('confirm — the binary helper', () => {
   it('carries its options through to the pending request', () => {
     const c = api()
     void c.confirm('sure?', { destructive: true, confirmLabel: 'YES' })
+    flush()
     expect(c.pending()?.opts).toMatchObject({ destructive: true, confirmLabel: 'YES' })
   })
 
   it('defaults options to an empty object when omitted', () => {
     const c = api()
     void c.confirm('sure?')
+    flush()
     expect(c.pending()?.opts).toEqual({})
   })
 })

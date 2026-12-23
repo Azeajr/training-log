@@ -1,6 +1,11 @@
-import { A } from '@solidjs/router'
 import { Show } from 'solid-js'
 import { workout } from '../../store/workout-store'
+
+// The router marks the tab whose path the location is at or under with
+// `data-active`; there is no link component to hand the two states to.
+const TAB = 'flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors '
+  + 'not-data-active:text-muted not-data-active:hover:text-text '
+  + 'data-active:text-accent data-active:border-t data-active:border-accent data-active:-mt-px'
 
 export default function BottomNav() {
   return (
@@ -9,46 +14,37 @@ export default function BottomNav() {
       class="fixed bottom-0 left-0 right-0 bg-bg border-t border-border flex h-[var(--nav-h)]"
       style={{ 'padding-bottom': 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <A
+      <a
         href="/today"
-        class="flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors"
-        activeClass="text-accent border-t border-accent -mt-px"
-        inactiveClass="text-muted hover:text-text"
+        class={TAB}
       >
         TODAY
-      </A>
-      <A
+      </a>
+      <a
         href="/workout"
-        class="flex-1 inline-flex items-center justify-center gap-1 text-xs tracking-wider transition-colors"
-        activeClass="text-accent border-t border-accent -mt-px"
-        inactiveClass="text-muted hover:text-text"
+        class={`${TAB} gap-1`}
       >
         WORKOUT
         <Show when={workout.activeSession !== null}>
           <span class="w-1.5 h-1.5 rounded-full bg-accent inline-block" />
         </Show>
-      </A>
+      </a>
       {/* No STATS tab: records and TM progression live inside HISTORY, which
           already charted the same numbers per lift. One destination for
           progress, one for the log. /stats stays routable as the direct link to
           the whole-roster records view. */}
-      <A
+      <a
         href="/history"
-        end={false}
-        class="flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors"
-        activeClass="text-accent border-t border-accent -mt-px"
-        inactiveClass="text-muted hover:text-text"
+        class={TAB}
       >
         HISTORY
-      </A>
-      <A
+      </a>
+      <a
         href="/settings"
-        class="flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors"
-        activeClass="text-accent border-t border-accent -mt-px"
-        inactiveClass="text-muted hover:text-text"
+        class={TAB}
       >
         SETTINGS
-      </A>
+      </a>
     </nav>
   )
 }

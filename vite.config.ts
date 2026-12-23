@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import solid from 'vite-plugin-solid'
+import solid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { webHarness } from '@azeajr/web-harness/vite'
@@ -55,7 +55,9 @@ export default defineConfig(() => {
     },
   },
   optimizeDeps: {
-    exclude: ['@sqlite.org/sqlite-wasm'],
+    // UI SDK keeps shared state in its core module; pre-bundling would give the
+    // app and @ui-sdk/solid separate copies of it in dev.
+    exclude: ['@sqlite.org/sqlite-wasm', '@ui-sdk/core'],
   },
   plugins: [
     solid(),

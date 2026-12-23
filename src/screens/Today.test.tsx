@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import Today from './Today'
 import { db } from '../db/index'
 import { clearSession, startSession, workout } from '../store/workout-store'
 import { toast } from '../store/toast-store'
 import { savePtRoutine } from '../lib/pt'
-import { setSettings } from '../store/settings-store'
+import { patchSettings } from '../store/settings-store'
 import { clearAllPtRuns, isPtSetDone, ptSessionRoutineIds, startPtRun, togglePtSet } from '../store/pt-store'
 import { ConfirmationContext, createConfirmation } from '../hooks/use-confirmation'
 import ConfirmationDialog from '../components/modals/ConfirmationDialog'
@@ -39,13 +39,12 @@ const drain = async () => { for (let i = 0; i < 10; i++) await new Promise(r => 
 
 function renderToday() {
   const api = createConfirmation()
+  const Router = createRouter({ routes: [{ path: '*', component: Today }] })
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="*" component={Today} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 
@@ -285,7 +284,7 @@ describe('Today screen', () => {
     await db.liftSupplementals.add({
       liftId: 1, movementLiftId: 2, weightMode: 'fsl', percent: null, sets: 5, reps: 10, order: 1,
     })
-    setSettings({ crossLiftSupplemental: false })
+    patchSettings({ crossLiftSupplemental: false })
     try {
       renderToday()
       const start = await screen.findByText('START WORKOUT') as HTMLButtonElement
@@ -294,10 +293,10 @@ describe('Today screen', () => {
       expect(screen.queryByText(/DEADLIFT\s+5 × 10\s+FSL/)).toBeNull()
       // The same render, switched on: the preview follows the setting, so the
       // absence above was the switch and not a read that had yet to land.
-      setSettings({ crossLiftSupplemental: true })
+      patchSettings({ crossLiftSupplemental: true })
       await screen.findByText(/DEADLIFT\s+5 × 10\s+FSL/)
     } finally {
-      setSettings({ crossLiftSupplemental: true })
+      patchSettings({ crossLiftSupplemental: true })
     }
   })
 

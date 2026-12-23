@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 
 // A set that the user performed but the database refused to keep.
 //
@@ -91,6 +91,7 @@ export function recordSaveFailure(
     persistGaps(next)
     return next
   })
+  flush()
   return id
 }
 
@@ -108,6 +109,7 @@ export function clearSaveFailure(id: number): void {
     persistGaps(next)
     return next
   })
+  flush()
 }
 
 /**
@@ -131,4 +133,5 @@ export function resetSaveFailures(): void {
   setFailures([])
   setGaps([])
   persistGaps([])
+  flush()
 }

@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
 import { db } from '../../db/index'
 import { __resetForTest } from '../../db/sqlite-client'
 import LiftSetupModal from './LiftSetupModal'
-import { setSettings } from '../../store/settings-store'
+import { patchSettings } from '../../store/settings-store'
 
 beforeEach(async () => { await __resetForTest() })
 afterEach(() => vi.restoreAllMocks())
@@ -142,25 +142,25 @@ describe('LiftSetupModal — cross-lift switched off', () => {
 
   it('says the blocks will not run', async () => {
     const liftId = await seedBlock()
-    setSettings({ crossLiftSupplemental: false })
+    patchSettings({ crossLiftSupplemental: false })
     try {
       render(() => <LiftSetupModal liftId={liftId} onCommit={() => {}} onCancel={() => {}} />)
       expect(await screen.findByText(/off in Settings/)).toBeInTheDocument()
     } finally {
-      setSettings({ crossLiftSupplemental: true })
+      patchSettings({ crossLiftSupplemental: true })
     }
   })
 
   // Above "none" the note warned about blocks that do not exist.
   it('says nothing when there are no blocks', async () => {
     const liftId = await db.lifts.add({ name: 'Bench', order: 1, progressionIncrement: 5, baseWeight: 95, liftType: 'upper' } as never)
-    setSettings({ crossLiftSupplemental: false })
+    patchSettings({ crossLiftSupplemental: false })
     try {
       render(() => <LiftSetupModal liftId={liftId} onCommit={() => {}} onCancel={() => {}} />)
       await screen.findByText('none')
       expect(screen.queryByText(/off in Settings/)).toBeNull()
     } finally {
-      setSettings({ crossLiftSupplemental: true })
+      patchSettings({ crossLiftSupplemental: true })
     }
   })
 

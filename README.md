@@ -26,13 +26,13 @@ A progressive strength training tracker built for the **5/3/1 program**. Designe
 
 | Layer | Library |
 |---|---|
-| UI | SolidJS 1.9, TypeScript 6, Tailwind CSS 4 |
-| Routing | @solidjs/router 1 |
+| UI | SolidJS 2, TypeScript 7, Tailwind CSS 4 |
+| Routing | @solidjs/router 2 |
 | State | SolidJS stores |
 | Database | SQLite Wasm (dedicated Web Worker + OPFS) |
 | Charts | Custom SVG |
 | Build | Vite 8 + vite-plugin-pwa |
-| Tests | Vitest 4 + @solidjs/testing-library + Playwright 1 |
+| Tests | Vitest 5 + @solidjs/testing-library + Playwright 1 |
 | Mutation | Stryker 9 + @stryker-mutator/vitest-runner |
 
 ## Getting Started

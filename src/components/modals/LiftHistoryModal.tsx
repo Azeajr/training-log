@@ -1,4 +1,4 @@
-import { createSignal, Show, For, onMount } from 'solid-js'
+import { createSignal, Show, For, onSettled } from 'solid-js'
 import { db } from '../../db/index'
 import { getLiftHistory, type LiftHistoryEntry } from '../../lib/exercise-history'
 import { estimated1RM } from '../../lib/calc'
@@ -21,7 +21,7 @@ export default function LiftHistoryModal(props: Props) {
   const [entries, setEntries] = createSignal<LiftHistoryEntry[] | null>(null)
   const [error, setError] = createSignal<string | null>(null)
 
-  onMount(() => { void load() })
+  onSettled(() => { void load() })
 
   const load = async () => {
     try {
@@ -47,7 +47,7 @@ export default function LiftHistoryModal(props: Props) {
               // Same derivation as the History session detail: one e1RM per
               // session, off its AMRAP set.
               const amrap = entry.sets.find(s => s.isAmrap)
-              const e1rm = amrap?.weight && amrap.reps
+              const e1rm = () => amrap?.weight && amrap.reps
                 ? estimated1RM(amrap.weight, amrap.reps, settings.highRepDiscount).toFixed(1)
                 : null
               return (
@@ -56,7 +56,7 @@ export default function LiftHistoryModal(props: Props) {
                   {formatDateLong(entry.date)}
                   <WeekBadge week={entry.week} />
                 </SectionLabel>
-                <LiftSetsByType sets={entry.sets} e1rm={e1rm} />
+                <LiftSetsByType sets={entry.sets} e1rm={e1rm()} />
                 <Show when={entry.notes}>
                   <NotesBlock text={entry.notes!} />
                 </Show>

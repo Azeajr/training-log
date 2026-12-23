@@ -1,6 +1,7 @@
-import { createSignal, createResource, createEffect, For, Show } from 'solid-js'
+import { createSignal, For, Show, onSettled } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
+import type { Lift } from '../types/domain'
 import { BAR_WEIGHT } from '../lib/calc'
 import { updateLift, deleteLift, moveLift } from '../lib/lift'
 import { importJson } from '../lib/export-import'
@@ -23,16 +24,24 @@ export default function Setup() {
 
   // Lifts enriched with cross-lift block counts so step 1 can show at a glance
   // what's already been configured on each lift.
-  const [lifts, { refetch }] = createResource(async () => {
+  const [lifts, setLifts] = createSignal<(Lift & { crossCount: number })[]>()
+  const [liftsLoading, setLiftsLoading] = createSignal(true)
+  const refetch = async () => {
+    setLiftsLoading(true)
     const [ls, blocks] = await Promise.all([
       db.lifts.orderBy('order').toArray(),
       db.liftSupplementals.toArray(),
     ])
-    return ls.map(l => ({
+    setLifts(ls.map(l => ({
       ...l,
       crossCount: blocks.filter(b => b.liftId === l.id).length,
-    }))
-  })
+    })))
+    // A lift keeps the value already entered for it; a new one opens on its
+    // base weight, and a removed one drops out.
+    setTmValues(prev => Object.fromEntries(ls.map(l => [l.id!, prev[l.id!] ?? l.baseWeight])))
+    setLiftsLoading(false)
+  }
+  onSettled(() => { void refetch() })
 
   // Onboarding import: jump straight into the OS file picker instead of routing
   // through Settings. No "overwrite all data" confirm — onboarding only holds
@@ -50,16 +59,6 @@ export default function Setup() {
       setImportError(err instanceof Error ? err.message : 'Import failed')
     }
   }
-
-  createEffect(() => {
-    const ls = lifts()
-    if (!ls) return
-    setTmValues(prev => {
-      const next: Record<number, number> = {}
-      for (const l of ls) next[l.id!] = prev[l.id!] ?? l.baseWeight
-      return next
-    })
-  })
 
   function setTmVal(liftId: number, v: number) {
     setTmValues(prev => ({ ...prev, [liftId]: v }))
@@ -187,7 +186,7 @@ export default function Setup() {
 
         <Rule label="MAIN LIFTS" class="text-muted mb-3" />
 
-        <Show when={lifts.loading}>
+        <Show when={liftsLoading()}>
           <p class="text-muted text-sm">Loading…</p>
         </Show>
 
@@ -292,7 +291,7 @@ export default function Setup() {
         <div class="mt-8 flex flex-col gap-3">
           <button
             onClick={() => setStep(2)}
-            disabled={lifts.loading || (lifts()?.length ?? 0) === 0}
+            disabled={liftsLoading() || (lifts()?.length ?? 0) === 0}
             class="border border-accent text-accent px-4 py-2 text-sm uppercase tracking-widest disabled:opacity-40"
           >
             NEXT

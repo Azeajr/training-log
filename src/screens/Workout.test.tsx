@@ -1,7 +1,7 @@
 import { defaultBandProfile } from '../lib/band-loading'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import Workout from './Workout'
 import { db } from '../db/index'
 import {
@@ -25,13 +25,12 @@ const drain = async () => { for (let i = 0; i < 10; i++) await new Promise(r => 
 
 function renderWorkout() {
   const api = createConfirmation()
+  const Router = createRouter({ routes: [{ path: '*', component: Workout }] })
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="*" component={Workout} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

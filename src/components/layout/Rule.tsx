@@ -11,7 +11,7 @@ interface Props {
   labelSuffix?: string
   // Set when a caller supplies the accessible name some other way and this
   // instance is pure decoration (the dashes read as noise otherwise).
-  'aria-hidden'?: boolean | 'true' | 'false'
+  'aria-hidden'?: 'true' | 'false'
 }
 
 export default function Rule(props: Props) {

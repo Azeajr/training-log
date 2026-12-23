@@ -11,13 +11,14 @@ import { type Locator, type Page, expect } from 'playwright/test'
  * Playwright gives every test its own browser context, and a context has its own
  * storage partition — fresh OPFS, fresh localStorage, fresh service worker. That
  * is already a clean install, and it is what `scripts/verify-notify-hardening.js`
- * relies on for exactly the same reason. All this has to do is clear anything a
- * previous navigation in THIS context left behind.
+ * relies on for exactly the same reason. So all this does is open the app.
+ *
+ * It used to clear localStorage and reload as well. There was nothing to clear,
+ * and the reload cancelled the SQLite worker mid-download, which Chromium
+ * reports as a failed request and the fault policy fails the test for.
  */
 export async function freshStart(page: Page) {
   await page.goto('/')
-  await page.evaluate(() => { localStorage.clear() })
-  await page.reload()
 }
 
 async function fillStepper(locator: Locator, value: number) {

@@ -13,10 +13,10 @@ vi.mock('../../lib/audio-cues', () => ({
 function renderPanel() {
   const api = createConfirmation()
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
+    <ConfirmationContext value={api}>
       <DiagnosticsPanel />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

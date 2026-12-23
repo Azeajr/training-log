@@ -5,16 +5,19 @@
 import { defineHarness } from '@azeajr/web-harness/config'
 
 // SERIALIZED. The startup screen is index.html's LOADING… placeholder, replaced once SQLite is
-// open and the app has mounted (or a startup error has).
+// open and the app has mounted (or a startup error has). The app then says Loading… itself while a
+// screen's chunk and data arrive. Requests have to finish too: whatever runs next may reload, and
+// Chromium reports a download cancelled by that as a failed request.
 const ready = async (page) => {
   await page.waitForFunction(
     () => {
       const root = document.getElementById('root')
-      return Boolean(root?.firstElementChild) && !root.textContent?.includes('LOADING…')
+      return Boolean(root?.firstElementChild) && !/loading…/i.test(root.textContent ?? '')
     },
     null,
     { timeout: 30_000 },
   )
+  await page.waitForLoadState('networkidle')
 }
 
 // Node side. The wizard's defaults are fine for every fixture that only needs "set up".

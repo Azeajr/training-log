@@ -3,3 +3,6 @@ allowBuilds:
   workerd: false
 overrides:
   serialize-javascript: ">=7.0.5"
+  # The plugin's optional peer range stops at jest-dom 7. All it does with it is
+  # register the matchers under vitest, which 8 still supports.
+  "@solidjs/vite-plugin>@testing-library/jest-dom:peer": "^8.0.0"

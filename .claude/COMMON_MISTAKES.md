@@ -79,9 +79,9 @@ so there is no await gap between the check and the deletes. Never trust the stor
 dies mid-press; a row's `ref` callback re-fires for no reason.
 **Check**: Solid's `<For>` keys by object reference. Recomputing a list into fresh objects — as
 `rebuildAllSets` does — remounts every row even when the values are identical.
-**Fix**: Use `<Index>` for positional lists (the set list, the stepper rows). `<Index>` updates rows
-in place, so refs and effects fire only on a genuine value transition. Reserve `<For>` for lists whose
-identity is stable and whose order actually moves.
+**Fix**: Use `<For keyed={false}>` for positional lists (the set list, the stepper rows). It updates
+rows in place, so refs and effects fire only on a genuine value transition; the item is an accessor and
+the index a plain number. Reserve the keyed default for lists whose identity is stable and whose order actually moves.
 
 ---
 
@@ -177,6 +177,20 @@ Guarded by the "screens scroll inside main" test in `tests/e2e/narrow.spec.ts`.
 
 ---
 
+### 14. Solid 2: a write is not readable until the next flush
+
+**Symptom**: A handler sets a signal, then acts on its old value: the second of two edits undoes the
+first, or a guard lets a second call through. Or a write throws `REACTIVE_WRITE_IN_OWNED_SCOPE`.
+**Check**: Writes land in a microtask. Does anything read the signal back in the same tick? Does
+anything write during a component body, a memo, an effect's compute, or `onCleanup`?
+**Fix**: Compute the next value first and use that, or pass an updater (`set(prev => …)`), which does
+see pending writes. The shared stores `flush()` in their own mutators, so `workout`, `ptRun` and
+`settings` are current after a call; a new mutator has to do the same. From `onCleanup`, defer the
+write (`PtSetList`). In tests, `fireEvent` flushes (`src/test-setup.ts`); call `flush()` after setting a
+signal by hand. Vitest hides `STRICT_READ_UNTRACKED` warnings; the browser console shows them.
+
+---
+
 **Update when**: a bug took >1h, could cause data loss, or recurred across sessions.
 
-**Last Updated**: 2026-11-07
+**Last Updated**: 2026-12-22

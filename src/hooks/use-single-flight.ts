@@ -19,12 +19,17 @@ export function useSingleFlight(): {
   guard: (run: () => void | Promise<void>) => () => Promise<void>
 } {
   const [busy, setBusy] = createSignal(false)
+  // The gate itself is a plain flag: a signal reads as it did before the write
+  // until the next flush, which would let a second call in the same tick through.
+  let running = false
   const guard = (run: () => void | Promise<void>) => async () => {
-    if (busy()) return
+    if (running) return
+    running = true
     setBusy(true)
     try {
       await run()
     } finally {
+      running = false
       setBusy(false)
     }
   }

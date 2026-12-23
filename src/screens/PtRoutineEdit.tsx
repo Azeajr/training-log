@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Index, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show, onSettled } from 'solid-js'
 import { useNavigate, useParams } from '@solidjs/router'
 import { db } from '../db/index'
 import type { PtDistanceUnit, PtMeasure, PtResistanceKind } from '../types/domain'
@@ -149,12 +149,14 @@ export default function PtRoutineEdit() {
     const id = routineId()
     if (id === null) {
       if (!isCurrent()) return
-      setDrafts([emptyDraft()])
+      const exercises = [emptyDraft()]
+      setDrafts(exercises)
       setOpenIndex(0)
       // A routine that does not exist yet has nothing behind it to change, so
       // its baseline is simply the blank form.
-      setBaseline(ptRoutineFingerprint(current()))
-      await restoreDraft(baseline()!)
+      const blank = ptRoutineFingerprint({ name: name(), notes: notes(), exercises })
+      setBaseline(blank)
+      await restoreDraft(blank)
       setHydrated(true)
       return
     }
@@ -165,9 +167,7 @@ export default function PtRoutineEdit() {
       navigate('/pt', { replace: true })
       return
     }
-    setName(detail.routine.name)
-    setNotes(detail.routine.notes ?? '')
-    setDrafts(detail.exercises.map(ex => ({
+    const saved = { name: detail.routine.name, notes: detail.routine.notes ?? '', exercises: detail.exercises.map(ex => ({
       id: ex.id,
       name: ex.name,
       description: ex.description ?? '',
@@ -186,22 +186,29 @@ export default function PtRoutineEdit() {
       equipmentHeight: ex.equipmentHeight ?? null,
       equipmentHeightUnit: ex.equipmentHeightUnit ?? 'in',
       resistanceBand: ex.resistanceBand ?? '',
-    })))
-    setBaseline(ptRoutineFingerprint(current()))
-    await restoreDraft(baseline()!)
+    })) }
+    setName(saved.name)
+    setNotes(saved.notes)
+    setDrafts(saved.exercises)
+    const base = ptRoutineFingerprint(saved)
+    setBaseline(base)
+    await restoreDraft(base)
     setHydrated(true)
   }
 
-  void read.run(load)
+  onSettled(() => { void read.run(load) })
 
   // Parked only while it differs from what is saved, so "a draft exists" means
   // "there is unsaved work" — which is what makes the stale check above worth
   // asking about. Matching the saved routine again takes the draft away.
   createEffect(() => {
     const base = baseline()
-    if (base === null || !hydrated()) return
-    if (isDirty()) writePtRoutineDraft(draftKey(), { ...current(), base })
-    else clearPtRoutineDraft(draftKey())
+    if (base === null || !hydrated()) return null
+    return { key: draftKey(), draft: isDirty() ? { ...current(), base } : null }
+  }, parked => {
+    if (!parked) return
+    if (parked.draft) writePtRoutineDraft(parked.key, parked.draft)
+    else clearPtRoutineDraft(parked.key)
   })
 
   const patch = (index: number, changes: Partial<PtExerciseDraft>) => {
@@ -209,8 +216,9 @@ export default function PtRoutineEdit() {
   }
 
   const addExercise = () => {
+    // Read before the write: the new exercise lands at the end of this list.
+    setOpenIndex(drafts().length)
     setDrafts(prev => [...prev, emptyDraft()])
-    setOpenIndex(drafts().length - 1)
   }
 
   const removeExercise = (index: number) => {
@@ -333,13 +341,13 @@ export default function PtRoutineEdit() {
 
         <Rule label="EXERCISES" class="text-muted mb-3" />
 
-        <Index each={drafts()}>
+        <For keyed={false} each={drafts()}>
           {(draft, index) => (
             <div class="border border-border mb-2">
               <div class="flex items-center justify-between gap-2 px-3 py-2">
                 <button
                   onClick={() => setOpenIndex(openIndex() === index ? null : index)}
-                  aria-expanded={openIndex() === index}
+                  aria-expanded={`${openIndex() === index}`}
                   aria-controls={`pt-exercise-${index}`}
                   class="flex-1 text-left min-w-0 flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 >
@@ -431,7 +439,7 @@ export default function PtRoutineEdit() {
                   <div>
                     <SubLabel class="mb-1">EACH SET IS</SubLabel>
                     <div class="flex gap-2 mb-2">
-                      <Index each={PT_MEASURES}>
+                      <For keyed={false} each={PT_MEASURES}>
                         {measure => (
                           <ToggleChip
                             active={draft().measure === measure()}
@@ -441,7 +449,7 @@ export default function PtRoutineEdit() {
                             {PT_MEASURE_LABEL[measure()]}
                           </ToggleChip>
                         )}
-                      </Index>
+                      </For>
                     </div>
 
                     <Show when={draft().measure === 'reps'}>
@@ -469,7 +477,7 @@ export default function PtRoutineEdit() {
                           min={1}
                           fieldLabel={`exercise ${index + 1} distance`}
                         />
-                        <Index each={PT_DISTANCE_UNITS}>
+                        <For keyed={false} each={PT_DISTANCE_UNITS}>
                           {unit => (
                             <ToggleChip
                               active={(draft().distanceUnit ?? 'yd') === unit()}
@@ -478,7 +486,7 @@ export default function PtRoutineEdit() {
                               {unit()}
                             </ToggleChip>
                           )}
-                        </Index>
+                        </For>
                       </div>
                     </Show>
                   </div>
@@ -512,7 +520,7 @@ export default function PtRoutineEdit() {
                   <div>
                     <SubLabel class="mb-1">RESISTANCE</SubLabel>
                     <div class="flex gap-2 mb-2">
-                      <Index each={PT_RESISTANCE_KINDS}>
+                      <For keyed={false} each={PT_RESISTANCE_KINDS}>
                         {kind => (
                           <ToggleChip
                             active={draft().resistanceKind === kind()}
@@ -522,7 +530,7 @@ export default function PtRoutineEdit() {
                             {PT_RESISTANCE_LABEL[kind()]}
                           </ToggleChip>
                         )}
-                      </Index>
+                      </For>
                     </div>
 
                     <Show when={draft().resistanceKind === 'weight'}>
@@ -549,7 +557,7 @@ export default function PtRoutineEdit() {
               </Show>
             </div>
           )}
-        </Index>
+        </For>
 
         <button
           onClick={addExercise}

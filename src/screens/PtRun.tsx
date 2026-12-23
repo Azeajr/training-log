@@ -1,4 +1,4 @@
-import { batch, createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
+import { createMemo, createSignal, For, onCleanup, Show, onSettled } from 'solid-js'
 import { useNavigate, useParams } from '@solidjs/router'
 import { db } from '../db/index'
 import type { PtExercise } from '../types/domain'
@@ -15,7 +15,7 @@ import {
   getPtRun,
   ptSessionRoutineIds,
   addPtSet,
-  ensurePtSets,
+  seedPtSets,
   removePtSet,
   setPtSetFields,
   ptSetsFor,
@@ -113,12 +113,11 @@ export default function PtRun() {
     // Seed each exercise's set list to its prescribed length. Only the screen
     // knows the prescription, so the store cannot do this for itself — and it
     // only ever grows, leaving a resumed run's own sets alone.
-    batch(() => sorted.forEach(group =>
-      group.exercises.forEach(ex => ensurePtSets(ex.id!, ex.sets, ex.routineId))))
+    seedPtSets(sorted.flatMap(group => group.exercises))
     setGroups(sorted)
   }
 
-  void read.run(load)
+  onSettled(() => { void read.run(load) })
 
   const total = createMemo(() => setsIn(exercises()))
   const doneCount = createMemo(() => doneIn(exercises()))
@@ -280,7 +279,7 @@ export default function PtRun() {
               <Show when={grouped()}>
                 <button
                   onClick={() => setOpen(v => !v)}
-                  aria-expanded={open()}
+                  aria-expanded={`${open()}`}
                   aria-controls={panelId}
                   class="w-full flex items-baseline gap-2 mb-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 >

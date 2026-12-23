@@ -1,4 +1,4 @@
-import { createSignal, onMount, For, Show } from 'solid-js'
+import { createSignal, onSettled, For, Show } from 'solid-js'
 import { db } from '../../db/index'
 import { useSingleFlight } from '../../hooks/use-single-flight'
 import type { Exercise } from '../../types/domain'
@@ -57,7 +57,7 @@ export default function AccessoryPicker(props: Props) {
   const [tmWeight, setTmWeight] = createSignal(0)
   const [tmIncrement, setTmIncrement] = createSignal(DEFAULT_ACCESSORY_INCREMENT_LB)
 
-  onMount(() => { void load() })
+  onSettled(() => { void load() })
 
   // Draws from the whole exercise library (not per-lift) so any session can
   // pick a push/pull/single-leg/core. Alphabetical; grouped into sections below.

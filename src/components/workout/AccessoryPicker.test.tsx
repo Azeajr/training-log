@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, it, expect } from 'vitest'
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
 import { db } from '../../db/index'
 import { __resetForTest } from '../../db/sqlite-client'
@@ -15,10 +15,10 @@ import ConfirmationDialog from '../modals/ConfirmationDialog'
  */
 function renderPicker(element: () => JSX.Element) {
   return render(() => (
-    <ConfirmationContext.Provider value={createConfirmation()}>
+    <ConfirmationContext value={createConfirmation()}>
       {element()}
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

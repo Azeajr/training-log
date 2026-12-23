@@ -1,7 +1,7 @@
 import type { BandLoad, BandProfile } from '../types/domain'
 import BandSettings from '../components/forms/BandSettings'
 import { bandProfileFor } from '../lib/band-loading'
-import { createSignal, createEffect, on, For, Index, Show } from 'solid-js'
+import { createSignal, createEffect, For, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, Exercise, Session } from '../types/domain'
@@ -89,15 +89,15 @@ function SetSection(props: {
   // Reports the active row's element up to the page so Workout can scroll to it.
   onActiveRef?: (el: HTMLDivElement) => void
 }) {
-  // Index, not For: these lists are keyed by position (a set's slot in the
+  // `keyed={false}`: these lists are keyed by position (a set's slot in the
   // linear flow), and a rebuild with fresh object refs must update rows in place
   // rather than remount them. For remounts every row on a fresh-ref rebuild,
   // which re-fires the active row's activeRef and yanks the page scroll back to
   // the linear cursor — even when the rebuild was triggered by unrelated
-  // (cross-lift) logging. Index reuses the row per position, so only a genuine
+  // (cross-lift) logging. An unkeyed For reuses the row per position, so only a genuine
   // isActive/isCompleted transition mounts/unmounts the active-set form.
   return (
-    <Index each={props.sets()}>
+    <For keyed={false} each={props.sets()}>
       {(s, i) => {
         const globalIdx = () => props.offset() + i
         // The logged row this slot OWNS, found by what it is rather than by
@@ -131,7 +131,7 @@ function SetSection(props: {
           />
         )
       }}
-    </Index>
+    </For>
   )
 }
 
@@ -184,18 +184,20 @@ export default function Workout() {
   // would run the accessory bulkAdds twice; SKIP/EXIT racing COMPLETE could
   // discard a session mid-finalize.
   const [finishing, setFinishing] = createSignal(false)
+  // The gate; the signal is what the buttons show. See `useSingleFlight`.
+  let finishRunning = false
 
   // The page owns scroll-to-active: there is one current set on the page (the
   // linear cursor), and the active SetRow reports its element here. Centering it
   // whenever it changes follows the cursor as you log. Independent sections
   // (cross, accessories) don't report, so they never pull focus.
   const [activeRowEl, setActiveRowEl] = createSignal<HTMLDivElement>()
-  createEffect(on(activeRowEl, el => {
+  createEffect(activeRowEl, el => {
     // Honor reduce-motion: the CSS scroll-behavior override can't reach an
     // explicit JS 'smooth', so gate the scroll-to-active-set here too.
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-  }))
+  })
 
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {
@@ -203,20 +205,21 @@ export default function Workout() {
     return l ? resolveLiftLoading(l, settings.barWeight) : null
   }
 
-  createEffect(on(() => workout.activeSession, (session) => {
-    if (!session) return
-    void loadData()
-  }))
+  createEffect(() => workout.activeSession, session => {
+    if (session) void untrack(loadData)
+  })
 
   // Thin wrapper over the pure derivation in lib/workout-compose: read the
   // reactive inputs here, hand plain values across.
-  const composeSets = (tm: number, week: 1 | 2 | 3 | 4, template: SupplementalTemplate) =>
+  const composeSets = (
+    tm: number, week: 1 | 2 | 3 | 4, template: SupplementalTemplate, blocks = crossBlocks(),
+  ) =>
     composeAllSets({
       tm, week, template,
       floor: lift() ? liftWeightFloor(lift()!, settings.barWeight) : 0,
       deloadSupplemental: settings.deloadSupplemental,
       loggedSets: workout.loggedSets,
-      crossBlocks: crossBlocks(),
+      crossBlocks: blocks,
       loggedCrossSets: workout.loggedCrossSets,
     })
 
@@ -263,8 +266,8 @@ export default function Workout() {
     const template = settings.supplementalTemplate ?? 'fsl+bbb'
     setSupplementalTemplate(template)
 
-    // Load cross-lift supplemental blocks for this day before composing — the
-    // composition reads crossBlocks(). Today's preview reads the same plan.
+    // Load cross-lift supplemental blocks for this day before composing, which
+    // needs them. Today's preview reads the same plan.
     const plan = await loadCrossPlan(db, session.liftId, session.week, settings)
     const loaded: LoadedCrossBlock[] = plan.map(({ block, movement, movementLiftId, computed }) => ({
       movementLiftId,
@@ -308,21 +311,22 @@ export default function Workout() {
     }
     setCrossBlocks(loaded)
 
-    const { all, cross, main } = composeSets(tm, session.week, template)
+    const { all, cross, main } = composeSets(tm, session.week, template, loaded)
     setAllSets(all)
     setCrossSets(cross)
 
     if (session.week !== 4) {
       const amrapSet = main.find(s => s.isAmrap)
       if (amrapSet) {
-        setRecentWorkingSets(await getRecentWorkingSets(db, session.liftId, settings.highRepDiscount))
-        setAmrapTargets(targetsFor(amrapSet.weight))
+        const recent = await getRecentWorkingSets(db, session.liftId, settings.highRepDiscount)
+        setRecentWorkingSets(recent)
+        setAmrapTargets(targetsFor(amrapSet.weight, recent))
       }
     }
 
   }
 
-  // One rebuild for every mutation, cross-lift included. The linear <Index>
+  // One rebuild for every mutation, cross-lift included. The linear unkeyed
   // lists update in place on a fresh-ref rebuild (no remount), so cross-only
   // logging no longer needs a separate narrower rebuild to avoid the scroll yank.
   const rebuildAllSets = () => {
@@ -333,8 +337,8 @@ export default function Workout() {
     setCrossSets(cross)
   }
 
-  const targetsFor = (weight: number): AmrapTarget[] =>
-    amrapTargetsFor(weight, recentWorkingSets(), tmWeight(), settings.highRepDiscount)
+  const targetsFor = (weight: number, recent = recentWorkingSets()): AmrapTarget[] =>
+    amrapTargetsFor(weight, recent, tmWeight(), settings.highRepDiscount)
 
   const handleAmrapWeightChange = (weight: number) => setAmrapTargets(targetsFor(weight))
 
@@ -701,7 +705,8 @@ export default function Workout() {
   // racing a COMPLETE that's mid-finalize — each disables the others' buttons
   // for its duration.
   const runFinishing = async (fn: () => Promise<void>) => {
-    if (finishing()) return
+    if (finishRunning) return
+    finishRunning = true
     setFinishing(true)
     try {
       // Let any set still being written land first. COMPLETE reads the store's
@@ -710,6 +715,7 @@ export default function Workout() {
       await setMutations.idle()
       await fn()
     } finally {
+      finishRunning = false
       setFinishing(false)
     }
   }
@@ -1063,15 +1069,15 @@ export default function Workout() {
   // The linear cursor guides the page until it runs off the end — after which
   // roughly half the session's sets can still be unlogged, in blocks that don't
   // report a position. Hand off once, to the first block still owed.
-  createEffect(on(
+  createEffect(
     () => allSets().length > 0 && workout.currentSetIndex >= allSets().length,
     ended => {
       if (!ended) return
-      const next = segments().find(isOutstanding)
+      const next = untrack(() => segments().find(isOutstanding))
       if (next) scrollToSection(next.id)
     },
     { defer: true },
-  ))
+  )
 
   return (
     <Show
@@ -1260,7 +1266,7 @@ export default function Workout() {
           <div class="mb-6">
             <Rule label="CROSS-LIFT SUPPLEMENTAL" class="text-muted mb-4" />
             <div class="md:grid md:grid-cols-3 md:gap-8 md:items-start">
-              {/* <Index>, not <For>: crossSections() rebuilds its wrapper
+              {/* Not keyed: crossSections() rebuilds its wrapper
                   objects on every evaluation and <For> keys by reference, so
                   each re-derive remounted every block and destroyed SetRow's
                   uncommitted weight and reps. Logging a set in one block wiped
@@ -1268,7 +1274,7 @@ export default function Workout() {
                   cursors exist to allow. COMMON_MISTAKES #6. The order of
                   cross blocks is fixed by `order`, which is what makes a
                   positional list the right shape here. */}
-              <Index each={crossSections()}>
+              <For keyed={false} each={crossSections()}>
                 {section => (
                   <CrossBlockLog
                     anchor={`cross-${section().block.movementLiftId}`}
@@ -1288,7 +1294,7 @@ export default function Workout() {
                     onLabelClick={() => setLiftHistoryId(section().block.movementLiftId)}
                   />
                 )}
-              </Index>
+              </For>
             </div>
           </div>
         </Show>
@@ -1365,7 +1371,7 @@ export default function Workout() {
         <div class="mt-3">
           <button
             onClick={() => setShowOptions(v => !v)}
-            aria-expanded={showOptions()}
+            aria-expanded={`${showOptions()}`}
             class="text-faint hover:text-text-dim font-mono text-xs tracking-widest"
           >
             session options {showOptions() ? '▾' : '▸'}

@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from 'solid-js'
+import { createSignal, onCleanup, onSettled, Show } from 'solid-js'
 import { useLocation } from '@solidjs/router'
 import { isTraceEnabled, subscribeTraceEnabled } from '../../lib/trace'
 import { captureLayout } from '../../lib/layout-trace'
@@ -25,14 +25,14 @@ export default function LayoutCapture() {
       : 'Capture failed — see the trace for layout.unavailable')
   }
   const available = () => enabled() && !HIDDEN_ON.includes(location.pathname)
-  onMount(() => {
+  onSettled(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!available() || event.repeat || event.ctrlKey || event.metaKey || !event.altKey || !event.shiftKey || event.code !== 'KeyC') return
       event.preventDefault()
       capture()
     }
     document.addEventListener('keydown', onKeyDown, true)
-    onCleanup(() => document.removeEventListener('keydown', onKeyDown, true))
+    return () => document.removeEventListener('keydown', onKeyDown, true)
   })
   // Kept to one small button in the corner: every screen's top row sits under
   // it, and at full width it swallowed taps meant for the Workout lift header.

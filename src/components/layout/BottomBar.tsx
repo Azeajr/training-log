@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 /**
  * The fixed strip a logging screen keeps at the bottom of the viewport.

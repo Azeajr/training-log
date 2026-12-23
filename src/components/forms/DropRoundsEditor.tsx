@@ -1,7 +1,7 @@
 import BandLoadControls from './BandLoadControls'
 import { copyBandLoad, effectiveBandLoad, suggestBandLoad } from '../../lib/band-loading'
 import { settings } from '../../store/settings-store'
-import { Index, Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import type { DropRound, BandLoad, BandProfile } from '../../types/domain'
 import type { PlateLoading } from '../../lib/plate-loading'
 import Stepper from './Stepper'
@@ -20,7 +20,7 @@ export default function DropRoundsEditor(props: {
     props.onChange(props.rounds.map((round, i) => i === index ? { ...round, [field]: value } : round))
   return (
     <div class="flex flex-col gap-2 mt-2">
-      <Index each={props.rounds}>
+      <For keyed={false} each={props.rounds}>
         {(round, i) => (
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-muted text-xs">Drop {i + 1}</span>
@@ -44,7 +44,7 @@ export default function DropRoundsEditor(props: {
             <button type="button" aria-label={`Remove drop ${i + 1}`} onClick={() => props.onChange(props.rounds.filter((_, n) => n !== i))} class="text-muted text-xs">remove</button>
           </div>
         )}
-      </Index>
+      </For>
       <button type="button" class="text-left text-accent text-xs tracking-widest" onClick={() => {
         const last = props.rounds.at(-1)
         const previousBand = last?.bandLoad ?? props.bandLoad

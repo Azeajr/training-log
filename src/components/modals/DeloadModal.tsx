@@ -1,6 +1,6 @@
-import { createResource, createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show, createEffect } from 'solid-js'
 import { db } from '../../db/index'
-import { applyDeload, planDeload } from '../../lib/cycle'
+import { applyDeload, planDeload, type DeloadPlan } from '../../lib/cycle'
 import { useSingleFlight } from '../../hooks/use-single-flight'
 import { showToast } from '../../store/toast-store'
 import Stepper from '../forms/Stepper'
@@ -19,18 +19,19 @@ export default function DeloadModal(props: Props) {
   const [pct, setPct] = createSignal(DEFAULT_DELOAD_PERCENT)
   const { busy, guard } = useSingleFlight()
   const [writeError, setWriteError] = createSignal<string | null>(null)
-  const [preview] = createResource(
-    () => ({ pct: pct(), liftId: props.lift?.id }),
-    async ({ pct, liftId }) => {
-      try {
-        return { plan: await planDeload(db, pct / 100, liftId == null ? undefined : [liftId]), error: null }
-      } catch {
-        return { plan: null, error: 'Could not load training maxes. Close and try again.' }
-      }
-    },
-  )
-  // Never confirm an old preview while a new percentage is being calculated.
-  const plan = () => preview.loading ? null : preview()?.plan
+  // Null while loading — on every percentage change, not only the first — so an
+  // old preview can never be confirmed while a new one is being calculated.
+  const [preview, setPreview] = createSignal<{ plan: DeloadPlan | null; error: string | null } | null>(null)
+  createEffect(() => ({ cut: pct() / 100, liftId: props.lift?.id }), ({ cut, liftId }) => {
+    setPreview(null)
+    let current = true
+    planDeload(db, cut, liftId == null ? undefined : [liftId]).then(
+      plan => { if (current) setPreview({ plan, error: null }) },
+      () => { if (current) setPreview({ plan: null, error: 'Could not load training maxes. Close and try again.' }) },
+    )
+    return () => { current = false }
+  })
+  const plan = () => preview()?.plan
   const confirm = guard(async () => {
     const current = plan()
     if (!current?.changes.length) return
@@ -62,9 +63,9 @@ export default function DeloadModal(props: Props) {
         <Stepper value={pct()} onChange={setPct} step={5} min={5} max={30} fieldLabel="deload percent" disabled={busy()} />
         <span class="text-muted text-xs">%</span>
       </div>
-      <div class="text-muted text-sm space-y-2 mb-4" aria-live="polite" aria-busy={preview.loading}>
-        <Show when={preview.loading}><p>Loading preview…</p></Show>
-        <Show when={!preview.loading && preview()?.error}>
+      <div class="text-muted text-sm space-y-2 mb-4" aria-live="polite" aria-busy={preview() === null ? 'true' : 'false'}>
+        <Show when={preview() === null}><p>Loading preview…</p></Show>
+        <Show when={preview()?.error}>
           <p role="alert">{preview()?.error}</p>
         </Show>
         <Show when={plan()}>{p => <>

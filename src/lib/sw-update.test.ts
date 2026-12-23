@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { flush } from 'solid-js'
 import { createSwUpdater, SW_URL } from './sw-update'
 
 class FakeWorker extends EventTarget {
@@ -61,6 +62,7 @@ describe('createSwUpdater', () => {
     registration.find(next)
     expect(updater.updateReady()).toBe(false) // still installing
     next.moveTo('installed')
+    flush()
     expect(updater.updateReady()).toBe(true)
   })
 
@@ -70,6 +72,7 @@ describe('createSwUpdater', () => {
     const first = new FakeWorker()
     registration.find(first)
     first.moveTo('installed')
+    flush()
     expect(updater.updateReady()).toBe(false)
   })
 
@@ -87,6 +90,7 @@ describe('createSwUpdater', () => {
     registration.installing = next
     await updater.start()
     next.moveTo('installed')
+    flush()
     expect(updater.updateReady()).toBe(true)
   })
 
@@ -96,7 +100,9 @@ describe('createSwUpdater', () => {
     const next = new FakeWorker()
     registration.find(next)
     next.moveTo('installed')
+    flush()
     next.moveTo('redundant')
+    flush()
     expect(updater.updateReady()).toBe(false)
   })
 
@@ -106,10 +112,13 @@ describe('createSwUpdater', () => {
     const older = new FakeWorker()
     registration.find(older)
     older.moveTo('installed')
+    flush()
     const newer = new FakeWorker()
     registration.find(newer)
     newer.moveTo('installed')
+    flush()
     older.moveTo('redundant')
+    flush()
     expect(updater.updateReady()).toBe(true)
     updater.apply()
     expect(newer.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
@@ -122,6 +131,7 @@ describe('createSwUpdater', () => {
     const next = new FakeWorker()
     registration.find(next)
     next.moveTo('installed')
+    flush()
     updater.apply()
     expect(next.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })

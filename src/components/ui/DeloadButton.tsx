@@ -18,8 +18,7 @@ export default function DeloadButton(props: Props) {
       aria-label={props.liftName ? `Deload ${props.liftName}` : undefined}
       class={`text-muted text-xs disabled:opacity-40 ${props.inline
         ? 'hover:text-accent'
-        : 'border border-border px-3 py-3 font-mono tracking-widest uppercase hover:border-warn hover:text-warn'}`}
-      classList={{ 'w-full': props.fullWidth }}
+        : 'border border-border px-3 py-3 font-mono tracking-widest uppercase hover:border-warn hover:text-warn'}${props.fullWidth ? ' w-full' : ''}`}
     >
       {props.liftName ? 'deload' : 'DELOAD ALL'}
     </button>

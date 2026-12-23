@@ -146,8 +146,13 @@ export default function PtSetList(props: Props) {
   const dirty = () => draft() != null && ptSetDraftChanged(draft()!)
 
   // The draft is memory-only, so everything that could destroy it asks first.
-  createEffect(() => props.onPendingChange?.(dirty()))
-  onCleanup(() => props.onPendingChange?.(false))
+  createEffect(dirty, pending => { props.onPendingChange?.(pending) })
+  // The screen outlives the list, and this lands in one of its signals. Solid
+  // refuses a write made during teardown, so it goes in just after.
+  onCleanup(() => {
+    const report = props.onPendingChange
+    if (report) queueMicrotask(() => report(false))
+  })
 
   const openEditor = (index: number) => {
     if (dirty()) {
@@ -212,7 +217,7 @@ export default function PtSetList(props: Props) {
               <div class="flex items-center gap-2 py-0.5">
                 <button
                   role="checkbox"
-                  aria-checked={set.done}
+                  aria-checked={`${set.done}`}
                   aria-label={`${exercise().name} set ${i() + 1}, ${formatPtTarget(contextOf(i()))}${
                     formatPtResistance(contextOf(i())) ? `, ${formatPtResistance(contextOf(i()))}` : ''
                   }`}

@@ -19,10 +19,10 @@ async function setUp(bands: BandInventoryItem[] = DEFAULT_BANDS) {
   await loadSettings()
   const onChanged = vi.fn()
   render(() => (
-    <ConfirmationContext.Provider value={createConfirmation()}>
+    <ConfirmationContext value={createConfirmation()}>
       <BandInventory onChanged={onChanged} />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
   return onChanged
 }

@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import Stepper from './Stepper'
 
 // Shared label + control row. One source of truth for how every weight/reps/

@@ -1,4 +1,5 @@
-import { onMount, onCleanup, Show, type JSX } from 'solid-js'
+import { onSettled, Show } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import Rule from '../layout/Rule'
 
 // Every full-screen surface in the app used to be a bare `fixed inset-0` div:
@@ -97,7 +98,7 @@ export default function Modal(props: Props) {
 
   const focusables = () => Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
 
-  onMount(() => {
+  onSettled(() => {
     // Captured before we move focus, restored on unmount so closing the dialog
     // returns the user to the control that opened it rather than the top of the
     // document.
@@ -106,9 +107,9 @@ export default function Modal(props: Props) {
     if (props.initialFocus === 'container') root.focus()
     else (focusables()[0] ?? root).focus()
 
-    onCleanup(() => {
+    return () => {
       if (opener?.isConnected) opener.focus()
-    })
+    }
   })
 
   // Keydown, not keyup: Escape must beat any native default (a number input's

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { flush } from 'solid-js'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
 import LayoutCapture from './LayoutCapture'
 import Modal from '../modals/Modal'
@@ -88,6 +89,7 @@ describe('LayoutCapture', () => {
     expect(button).toHaveTextContent('REC')
     expect(button).toHaveAccessibleName('REC: capture issue')
     setTraceEnabled(false)
+    flush()
     expect(screen.queryByRole('button', { name: /capture issue/i })).toBeNull()
   })
 })

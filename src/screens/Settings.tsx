@@ -1,4 +1,5 @@
-import { createSignal, onMount, For, Show, type JSX } from 'solid-js'
+import { createSignal, onSettled, For, Show, untrack } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { db } from '../db/index'
 import type { Lift, Exercise, SupplementalTemplate, ExerciseCategory, PlateMode, DeloadSupplemental } from '../types/domain'
 import { settings, updateSettings, loadSettings, THEMES, DEFAULT_PLATES } from '../store/settings-store'
@@ -55,12 +56,12 @@ function Group(props: {
   tone?: string
   children: JSX.Element
 }) {
-  const [open, setOpen] = createSignal(!props.defaultCollapsed)
+  const [open, setOpen] = createSignal(untrack(() => !props.defaultCollapsed))
   return (
     <section id={`settings-${props.id}`} class="mb-10 scroll-mt-14">
       <button
         onClick={() => setOpen(v => !v)}
-        aria-expanded={open()}
+        aria-expanded={`${open()}`}
         aria-controls={`settings-body-${props.id}`}
         class="w-full flex items-baseline gap-2 mb-3 text-left"
       >
@@ -126,7 +127,7 @@ export default function Settings() {
   // eslint-disable-next-line no-unassigned-vars -- Solid `ref={fileInputRef}` reassigns at runtime
   let fileInputRef!: HTMLInputElement
 
-  onMount(load)
+  onSettled(() => { void load() })
 
   async function load() {
     const allLifts = await db.lifts.orderBy('order').toArray()

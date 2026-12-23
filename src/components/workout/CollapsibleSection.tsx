@@ -1,4 +1,5 @@
-import { createEffect, createSignal, on, Show, type JSX } from 'solid-js'
+import { createEffect, createSignal, Show } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import SectionLabel from '../layout/SectionLabel'
 import FoldGlyph from '../ui/FoldGlyph'
 
@@ -47,7 +48,7 @@ export default function CollapsibleSection(props: Props) {
   // Re-fold on each fresh completion: a user who opened a finished section to
   // check something, then logged another set into it, shouldn't find it still
   // open the second time it finishes.
-  createEffect(on(() => props.complete, done => { if (done) setUserExpanded(false) }, { defer: true }))
+  createEffect(() => props.complete, done => { if (done) setUserExpanded(false) }, { defer: true })
 
   const expanded = () => !props.complete || userExpanded()
 
@@ -100,7 +101,7 @@ export default function CollapsibleSection(props: Props) {
           fallback={
             <button
               onClick={() => setUserExpanded(v => !v)}
-              aria-expanded={expanded()}
+              aria-expanded={`${expanded()}`}
               aria-controls={id}
               class="w-full flex items-baseline gap-2 mb-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
@@ -116,7 +117,7 @@ export default function CollapsibleSection(props: Props) {
             {labelButton()}
             <button
               onClick={() => setUserExpanded(v => !v)}
-              aria-expanded={expanded()}
+              aria-expanded={`${expanded()}`}
               aria-controls={id}
               aria-label={`${expanded() ? 'Collapse' : 'Expand'} ${props.label}`}
               class="shrink-0 flex items-baseline gap-2 ml-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"

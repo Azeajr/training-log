@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import HistoryEdit from './HistoryEdit'
 import { db } from '../db/index'
 
@@ -29,10 +29,9 @@ async function seedSession() {
 
 function renderHistoryEdit(sessionId: number) {
   window.history.pushState({}, '', `/history/${sessionId}/edit`)
+  const Router = createRouter({ routes: [{ path: '/history/:sessionId/edit', component: HistoryEdit }] })
   return render(() => (
-    <Router>
-      <Route path="/history/:sessionId/edit" component={HistoryEdit} />
-    </Router>
+    <Router />
   ))
 }
 

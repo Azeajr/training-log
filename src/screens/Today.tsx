@@ -1,5 +1,5 @@
-import { createSignal, createResource, onMount, Show, For } from 'solid-js'
-import { useNavigate, A } from '@solidjs/router'
+import { createSignal, onSettled, Show, For, createEffect } from 'solid-js'
+import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, PtRoutine } from '../types/domain'
 import { workout, startSession, resumeSession, clearSession, addAccessory, toActiveAccessory } from '../store/workout-store'
@@ -68,7 +68,7 @@ export default function Today() {
   // no error, no retry, no way back short of navigating away. The same defect
   // F23 had on /stats, on the screen the app opens to (F102).
   const read = createAsyncRead()
-  onMount(() => { void read.run(() => load()); void loadPt() })
+  onSettled(() => { void read.run(() => load()); void loadPt() })
 
   // PT is an aside on this screen, not what it exists for. Its read gets its
   // own state and its own catch so a failure here cannot take the 5/3/1 session
@@ -319,23 +319,31 @@ export default function Today() {
 
   // Cross-lift supplemental preview for the selected lift — the same plan the
   // Workout screen loads, so the two cannot disagree about which blocks run.
-  const [crossPreview] = createResource(
-    () => ({ liftId: selectedLiftId(), week: currentWeek(), mode: settings.deloadSupplemental, on: settings.crossLiftSupplemental }),
-    async ({ liftId, week, mode, on }) => {
-      if (!liftId) return []
-      const plan = await loadCrossPlan(db, liftId, week, { deloadSupplemental: mode, barWeight: settings.barWeight, crossLiftSupplemental: on })
-      return plan.map(({ block, movement, computed }): CrossPreview => ({
-        label: getCrossLabel(block, movement.name), weight: computed[0].weight, reps: computed[0].reps,
-      }))
+  //
+  // Optional, so a failure leaves it empty rather than taking the screen with it
+  // (F106).
+  const [crossPreview, setCrossPreview] = createSignal<CrossPreview[]>([])
+  createEffect(() => ({
+    liftId: selectedLiftId(),
+    week: currentWeek(),
+    options: {
+      deloadSupplemental: settings.deloadSupplemental,
+      barWeight: settings.barWeight,
+      crossLiftSupplemental: settings.crossLiftSupplemental,
     },
-  )
-
-  // `?? []` guards a null, not a THROW. Reading a rejected createResource
-  // throws, and that throw came back out of `setLoading(false)` — so one
-  // optional preview failing left the entire screen stuck on "Loading…"
-  // (F106). Checking `.error` first reads the failure without re-raising it.
-  const crossPreviewSafe = (): CrossPreview[] =>
-    crossPreview.error ? [] : (crossPreview() ?? [])
+  }), ({ liftId, week, options }) => {
+    // Another lift's blocks are not this one's while the answer is in flight.
+    setCrossPreview([])
+    if (!liftId) return
+    let current = true
+    loadCrossPlan(db, liftId, week, options).then(plan => {
+      if (!current) return
+      setCrossPreview(plan.map(({ block, movement, computed }) => ({
+        label: getCrossLabel(block, movement.name), weight: computed[0].weight, reps: computed[0].reps,
+      })))
+    }, () => {})
+    return () => { current = false }
+  })
 
   // Status owns the colour, permanently — selecting a finished lift must not
   // hide that it's already done, that being the cue against an accidental redo.
@@ -400,7 +408,7 @@ export default function Today() {
                 {ws => (
                   <button
                     onClick={() => void handleSelectLift(ws.liftId)}
-                    aria-pressed={ws.liftId === selectedLiftId()}
+                    aria-pressed={`${ws.liftId === selectedLiftId()}`}
                     class={`border px-3 py-2 text-xs tracking-widest ${chipClass(ws)}`}
                   >
                     <Show when={ws.liftId === selectedLiftId()}>
@@ -426,7 +434,7 @@ export default function Today() {
               <Show when={liftDetail() === 'ready' && tm() === 0}>
                 <p class="text-warn text-xs uppercase tracking-widest mb-4">
                   No training max set for {selectedLift()!.name} —{' '}
-                  <A href="/settings" class="underline">add one in Settings</A> before starting.
+                  <a href="/settings" class="underline">add one in Settings</a> before starting.
                 </p>
               </Show>
               <Show when={liftDetail() === 'ready' && tm() > 0}>
@@ -451,7 +459,7 @@ export default function Today() {
                 <div class="space-y-4 font-mono text-sm">
                   <button
                     onClick={() => setShowFullSession(v => !v)}
-                    aria-expanded={showFullSession()}
+                    aria-expanded={`${showFullSession()}`}
                     class="text-faint text-xs tracking-widest hover:text-accent"
                   >
                     full session {showFullSession() ? '▾' : '▸'}
@@ -488,7 +496,7 @@ export default function Today() {
                       <SetReadout size="sm" alignWeight tone="text-text-dim" class="pl-2" weight={supplementalSets()[0].weight} value={`${supplementalSets()[0].reps}`} />
                     </div>
                   </Show>
-                  <For each={crossPreviewSafe()}>
+                  <For each={crossPreview()}>
                     {block => (
                       <div>
                         <SectionLabel class="mb-1">{block.label}</SectionLabel>
@@ -543,9 +551,9 @@ export default function Today() {
           <Show
             when={ptRoutines().length > 0}
             fallback={
-              <A href="/pt" class="block border border-border text-muted hover:border-accent hover:text-accent px-4 py-3 text-xs tracking-widest uppercase text-center">
+              <a href="/pt" class="block border border-border text-muted hover:border-accent hover:text-accent px-4 py-3 text-xs tracking-widest uppercase text-center">
                 + SET UP A PT ROUTINE
-              </A>
+              </a>
             }
           >
             <div class="space-y-2">
@@ -585,9 +593,9 @@ export default function Today() {
               >
                 {ptSessionRoutineIds().length ? 'ADD TO PT SESSION' : 'START PT SESSION'} ({selectedPtIds().length})
               </button>
-              <A href="/pt" class="block border border-border text-muted text-center text-xs tracking-widest hover:border-accent hover:text-accent px-4 py-3">
+              <a href="/pt" class="block border border-border text-muted text-center text-xs tracking-widest hover:border-accent hover:text-accent px-4 py-3">
                 all PT routines + history ▸
-              </A>
+              </a>
             </div>
           </Show>
         </div>
