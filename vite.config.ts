@@ -92,6 +92,8 @@ export default defineConfig(() => {
         // SW's fetch handler passed the file straight through, so the only icon
         // that actually existed failed to load offline (F72).
         globPatterns: ['**/*.{html,js,css,ico,png,svg,wasm}'],
+        // The bridge to a browser's own agent: 60 KB that few browsers ever ask for.
+        globIgnores: ['**/agent-*.js'],
         // wasm is precached via globPatterns above and served cache-first in
         // the SW fetch handler (src/service-worker.ts); no runtimeCaching here
         // because vite-plugin-pwa only supports runtimeCaching under generateSW.

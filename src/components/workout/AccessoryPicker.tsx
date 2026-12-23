@@ -339,7 +339,7 @@ export default function AccessoryPicker(props: Props) {
                   placeholder="Close-grip bench"
                   autocapitalize="sentences"
                 />
-                <ChoiceChips label="Counted in" value={newType()} onChange={setNewType} options={TYPE_CHOICES} />
+                <ChoiceChips label="Type" value={newType()} onChange={setNewType} options={TYPE_CHOICES} />
                 <ChoiceChips label="Category" value={newCategory()} onChange={setNewCategory} options={CATEGORY_CHOICES} />
                 <div class="flex gap-2">
                   <Button
@@ -373,12 +373,12 @@ export default function AccessoryPicker(props: Props) {
                   <div class="text-faint text-xs py-2">No {SECTION_LABEL[props.slot as Exclude<AssistanceSlot, 'extra'>]} exercises yet.</div>
                 </Show>
                 <Show when={usedSlotRows().length > 0}>
-                  <h3 class="text-faint text-[10px] uppercase tracking-widest pb-0.5">Used for this lift</h3>
+                  <h3 class="text-faint text-[0.625rem] uppercase tracking-widest pb-0.5">Used for this lift</h3>
                   <ul class="space-y-1"><For each={usedSlotRows()}>{row => renderRow(row)}</For></ul>
                   <Show when={restSlotRows().length > 0}>
                     <div class="flex items-center gap-2 py-2">
                       <div class="flex-1 border-t border-border-dim" />
-                      <span class="text-faint text-[10px] uppercase tracking-widest">all</span>
+                      <span class="text-faint text-[0.625rem] uppercase tracking-widest">all</span>
                       <div class="flex-1 border-t border-border-dim" />
                     </div>
                   </Show>

@@ -338,7 +338,7 @@ function HistorySessionRow(props: {
           <div class="border border-t-0 border-border px-3 py-2 text-xs text-text-dim space-y-1">
             <Show when={gaps().length > 0}>
               <div class="border border-danger px-2 py-1.5 mb-2">
-                <div class="text-danger uppercase tracking-widest text-[10px] mb-1">
+                <div class="text-danger uppercase tracking-widest text-[0.625rem] mb-1">
                   {gaps().length} set{gaps().length === 1 ? '' : 's'} failed to save
                 </div>
                 <For each={gaps()}>
@@ -422,8 +422,8 @@ export default function History() {
   const [selectedDayRows, setSelectedDayRows] = createSignal<SessionRow[]>([])
 
   const e1rmHistory = createMemo<ChartPoint[]>(() =>
-    [...sessions()]
-      .reverse()
+    sessions()
+      .toReversed()
       .filter(r => r.amrapWeight != null && r.amrapReps != null)
       .map(r => ({
         date: new Date(r.session.date),
@@ -694,7 +694,7 @@ export default function History() {
             }}
             options={visibleLifts().map(l => ({ value: String(l.id!), label: l.name }))}
             class="flex flex-wrap gap-1.5 mb-4"
-            chipClass="flex-1 uppercase whitespace-nowrap"
+            chipClass="grow uppercase whitespace-nowrap"
           />
           <Show when={lifts().some(l => l.archived)}>
             <ToggleChip active={showArchived()} onChange={setShowArchived} class="mb-4 uppercase">
@@ -740,7 +740,7 @@ export default function History() {
               <CalendarHeading class="text-text uppercase tracking-widest text-sm" />
               <CalendarNext aria-label="Next month" class={MONTH_BUTTON}>›</CalendarNext>
             </div>
-            <CalendarGrid class="w-full table-fixed border-separate -mx-1 w-[calc(100%+0.5rem)] border-spacing-1">
+            <CalendarGrid class="table-fixed border-separate -mx-1 w-[calc(100%+0.5rem)] border-spacing-1">
               <CalendarWeekdays>
                 {index => <CalendarWeekday index={index} class="text-center text-muted text-xs font-normal py-1" />}
               </CalendarWeekdays>
@@ -749,12 +749,14 @@ export default function History() {
                   <CalendarDay
                     value={cell.date}
                     aria-label={dayLabel(cell.date)}
-                    class={`w-full aspect-square flex flex-col items-center justify-center text-xs data-selected:ring-2 data-selected:ring-accent data-today:font-bold data-today:outline-2 data-today:-outline-offset-2 data-today:outline-warn focus-visible:outline-2 focus-visible:outline-text ${dayCellClass(sessionsPerDay().get(cell.date) ?? 0)}`}
+                    class={`p-0 text-xs data-selected:ring-2 data-selected:ring-accent data-today:font-bold data-today:outline-2 data-today:-outline-offset-2 data-today:outline-warn focus-visible:outline-2 focus-visible:outline-text ${dayCellClass(sessionsPerDay().get(cell.date) ?? 0)}`}
                   >
-                    <span>{Number(cell.date.slice(8))}</span>
-                    <Show when={sessionsPerDay().get(cell.date)}>
-                      {n => <span class="text-[10px] opacity-80">{n()}</span>}
-                    </Show>
+                    <span class="aspect-square flex flex-col items-center justify-center">
+                      {Number(cell.date.slice(8))}
+                      <Show when={sessionsPerDay().get(cell.date)}>
+                        {n => <span class="text-[0.625rem]">{n()}</span>}
+                      </Show>
+                    </span>
                   </CalendarDay>
                 )}
               </CalendarWeeks>

@@ -441,12 +441,12 @@ export async function exportPtCsv(db: TrainingDB): Promise<void> {
   // Chronological, then by the routine's own exercise order, then set number —
   // the order the work was actually done in, which is what a reader scanning
   // the sheet expects. The table's insertion order is none of those.
-  const ordered = [...sessions].sort((a, b) => a.date.getTime() - b.date.getTime())
+  const ordered = sessions.toSorted((a, b) => a.date.getTime() - b.date.getTime())
   for (const session of ordered) {
     const dateStr = formatDateIso(session.date)
     const timeStr = formatTimeIso(session.date)
     const name = routineName.get(session.routineId) ?? String(session.routineId)
-    const sessionChecks = (checksBySession.get(session.id!) ?? []).slice().sort((a, b) => {
+    const sessionChecks = (checksBySession.get(session.id!) ?? []).toSorted((a, b) => {
       const orderA = exerciseById.get(a.ptExerciseId)?.order ?? 0
       const orderB = exerciseById.get(b.ptExerciseId)?.order ?? 0
       return orderA - orderB || a.setNumber - b.setNumber

@@ -34,8 +34,8 @@ export interface ConfirmationAPI {
 export function createConfirmation(): ConfirmationAPI {
   const [pending, setPending] = createSignal<ConfirmationRequest | null>(null)
 
-  const confirmWithChoice = (message: string, opts: ConfirmOptions): Promise<ConfirmResult> =>
-    new Promise(resolve => {
+  const confirmWithChoice = (message: string, opts: ConfirmOptions): Promise<ConfirmResult> => {
+      const { promise, resolve } = Promise.withResolvers<ConfirmResult>()
       // Settle whatever this displaces. There is one slot and no queue, so a
       // second confirm() while one was pending simply wrote over the first
       // request's `resolve` — leaving that promise **permanently unsettled**.
@@ -52,7 +52,8 @@ export function createConfirmation(): ConfirmationAPI {
         prev?.resolve('cancel')
         return { message, opts, resolve }
       })
-    })
+      return promise
+    }
 
   // Binary helper: 'confirm' → true, 'cancel' → false. Keeps every existing
   // call site and the two-button dialog path unchanged.

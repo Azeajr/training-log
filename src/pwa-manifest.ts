@@ -37,10 +37,15 @@ export const PWA_ICONS: ManifestIcon[] = [
 export const APPLE_TOUCH_ICON = 'apple-touch-icon.png'
 
 export const PWA_MANIFEST = {
+  // The identity an installed copy keeps even if `start_url` ever moves. This is
+  // what browsers derived while there was none, so installed copies carry over.
+  id: '/',
+  start_url: '/',
+  scope: '/',
   name: 'Training Log',
   short_name: 'Training',
   theme_color: '#000000',
-  background_color: '#09090b',
+  background_color: '#000000',
   display: 'standalone' as const,
   icons: PWA_ICONS,
 }

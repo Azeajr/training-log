@@ -22,7 +22,7 @@ describe('applyTheme', () => {
     applyTheme('oled')
     expect(document.documentElement.style.getPropertyValue('--color-bg')).toBe('#000000')
     expect(document.documentElement.style.getPropertyValue('--color-muted')).toBe('#a3a3a3')
-    expect(document.documentElement.style.getPropertyValue('--color-faint')).toBe('#737373')
+    expect(document.documentElement.style.getPropertyValue('--color-faint')).toBe('#787878')
     expect(document.documentElement.style.colorScheme).toBe('dark')
   })
 
@@ -179,5 +179,31 @@ describe('loadSettings with a stored row (F11)', () => {
     expect(settings.theme).toBe(otherKey)
     expect(document.documentElement.style.getPropertyValue('--color-accent'))
       .toBe(THEMES[otherKey].vars['--color-accent'])
+  })
+})
+
+// ─── contrast ─────────────────────────────────────────────────────────────────
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => {
+  const [dark, light] = [luminance(a), luminance(b)].toSorted((x, y) => x - y)
+  return (light + 0.05) / (dark + 0.05)
+}
+
+// WCAG: 4.5:1 for text, 3:1 for the border that shows where a control is.
+describe.each(Object.entries(THEMES))('%s is readable', (_, { vars }) => {
+  const on = ['--color-bg', '--color-surface'] as const
+  it.each(['text', 'text-dim', 'muted', 'faint', 'accent', 'warn', 'danger', 'info'] as const)('%s text', tone => {
+    for (const ground of on) expect(contrast(vars[`--color-${tone}`], vars[ground])).toBeGreaterThanOrEqual(4.5)
+  })
+  it('text on the accent, and control borders', () => {
+    expect(contrast(vars['--color-on-accent'], vars['--color-accent'])).toBeGreaterThanOrEqual(4.5)
+    for (const ground of on) expect(contrast(vars['--color-border'], vars[ground])).toBeGreaterThanOrEqual(3)
   })
 })

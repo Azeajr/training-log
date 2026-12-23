@@ -219,7 +219,7 @@ export default function LiftSetupModal(props: Props) {
           <div class="flex items-center gap-2 mb-6">
             <span class="text-muted text-xs w-16">base lb</span>
             <Stepper value={implementBase()} onChange={setImplementBase} step={5} min={0} max={200} label="implement-base" fieldLabel="implement base weight" disabled={!loaded()} />
-            <span class="text-faint text-[10px]">{plateMode() === 'paired' ? 'bar weight' : '0 = belt/dip'}</span>
+            <span class="text-faint text-[0.625rem]">{plateMode() === 'paired' ? 'bar weight' : '0 = belt/dip'}</span>
           </div>
         </Show>
 

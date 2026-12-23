@@ -12,13 +12,13 @@ interface Props {
 // the next time the app is fully closed and reopened.
 export default function UpdateBanner(props: Props) {
   return (
-    <Show when={props.ready}>
+    <div role="status"><Show when={props.ready}>
       <Button
         onClick={() => props.onApply()}
         class="block w-full text-left border border-accent text-accent px-4 py-3 text-xs tracking-widest uppercase mb-6"
       >
         UPDATE READY — RELOAD
       </Button>
-    </Show>
+    </Show></div>
   )
 }

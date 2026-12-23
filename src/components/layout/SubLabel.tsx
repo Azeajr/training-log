@@ -10,7 +10,7 @@ interface Props {
 // history views).
 export default function SubLabel(props: Props) {
   return (
-    <div class={`text-muted text-[10px] uppercase tracking-widest ${props.class ?? ''}`}>
+    <div class={`text-muted text-[0.625rem] uppercase tracking-widest ${props.class ?? ''}`}>
       {props.children}
     </div>
   )

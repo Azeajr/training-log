@@ -214,7 +214,7 @@ export default function RestTimer() {
       {/* A row inside `BottomBar`, not a bar of its own. It used to draw the
           whole strip and so replaced the session bar underneath it, taking
           FINISH and section navigation off screen for the length of a rest. */}
-      <div class="py-3 border-b border-border-dim">
+      <div class="py-3">
         <div class="flex items-end justify-between gap-4">
           <div class="min-w-0">
             {/* The countdown targets the first completed-set bell or the

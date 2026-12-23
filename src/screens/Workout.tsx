@@ -34,6 +34,7 @@ import AccessoryLog from '../components/workout/AccessoryLog'
 import CrossBlockLog from '../components/workout/CrossBlockLog'
 import { liftWeightFloor, resolveLiftLoading, type PlateLoading } from '../lib/plate-loading'
 import RestTimer from '../components/workout/RestTimer'
+import { reveal } from '../lib/scroll'
 import SessionBar, { isOutstanding, scrollToSection, type SessionSegment } from '../components/workout/SessionBar'
 import BottomBar from '../components/layout/BottomBar'
 import NotesField from '../components/forms/NotesField'
@@ -194,12 +195,7 @@ export default function Workout() {
   // whenever it changes follows the cursor as you log. Independent sections
   // (cross, accessories) don't report, so they never pull focus.
   const [activeRowEl, setActiveRowEl] = createSignal<HTMLDivElement>()
-  createEffect(activeRowEl, el => {
-    // Honor reduce-motion: the CSS scroll-behavior override can't reach an
-    // explicit JS 'smooth', so gate the scroll-to-active-set here too.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-  })
+  createEffect(activeRowEl, el => reveal(el))
 
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {

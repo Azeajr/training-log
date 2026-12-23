@@ -39,6 +39,7 @@ export default function InlineConfirm(props: Props) {
           <span class="text-danger text-xs">{props.confirmText}</span>
           <Button
             onClick={e => handle(e, () => { props.onConfirm(); setConfirming(false) })}
+            data-agent-confirm={props.ariaLabel ?? props.confirmText}
             aria-label={props.ariaLabel ? `Yes, ${props.ariaLabel.toLowerCase()}` : undefined}
             class="text-danger text-xs font-mono border border-danger px-1"
           >

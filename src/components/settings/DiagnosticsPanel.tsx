@@ -177,7 +177,7 @@ export default function DiagnosticsPanel() {
       <Show when={text()}>
         <pre
           data-testid="trace-text"
-          class="mt-3 max-h-64 overflow-auto border border-border-dim p-2 text-faint text-[10px] leading-tight whitespace-pre-wrap select-text"
+          class="mt-3 max-h-64 overflow-auto border border-border-dim p-2 text-faint text-[0.625rem] leading-tight whitespace-pre-wrap select-text"
         >
           {text()}
         </pre>

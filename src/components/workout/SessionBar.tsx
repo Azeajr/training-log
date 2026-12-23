@@ -1,5 +1,6 @@
 import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { For, Show } from 'solid-js'
+import { reveal } from '../../lib/scroll'
 import Button from '../ui/Button'
 
 export interface SessionSegment {
@@ -19,13 +20,13 @@ interface Props {
 
 export const isOutstanding = (s: SessionSegment) => s.total > 0 && s.done < s.total
 
-// Scroll a block into view without stealing the page's smooth-scroll setting
-// from a user who turned motion off.
 export function scrollToSection(id: string) {
-  const el = document.querySelector(`[data-section="${id}"]`)
-  if (!el) return
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+  const section = document.querySelector<HTMLElement>(`[data-section="${id}"]`)
+  if (!section) return
+  reveal(section)
+  // The next Tab continues from the block, not from the bar that jumped to it.
+  section.tabIndex = -1
+  section.focus({ preventScroll: true })
 }
 
 // The session's state, always on screen. Finishing used to be a button at the
@@ -47,8 +48,9 @@ export default function SessionBar(props: Props) {
   const logged = () => props.segments.reduce((sum, s) => sum + Math.min(s.done, s.total), 0)
 
   return (
-    <div class="py-2">
+    <div class="pb-2">
       <Meter
+        class="mb-2"
         aria-label="Session progress"
         value={logged()}
         max={Math.max(1, planned())}

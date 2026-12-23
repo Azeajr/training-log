@@ -25,6 +25,22 @@ const PT = lazy(() => import('./screens/PT'))
 const PtRoutineEdit = lazy(() => import('./screens/PtRoutineEdit'))
 const PtRun = lazy(() => import('./screens/PtRun'))
 
+const SCREEN_TITLES: [RegExp, string][] = [
+  [/^\/(today)?$/, 'Today'],
+  [/^\/workout$/, 'Workout'],
+  [/^\/history$/, 'History'],
+  [/^\/history\/[^/]+\/edit$/, 'Edit session'],
+  [/^\/stats$/, 'Records'],
+  [/^\/pt$/, 'PT'],
+  [/^\/pt\/new$/, 'New PT routine'],
+  [/^\/pt\/[^/]+\/edit$/, 'Edit PT routine'],
+  [/^\/pt\/(.+\/)?run$/, 'PT session'],
+  [/^\/settings$/, 'Settings'],
+  [/^\/setup$/, 'Setup'],
+]
+
+const screenTitle = (path: string) => SCREEN_TITLES.find(([match]) => match.test(path))?.[1] ?? 'Not found'
+
 function AppShell(props: ParentProps) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -73,9 +89,16 @@ function AppShell(props: ParentProps) {
   // which is now always 0. Do it for <main> instead.
   // eslint-disable-next-line no-unassigned-vars -- Solid `ref={mainEl}` reassigns at runtime
   let mainEl: HTMLElement | undefined
+  let headingEl: HTMLElement | undefined
   createEffect(() => location.pathname, () => {
     if (mainEl) mainEl.scrollTop = 0
+    // A new screen is a new page: a screen reader starts at its title, and Tab
+    // at its first control. Setup's own heading follows its steps.
+    headingEl?.focus({ preventScroll: true })
   }, { defer: true })
+  createEffect(() => screenTitle(location.pathname), title => {
+    document.title = `${title} | Training Log`
+  })
 
   return (
     // No `user-select: none` and no contextmenu block here: both used to be set
@@ -94,6 +117,9 @@ function AppShell(props: ParentProps) {
         class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
         style={{ 'padding-bottom': 'var(--nav-h)' }}
       >
+        <Show when={location.pathname !== '/setup'}>
+          <h1 ref={el => { headingEl = el }} tabindex={-1} class="sr-only outline-none">{screenTitle(location.pathname)}</h1>
+        </Show>
         <Loading fallback={<ScreenFallback />}>
           {props.children}
         </Loading>

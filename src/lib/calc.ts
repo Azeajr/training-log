@@ -450,7 +450,7 @@ export interface AmrapTarget {
 
 export const median = (xs: readonly number[]): number => {
   if (xs.length === 0) return 0
-  const s = [...xs].sort((a, b) => a - b)
+  const s = xs.toSorted((a, b) => a - b)
   const m = Math.floor(s.length / 2)
   return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2
 }
@@ -644,7 +644,7 @@ export const calcPlates = (
   if (load === 0) return []
 
   // Copy before sorting so we never mutate the caller's plate list.
-  const sorted = [...plates].sort((a, b) => b.weight - a.weight)
+  const sorted = plates.toSorted((a, b) => b.weight - a.weight)
 
   // paired uses pairs (one per side); total can use a lone plate.
   const available = sorted

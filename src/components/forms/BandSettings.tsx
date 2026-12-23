@@ -78,7 +78,7 @@ export default function BandSettings(props: {
     finally { setBusy(false) }
   }
   return <>
-    <Button onClick={open} class="text-accent text-xs py-2" aria-label={`Band settings for ${props.entity.name}`}>{entryLabel(props.entity)}</Button>
+    <Button onClick={open} class="text-accent text-xs py-2 whitespace-nowrap" aria-label={`Band settings for ${props.entity.name}`}>{entryLabel(props.entity)}</Button>
     <Show when={draft()}>
       <Modal title={`${props.entity.name} bands`} onClose={() => { if (!busy()) setDraft(null) }} busy={busy()} variant="sheet">
         <div class="flex flex-col gap-4">

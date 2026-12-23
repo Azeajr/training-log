@@ -1,4 +1,4 @@
-import { createSignal, For, Show, onSettled } from 'solid-js'
+import { createEffect, createSignal, For, Show, onSettled } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift } from '../types/domain'
@@ -19,6 +19,9 @@ import { AddLiftForm, EditLiftForm, NEW_LIFT } from '../components/forms/LiftFor
 export default function Setup() {
   const navigate = useNavigate()
   const [step, setStep] = createSignal<1 | 2>(1)
+  let heading: HTMLElement | undefined
+  // The button that changed the step is gone, and its focus with it.
+  createEffect(step, () => { heading?.focus() }, { defer: true })
   const [tmValues, setTmValues] = createSignal<Record<number, number>>({})
   const [saving, setSaving] = createSignal(false)
   const [importError, setImportError] = createSignal<string | null>(null)
@@ -124,7 +127,7 @@ export default function Setup() {
     <div class="max-w-md mx-auto px-4 py-8">
       <div class="mb-8">
         <SectionLabel level={0} class="mb-1">TRAINING LOG</SectionLabel>
-        <h1 class="text-text text-xl font-mono mb-4">{stepTitle()}</h1>
+        <h1 ref={el => { heading = el }} tabindex={-1} class="outline-none text-text text-xl font-mono mb-4">{stepTitle()}</h1>
         {/* Three-step onboarding is a real sequence, so the numbered rail
             encodes true progress — done / current / upcoming. Decorative
             reinforcement of the STEP N title, hidden from SR to avoid echo. */}
@@ -173,23 +176,24 @@ export default function Setup() {
           {(l, i) => (
             <div class="py-1 border-b border-border-dim">
               <Show when={editingLift() === l.id} fallback={
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-x-2">
                   <MoveButtons name={l.name} index={i()} count={lifts()?.length ?? 0} onMove={delta => handleMoveLift(l.id!, delta === -1 ? 'up' : 'down')} />
                   <span class="text-text uppercase tracking-widest text-sm flex-1">{l.name}</span>
                   <Show when={l.crossCount > 0}>
-                    <span class="text-faint text-[10px] tracking-normal">
+                    <span class="text-faint text-[0.625rem] tracking-normal">
                       {l.crossCount} cross
                     </span>
                   </Show>
                   <span class="text-faint text-xs">+{l.progressionIncrement}</span>
-                  <Button
+                  <div class="w-full sm:w-auto flex flex-wrap justify-end gap-x-4"><Button
+                    aria-label={`rename ${l.name}`}
                     onClick={() => { setEditingLift(l.id!) }}
                     class="text-muted text-xs hover:text-accent"
                   >rename</Button>
-                  <Button onClick={() => setSetupLiftId(l.id!)} class="text-faint text-xs hover:text-accent">advanced</Button>
+                  <Button aria-label={`advanced ${l.name}`} onClick={() => setSetupLiftId(l.id!)} class="text-faint text-xs hover:text-accent">advanced</Button>
                   <Show when={(lifts()?.length ?? 0) > 1}>
-                    <Button onClick={() => void handleRemoveLift(l.id!)} class="text-muted text-xs hover:text-danger">remove</Button>
-                  </Show>
+                    <Button aria-label={`remove ${l.name}`} onClick={() => void handleRemoveLift(l.id!)} class="text-muted text-xs hover:text-danger">remove</Button>
+                  </Show></div>
                 </div>
               }>
                 <EditLiftForm

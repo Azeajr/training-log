@@ -27,6 +27,8 @@ import Rule from '../components/layout/Rule'
 import SectionLabel from '../components/layout/SectionLabel'
 import ChoiceChips from '../components/ui/ChoiceChips'
 import Fold from '../components/ui/Fold'
+import { canInstall, install } from '../lib/install'
+import { reveal } from '../lib/scroll'
 import SwitchRow from '../components/ui/SwitchRow'
 import TextField from '../components/ui/TextField'
 import Stepper from '../components/forms/Stepper'
@@ -62,10 +64,10 @@ const CYCLE_SHAPES = [
 ]
 
 function jumpTo(id: string) {
-  const el = document.getElementById(`settings-${id}`)
-  if (!el) return
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  const group = document.getElementById(`settings-${id}`)
+  reveal(group, 'start')
+  // The next Tab continues from the group, not from the jump bar.
+  group?.focus({ preventScroll: true })
 }
 
 // A settings group. Two levels of heading where there used to be one: the group
@@ -80,7 +82,7 @@ function Group(props: {
 }) {
   const [open, setOpen] = createSignal(untrack(() => !props.defaultCollapsed))
   return (
-    <section id={`settings-${props.id}`} class="mb-10 scroll-mt-14">
+    <section id={`settings-${props.id}`} aria-label={props.label} tabindex={-1} class="mb-10 outline-none">
       <Fold
         heading
         open={open()}
@@ -156,7 +158,7 @@ export default function Settings() {
     setHasPtData(await db.ptSessions.count() > 0)
     const allAtms = await db.accessoryTrainingMaxes.toArray()
     const increments: Record<number, { tmId: number; incrementLb: number }> = {}
-    for (const atm of [...allAtms].sort((a, b) => b.setAt.getTime() - a.setAt.getTime())) {
+    for (const atm of allAtms.toSorted((a, b) => b.setAt.getTime() - a.setAt.getTime())) {
       if (!(atm.exerciseId in increments)) {
         increments[atm.exerciseId] = { tmId: atm.id!, incrementLb: atm.incrementLb }
       }
@@ -515,7 +517,7 @@ export default function Settings() {
       {/* Frequency, not alphabet: what a lifter revisits mid-cycle sits above
           what they set once, and every irreversible operation is gathered into
           the last group instead of scattered inline beside theme swatches. */}
-      <nav class="sticky top-0 z-10 bg-bg -mx-4 px-4 py-2 mb-6 border-b border-border-dim flex gap-2 overflow-x-auto">
+      <nav aria-label="Settings groups" class="sticky top-0 z-10 bg-bg -mx-4 px-4 py-2 mb-6 border-b border-border-dim flex gap-4 overflow-x-auto">
         <For each={GROUPS}>{g => (
           <Button
             onClick={() => jumpTo(g.id)}
@@ -529,25 +531,28 @@ export default function Settings() {
       <Group id="program" label="PROGRAM">
         <div class="mb-6">
           <SectionLabel class="mb-2">MAIN LIFTS</SectionLabel>
-          <For each={activeLifts()}>{(l, i) => (
+          <For each={activeLifts()} keyed={l => l.id}>{(l, i) => (
             <div class="py-1 border-b border-border-dim">
-              <Show when={editingLift() === l.id} fallback={
-                <div class="flex items-center gap-2">
-                  <MoveButtons name={l.name} index={i()} count={activeLifts().length} onMove={delta => handleMoveLift(l.id!, delta === -1 ? 'up' : 'down')} />
-                  <span class="text-text uppercase tracking-widest text-xs flex-1">{l.name}</span>
-                  <span class="text-faint text-xs">+{l.progressionIncrement}</span>
-                  <BandSettings entity={l} kind="lift" onSaved={() => void load()} />
-                  <Button onClick={() => setSetupLiftId(l.id!)} class="text-muted text-xs hover:text-accent">setup</Button>
+              <Show when={editingLift() === l().id} fallback={
+                <div class="flex flex-wrap items-center gap-x-2">
+                  <MoveButtons name={l().name} index={i()} count={activeLifts().length} onMove={delta => handleMoveLift(l().id!, delta === -1 ? 'up' : 'down')} />
+                  <span class="text-text uppercase tracking-widest text-xs flex-1">{l().name}</span>
+                  <span class="text-faint text-xs">+{l().progressionIncrement}</span>
+                  <div class="w-full sm:w-auto flex flex-wrap justify-end gap-x-4">
+                  <BandSettings entity={l()} kind="lift" onSaved={() => void load()} />
+                  <Button aria-label={`setup ${l().name}`} onClick={() => setSetupLiftId(l().id!)} class="text-muted text-xs hover:text-accent">setup</Button>
                   <Button
-                    onClick={() => { setEditingLift(l.id!) }}
+                    aria-label={`rename ${l().name}`}
+                    onClick={() => { setEditingLift(l().id!) }}
                     class="text-muted text-xs hover:text-accent"
                   >rename</Button>
-                  <Button onClick={() => void handleArchiveLift(l.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
+                  <Button aria-label={`archive ${l().name}`} onClick={() => void handleArchiveLift(l().id!)} class="text-muted text-xs hover:text-danger">archive</Button>
+                  </div>
                 </div>
               }>
                 <EditLiftForm
-                  lift={l}
-                  onSave={changes => handleSaveLiftEdit(l.id!, changes)}
+                  lift={l()}
+                  onSave={changes => handleSaveLiftEdit(l().id!, changes)}
                   onCancel={() => setEditingLift(null)}
                 />
               </Show>
@@ -572,10 +577,10 @@ export default function Settings() {
 
           <Show when={archivedLifts().length > 0}>
             <SectionLabel tone="text-faint" class="mt-4 mb-2">ARCHIVED LIFTS</SectionLabel>
-            <For each={archivedLifts()}>{(l) => (
+            <For each={archivedLifts()} keyed={l => l.id}>{l => (
               <div class="py-1 border-b border-border-dim flex items-center justify-between">
-                <span class="text-faint text-sm uppercase tracking-widest">{l.name}</span>
-                <Button onClick={() => void handleUnarchiveLift(l.id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
+                <span class="text-faint text-sm uppercase tracking-widest">{l().name}</span>
+                <Button aria-label={`unarchive ${l().name}`} onClick={() => void handleUnarchiveLift(l().id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
               </div>
             )}</For>
           </Show>
@@ -583,43 +588,44 @@ export default function Settings() {
 
         <div class="mb-6">
           <SectionLabel class="mb-2">TRAINING MAXES</SectionLabel>
-          <For each={activeLifts()}>{(l) => (
+          <For each={activeLifts()} keyed={l => l.id}>{l => (
             <div class="py-1 border-b border-border-dim">
               <div class="flex items-center gap-3">
-                <span class="text-muted w-20 uppercase tracking-widest text-xs">{l.name}</span>
-                <Show when={editingTm() === l.id} fallback={
+                <span class="text-muted w-20 uppercase tracking-widest text-xs">{l().name}</span>
+                <Show when={editingTm() === l().id} fallback={
                   <>
-                    <span class="text-text">{tms()[l.id!] ?? '—'} lb</span>
+                    <span class="text-text">{tms()[l().id!] ?? '—'} lb</span>
                     <Button
-                      onClick={() => { setEditingTm(l.id!); setTmInput(tms()[l.id!] ?? 0) }}
+                      aria-label={`edit ${l().name} training max`}
+                      onClick={() => { setEditingTm(l().id!); setTmInput(tms()[l().id!] ?? 0) }}
                       class="text-muted text-xs hover:text-accent"
                     >
                       edit
                     </Button>
-                    <Show when={tms()[l.id!] != null}>
+                    <Show when={tms()[l().id!] != null}>
                       <DeloadButton
-                        liftName={l.name}
+                        liftName={l().name}
                         inline
-                        onClick={() => setDeloadTarget({ lift: { id: l.id!, name: l.name } })}
+                        onClick={() => setDeloadTarget({ lift: { id: l().id!, name: l().name } })}
                       />
                     </Show>
                   </>
                 }>
                   <div class="flex flex-col gap-2 flex-1">
                     <div class="flex items-center gap-2">
-                      <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} fieldLabel={`${l.name} training max`} />
+                      <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} fieldLabel={`${l().name} training max`} />
                       <span class="text-muted text-xs">lb</span>
                     </div>
                     <div class="flex gap-3">
-                      <Button onClick={() => handleSaveTm(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase font-mono">SAVE</Button>
+                      <Button onClick={() => handleSaveTm(l().id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase font-mono">SAVE</Button>
                       <Button onClick={() => setEditingTm(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
                     </div>
                   </div>
                 </Show>
               </div>
-              <Show when={editingTm() === l.id && tmInput() > 0}>
+              <Show when={editingTm() === l().id && tmInput() > 0}>
                 <div class="text-faint text-xs font-mono mt-1 ml-24">
-                  {'W1: ' + calcMainSets(tmInput(), 1, liftWeightFloor(l, settings.barWeight)).map(s => s.weight).join(' · ') + ' lb'}
+                  {'W1: ' + calcMainSets(tmInput(), 1, liftWeightFloor(l(), settings.barWeight)).map(s => s.weight).join(' · ') + ' lb'}
                 </div>
               </Show>
             </div>
@@ -830,20 +836,20 @@ export default function Settings() {
         <div class="mb-6">
           <SectionLabel class="mb-2">EXERCISES</SectionLabel>
 
-          <For each={exercisesByName(false)}>{(ex) => (
+          <For each={exercisesByName(false)} keyed={ex => ex.id}>{ex => (
             <div class="py-1 border-b border-border-dim">
-              <Show when={editingEx() === ex.id} fallback={
+              <Show when={editingEx() === ex().id} fallback={
                 <div class="flex items-center justify-between">
                   <span class="text-text uppercase tracking-widest">
-                    {ex.name}
-                    <Show when={ex.category}>
-                      <span class="text-faint text-xs ml-2">{CATEGORY_LABEL[ex.category!]}</span>
+                    {ex().name}
+                    <Show when={ex().category}>
+                      <span class="text-faint text-xs ml-2">{CATEGORY_LABEL[ex().category!]}</span>
                     </Show>
                   </span>
                   <div class="flex items-center gap-4">
-                    <BandSettings entity={ex} kind="exercise" onSaved={() => void load()} />
-                    <Button onClick={() => { setEditingEx(ex.id!); setEditExError(null); setEditExName(ex.name); setEditExCategory(ex.category ?? 'push'); setEditExPlateMode(ex.plateMode ?? (ex.usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex.implementBase ?? (ex.plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex.id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</Button>
-                    <Button onClick={() => void handleArchiveExercise(ex.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
+                    <BandSettings entity={ex()} kind="exercise" onSaved={() => void load()} />
+                    <Button aria-label={`edit ${ex().name}`} onClick={() => { setEditingEx(ex().id!); setEditExError(null); setEditExName(ex().name); setEditExCategory(ex().category ?? 'push'); setEditExPlateMode(ex().plateMode ?? (ex().usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex().implementBase ?? (ex().plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex().id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</Button>
+                    <Button aria-label={`archive ${ex().name}`} onClick={() => void handleArchiveExercise(ex().id!)} class="text-muted text-xs hover:text-danger">archive</Button>
                   </div>
                 </div>
               }>
@@ -857,9 +863,9 @@ export default function Settings() {
                   onPlateModeChange={setEditExPlateMode}
                   implementBase={editExImplementBase()}
                   onImplementBaseChange={setEditExImplementBase}
-                  increment={accessoryIncrements()[ex.id!] ? editExIncrement() : null}
+                  increment={accessoryIncrements()[ex().id!] ? editExIncrement() : null}
                   onIncrementChange={setEditExIncrement}
-                  onSave={() => handleRenameExercise(ex.id!)}
+                  onSave={() => handleRenameExercise(ex().id!)}
                   onCancel={() => setEditingEx(null)}
                 />
               </Show>
@@ -869,10 +875,10 @@ export default function Settings() {
           <Show when={exercises().some(ex => ex.archived)}>
             <>
               <SectionLabel tone="text-faint" class="mt-4 mb-2">ARCHIVED</SectionLabel>
-              <For each={exercisesByName(true)}>{(ex) => (
+              <For each={exercisesByName(true)} keyed={ex => ex.id}>{ex => (
                 <div class="py-1 border-b border-border-dim flex items-center justify-between">
-                  <span class="text-faint text-sm uppercase tracking-widest">{ex.name}</span>
-                  <Button onClick={() => handleUnarchiveExercise(ex.id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
+                  <span class="text-faint text-sm uppercase tracking-widest">{ex().name}</span>
+                  <Button onClick={() => handleUnarchiveExercise(ex().id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
                 </div>
               )}</For>
             </>
@@ -935,6 +941,12 @@ export default function Settings() {
 
       <Group id="data" label="DATA" tone="text-danger">
         <div>
+          <Show when={canInstall()}>
+            <Button onClick={async () => { if (await install()) showToast('Installed') }} class="border border-accent text-accent px-4 py-2 mb-6 text-xs uppercase tracking-widest">
+              INSTALL APP
+            </Button>
+          </Show>
+
           <SectionLabel class="mb-3">BACKUP</SectionLabel>
           <div class="flex flex-wrap gap-3 mb-4">
             <Button onClick={() => void exportJson(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
