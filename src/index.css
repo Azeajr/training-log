@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The agent skills are full of example markup, and Tailwind reads every tracked file for class names. */
+@source not "../.claude";
+
 @theme {
   --color-bg:           #000000;
   --color-surface:      #080808;

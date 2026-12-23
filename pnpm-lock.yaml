@@ -201,6 +201,12 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.26
+        version: 0.1.0-beta.26
+      '@ui-sdk/solid':
+        specifier: 0.1.0-beta.26
+        version: 0.1.0-beta.26(@solidjs/web@2.0.6(solid-js@2.0.6))(@ui-sdk/core@0.1.0-beta.26)(solid-js@2.0.6)
       solid-js:
         specifier: ^2.0.6
         version: 2.0.6
@@ -2456,6 +2462,16 @@ packages:
   '@typescript/typescript6@6.0.2':
     resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
     hasBin: true
+
+  '@ui-sdk/core@0.1.0-beta.26':
+    resolution: {integrity: sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw==}
+
+  '@ui-sdk/solid@0.1.0-beta.26':
+    resolution: {integrity: sha512-fsp8TVdKVJdEqWr9xazbRZGHhr4eoNHI80qEvjaDYl/nyVNS5HaPNeWbqbNPTj+LectZ6IlVQQLX1Mmi8uCjBg==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.0
+      '@ui-sdk/core': ^0.1.0-beta.26
+      solid-js: ^2.0.0
 
   '@vitest/coverage-v8@5.1.2':
     resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
@@ -6448,6 +6464,14 @@ snapshots:
   '@typescript/typescript6@6.0.2':
     dependencies:
       '@typescript/old': typescript@6.0.3
+
+  '@ui-sdk/core@0.1.0-beta.26': {}
+
+  '@ui-sdk/solid@0.1.0-beta.26(@solidjs/web@2.0.6(solid-js@2.0.6))(@ui-sdk/core@0.1.0-beta.26)(solid-js@2.0.6)':
+    dependencies:
+      '@solidjs/web': 2.0.6(solid-js@2.0.6)
+      '@ui-sdk/core': 0.1.0-beta.26
+      solid-js: 2.0.6
 
   '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
     dependencies:

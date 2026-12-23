@@ -55,7 +55,9 @@ export default defineConfig(() => {
     },
   },
   optimizeDeps: {
-    exclude: ['@sqlite.org/sqlite-wasm'],
+    // UI SDK keeps shared state in its core module; pre-bundling would give the
+    // app and @ui-sdk/solid separate copies of it in dev.
+    exclude: ['@sqlite.org/sqlite-wasm', '@ui-sdk/core'],
   },
   plugins: [
     solid(),

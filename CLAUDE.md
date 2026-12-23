@@ -10,7 +10,8 @@
 accessory work, and training maxes. Also carries **PT checklists** (`/pt`) — rehab routines ticked
 off set by set, on their own tables, feeding none of the training math.
 
-**Tech Stack**: Solid.js — **not React** (signals, no re-render, no hooks rules). TypeScript, Vite,
+**Tech Stack**: Solid 2 — **not React** (signals, no re-render, no hooks rules), and not Solid 1
+either: `node_modules/solid-js/CHEATSHEET.md` is the current API. TypeScript, Vite,
 Tailwind 4, Vitest. Package manager is **pnpm**.
 
 **Database**: `@sqlite.org/sqlite-wasm` runs in a Web Worker + OPFS in prod, but in-process under vitest.
@@ -36,6 +37,10 @@ web-harness, reinstall it with `pnpm harness skill install`.
 - Cycle length is a setting: `cycleFinalWeek(hasDeloadWeek)` → 3 or 4. Never hardcode week 4.
 - e1RM is **Wathan**, not Epley.
 - A PT run writes nothing until FINISH — ticks live in `store/pt-store`, not the DB.
+- A signal still reads its old value right after you set it — see Common Mistakes #14.
+- `typescript` is TypeScript 6 for typescript-eslint; `tsc` is TypeScript 7 (`@typescript/native`).
+- UI SDK (`@ui-sdk/core`, `@ui-sdk/solid`) is installed but nothing uses it yet. Its skill and
+  `modern-web-guidance` are in `.claude/skills/`; refresh them with `npx skills@latest add`.
 - A schema change touches six files — see Common Mistakes #1 before starting one.
 
 ---
@@ -50,4 +55,4 @@ web-harness, reinstall it with `pnpm harness skill install`.
 
 ---
 
-**Last Updated**: 2026-09-28
+**Last Updated**: 2026-12-22
