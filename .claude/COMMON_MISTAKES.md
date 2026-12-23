@@ -81,7 +81,10 @@ dies mid-press; a row's `ref` callback re-fires for no reason.
 `rebuildAllSets` does — remounts every row even when the values are identical.
 **Fix**: Use `<For keyed={false}>` for positional lists (the set list, the stepper rows). It updates
 rows in place, so refs and effects fire only on a genuine value transition; the item is an accessor and
-the index a plain number. Reserve the keyed default for lists whose identity is stable and whose order actually moves.
+the index a plain number. Reserve the keyed default for lists whose identity is stable and whose order actually moves. For rows
+that have an id and can be reordered, use `keyed={row => row.id}`; item and index are both accessors.
+A remounted row also makes UI SDK's strict mode report a controlled checkbox that "didn't follow" its
+click, and drops focus from it.
 
 ---
 
@@ -193,4 +196,4 @@ signal by hand. Vitest hides `STRICT_READ_UNTRACKED` warnings; the browser conso
 
 **Update when**: a bug took >1h, could cause data loss, or recurred across sessions.
 
-**Last Updated**: 2026-12-22
+**Last Updated**: 2026-12-23

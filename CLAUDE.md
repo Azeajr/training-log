@@ -39,8 +39,13 @@ web-harness, reinstall it with `pnpm harness skill install`.
 - A PT run writes nothing until FINISH — ticks live in `store/pt-store`, not the DB.
 - A signal still reads its old value right after you set it — see Common Mistakes #14.
 - `typescript` is TypeScript 6 for typescript-eslint; `tsc` is TypeScript 7 (`@typescript/native`).
-- UI SDK (`@ui-sdk/core`, `@ui-sdk/solid`) is installed but nothing uses it yet. Its skill and
-  `modern-web-guidance` are in `.claude/skills/`; refresh them with `npx skills@latest add`.
+- Controls come from UI SDK (`@ui-sdk/solid`), through the app's own wrappers in `components/ui`:
+  `Button`, `ChoiceChips` (one of N), `ToggleChip` (on or off by itself), `SwitchRow` (a setting),
+  `TextField`, `CheckRow`, `Fold`, plus `Modal` and `Stepper`. Use those before a raw element. State is
+  in `aria-checked`, `aria-disabled` and `data-*`, not native `checked` / `disabled`.
+- Theme colours are held to 4.5:1 for text and 3:1 for borders by `settings-store.test.ts`.
+- The `ui-sdk` and `modern-web-guidance` skills are in `.claude/skills/`; refresh them with
+  `npx skills@latest add`.
 - A schema change touches six files — see Common Mistakes #1 before starting one.
 
 ---
@@ -55,4 +60,4 @@ web-harness, reinstall it with `pnpm harness skill install`.
 
 ---
 
-**Last Updated**: 2026-12-22
+**Last Updated**: 2026-12-23
