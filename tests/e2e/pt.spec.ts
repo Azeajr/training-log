@@ -7,7 +7,6 @@ import { completeSetupWizard } from './helpers'
 // row is read back from SQLite in the worker.
 test.describe('PT checklist', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
     await completeSetupWizard(page)
   })
 
