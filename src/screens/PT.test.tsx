@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import PT from './PT'
 import { db } from '../db/index'
 import { archivePtRoutine, commitPtRun, getPtRoutine, resolvePtCheck, savePtRoutine, type PtExerciseDraft } from '../lib/pt'
@@ -29,13 +29,12 @@ const repsDraft = (over: Partial<PtExerciseDraft> = {}): PtExerciseDraft => ({
 
 function renderPT() {
   const api = createConfirmation()
+  const Router = createRouter({ routes: [{ path: '*', component: PT }] })
   render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="*" component={PT} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

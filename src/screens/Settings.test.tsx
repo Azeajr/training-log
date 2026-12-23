@@ -14,10 +14,10 @@ import { clearAllPtRuns, ptSessionRoutineIds, startPtRun } from '../store/pt-sto
 function renderSettings() {
   const api = createConfirmation()
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
+    <ConfirmationContext value={api}>
       <Settings />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

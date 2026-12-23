@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import History from './History'
 import { db } from '../db/index'
 
@@ -13,10 +13,9 @@ vi.mock('@solidjs/router', async () => {
 const drain = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0)) }
 
 function renderHistory() {
+  const Router = createRouter({ routes: [{ path: '*', component: History }] })
   return render(() => (
-    <Router>
-      <Route path="*" component={History} />
-    </Router>
+    <Router />
   ))
 }
 

@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js'
+import { createSignal, untrack } from 'solid-js'
 import Modal from './Modal'
 import { useSingleFlight } from '../../hooks/use-single-flight'
 
@@ -14,7 +14,7 @@ export default function TmRecommendationModal(props: Props) {
   // Single-flight: these callbacks write training maxes, which are not
   // idempotent, and Modal owns close paths a call site cannot gate.
   const { busy, guard } = useSingleFlight()
-  const [value, setValue] = createSignal(props.suggestedTm)
+  const [value, setValue] = createSignal(untrack(() => props.suggestedTm))
 
   return (
     // Escape keeps the current TM — the same outcome as the KEEP CURRENT button.

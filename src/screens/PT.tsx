@@ -1,5 +1,5 @@
-import { createSignal, For, onCleanup, Show } from 'solid-js'
-import { A, useBeforeLeave, useNavigate } from '@solidjs/router'
+import { createSignal, For, onCleanup, Show, onSettled } from 'solid-js'
+import { useBeforeLeave, useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { PtRoutine } from '../types/domain'
 import {
@@ -77,8 +77,12 @@ export default function PT() {
   const isDirty = (sessionId: number) => ptRunDraftDirty(draftFor(sessionId))
   const anyDirty = () => Object.keys(runDrafts()).some(id => isDirty(Number(id)))
 
-  const putDraft = (sessionId: number, next: PtRunDraft) =>
-    setRunDrafts(current => ({ ...current, [sessionId]: next }))
+  /** Edit a run's draft, opening one from the saved run if there is none yet. */
+  const editDraft = (saved: PtSessionDetail, edit: (draft: PtRunDraft) => PtRunDraft) =>
+    setRunDrafts(current => {
+      const id = saved.session.id!
+      return { ...current, [id]: edit(current[id] ?? seedPtRunDraft(saved)) }
+    })
   const dropDraft = (sessionId: number) =>
     setRunDrafts(current => {
       const next = { ...current }
@@ -100,7 +104,7 @@ export default function PT() {
     ).then(ok => { if (ok) e.retry(true) })
   })
 
-  const read = createAsyncRead()
+  const read = createAsyncRead({ loading: true })
 
   const load = async (isCurrent: () => boolean) => {
     const [rows, archivedRows, sessions, exercises] = await Promise.all([
@@ -121,7 +125,7 @@ export default function PT() {
     setHistory(sessions)
   }
 
-  void read.run(load)
+  onSettled(() => { void read.run(load) })
 
   // The count the confirm names, or null once a toast has said it could not be
   // read. These handlers are fired with `void` from a ✕, so a rejection here
@@ -323,12 +327,12 @@ export default function PT() {
                         >
                           {getPtRun(routine.id!) ? 'RESUME' : 'START'}
                         </button>
-                        <A
+                        <a
                           href={`/pt/${routine.id}/edit`}
                           class="border border-border text-muted hover:border-accent hover:text-accent px-3 py-1 text-xs tracking-widest"
                         >
                           EDIT
-                        </A>
+                        </a>
                         <button
                           onClick={() => void handleRemoveRoutine(routine)}
                           aria-label={`Remove ${routine.name}`}
@@ -362,12 +366,12 @@ export default function PT() {
           </button>
         </Show>
 
-        <A
+        <a
           href="/pt/new"
           class="block text-center border border-border text-muted hover:border-accent hover:text-accent px-4 py-3 text-xs tracking-widest uppercase mb-8"
         >
           + NEW ROUTINE
-        </A>
+        </a>
 
         {/* Archived routines keep their runs, so they stay listed here rather
             than disappearing: a rehab block that comes back is a restore, not a
@@ -414,7 +418,7 @@ export default function PT() {
                   <div class="flex items-center justify-between gap-2">
                     <button
                       onClick={() => void toggleDetail(summary.session.id!)}
-                      aria-expanded={openSession() === summary.session.id}
+                      aria-expanded={`${openSession() === summary.session.id}`}
                       aria-controls={`pt-session-${summary.session.id}`}
                       class="flex-1 min-w-0 text-left flex items-center justify-between gap-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                     >
@@ -449,7 +453,7 @@ export default function PT() {
                           <PtSessionEditor
                             detail={detail()!}
                             draft={draftFor(summary.session.id!) ?? seedPtRunDraft(detail()!)}
-                            onDraftChange={next => putDraft(summary.session.id!, next)}
+                            onDraftChange={edit => { editDraft(detail()!, edit) }}
                             onSaved={() => {
                               setEditing(false)
                               dropDraft(summary.session.id!)
@@ -460,7 +464,7 @@ export default function PT() {
                         }>
                         <button
                           onClick={() => {
-                            putDraft(summary.session.id!, draftFor(summary.session.id!) ?? seedPtRunDraft(detail()!))
+                            editDraft(detail()!, draft => draft)
                             setEditing(true)
                           }}
                           class="border border-border text-muted px-3 py-1 mb-2 text-xs tracking-widest uppercase"

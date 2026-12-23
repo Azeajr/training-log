@@ -1,4 +1,4 @@
-import { createSignal, For, onMount } from 'solid-js'
+import { createSignal, For, onSettled } from 'solid-js'
 import { db } from '../../db/index'
 import { getExerciseHistory, type ExerciseHistoryEntry } from '../../lib/exercise-history'
 import { formatDateLong } from '../../lib/format'
@@ -16,7 +16,7 @@ export default function ExerciseHistoryModal(props: Props) {
   const [entries, setEntries] = createSignal<ExerciseHistoryEntry[] | null>(null)
   const [error, setError] = createSignal<string | null>(null)
 
-  onMount(() => { void load() })
+  onSettled(() => { void load() })
 
   const load = async () => {
     try {

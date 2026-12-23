@@ -1,4 +1,4 @@
-import { createSignal, Index, Show } from 'solid-js'
+import { createSignal, For, Show, untrack } from 'solid-js'
 import type { BandLoad, BandProfile } from '../../types/domain'
 import type { PlateLoading } from '../../lib/plate-loading'
 import { effectiveBandLoad, makeBandLoad, ownedCount, suggestBandLoadDetailed } from '../../lib/band-loading'
@@ -39,7 +39,7 @@ export default function BandLoadControls(props: {
   // logged at 191 − 48 came back as 191 − 50, and switching band produced a
   // load from neither calibration (the recorded raw load against a re-measured
   // assistance).
-  const atMount = props.value.calibration ?? props.profile?.bands ?? []
+  const atMount = untrack(() => props.value.calibration ?? props.profile?.bands ?? [])
 
   // Captured ONCE, at mount, not derived from props.value. This is the pairing
   // the set actually carries. The moment the user selects something else
@@ -63,13 +63,15 @@ export default function BandLoadControls(props: {
   // could stack, so it names one band at most — and a stack records the table
   // its assistances came from, so it never has to be reconstructed from one
   // total that cannot be split back into its bands.
-  const [single] = props.value.bands.length === 1 ? props.value.bands : []
-  const match = single ? atMount.find(b => b.name === single) : undefined
-  const renamedAway = single != null && props.profile != null
-    && !props.profile.bands.some(b => b.name === single)
-  const recorded = single && (match?.assistance !== props.value.assistance || renamedAway)
-    ? { name: single, assistance: props.value.assistance }
-    : null
+  const recorded = untrack(() => {
+    const [single] = props.value.bands.length === 1 ? props.value.bands : []
+    const match = single ? atMount.find(b => b.name === single) : undefined
+    const renamedAway = single != null && props.profile != null
+      && !props.profile.bands.some(b => b.name === single)
+    return single && (match?.assistance !== props.value.assistance || renamedAway)
+      ? { name: single, assistance: props.value.assistance }
+      : null
+  })
 
   const choices = () => {
     const list = [...(props.value.calibration ?? props.profile?.bands ?? [])]
@@ -98,7 +100,7 @@ export default function BandLoadControls(props: {
   const countOn = (bands: readonly string[], name: string) => bands.filter(b => b === name).length
   // What this set had on when it opened. A finished set keeps what it was
   // recorded with, even once the equipment no longer has that many.
-  const onAtMount = [...props.value.bands]
+  const onAtMount = untrack(() => [...props.value.bands])
   const most = (name: string) => Math.max(ownedCount(settings.bands, name), countOn(onAtMount, name))
   // The bands you could put on: owned, and measured on this movement — one
   // with no assistance would add a band to rig and change nothing. Plus
@@ -174,18 +176,18 @@ export default function BandLoadControls(props: {
         <span class="text-muted text-xs">{label()}: {props.target}lb effective</span>
       </Show>
       {/* Chips, the app's one toggle idiom — and a select cannot hold two
-          bands at once. `Index`, not `For`: every change snapshots a fresh
+          bands at once. Not keyed: every change snapshots a fresh
           calibration, so `choices()` hands back new objects each time and
           `For` would remount every chip under the finger that pressed it. */}
       <div role="group" aria-label={`${props.label ?? ''} bands`.trim()} class="flex items-center gap-1 flex-wrap">
         <span class="mr-1">Bands</span>
         <ToggleChip active={props.value.bands.length === 0} onClick={() => { if (props.value.bands.length) changeBands([]) }}>NONE</ToggleChip>
-        <Index each={offered()}>{b => {
+        <For keyed={false} each={offered()}>{b => {
           const n = () => countOn(props.value.bands, b().name)
           return <ToggleChip active={n() > 0} onClick={() => stepBand(b().name)} class="uppercase">
             {b().name}{n() > 1 ? ` ×${n()}` : ''}{recorded && b().name === recorded.name ? ' (recorded)' : ''}
           </ToggleChip>
-        }}</Index>
+        }}</For>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <span>Added lb</span>

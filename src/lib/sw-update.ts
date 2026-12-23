@@ -48,7 +48,7 @@ export function createSwUpdater({ container, doc, reload }: SwUpdaterDeps): SwUp
     setWaiting(worker)
     worker.addEventListener('statechange', () => {
       // Replaced by a newer deploy before anyone took it.
-      if (worker.state === 'redundant' && waiting() === worker) setWaiting(null)
+      if (worker.state === 'redundant') setWaiting(now => now === worker ? null : now)
     })
   }
 

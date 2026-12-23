@@ -162,50 +162,50 @@ describe('Stepper — long press at a bound (F58)', () => {
     return { onChange, utils, value }
   }
 
-  it('stops repeating once the value is pinned at the maximum', () => {
+  it('stops repeating once the value is pinned at the maximum', async () => {
     vi.useFakeTimers()
     try {
       const { onChange, utils } = held(0, { max: 3 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
       fireEvent.pointerDown(plus)
-      vi.advanceTimersByTime(400)   // long-press threshold
-      vi.advanceTimersByTime(400)   // repeats up to and past the bound
+      await vi.advanceTimersByTimeAsync(400)   // long-press threshold
+      await vi.advanceTimersByTimeAsync(400)   // repeats up to and past the bound
       const atBound = onChange.mock.calls.length
 
       // Keep the clock running WITHOUT releasing. Once pinned at the bound the
       // repeat has nothing left to do and must stop on its own.
-      vi.advanceTimersByTime(4_000)
+      await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(atBound)
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('stops repeating once the value is pinned at the minimum', () => {
+  it('stops repeating once the value is pinned at the minimum', async () => {
     vi.useFakeTimers()
     try {
       const { onChange, utils } = held(2, { min: 0 })
       const minus = utils.getByRole('button', { name: 'Decrease reps' })
       fireEvent.pointerDown(minus)
-      vi.advanceTimersByTime(400)
-      vi.advanceTimersByTime(400)
+      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(400)
       const atBound = onChange.mock.calls.length
 
-      vi.advanceTimersByTime(4_000)
+      await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(atBound)
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('still repeats normally while the value is moving', () => {
+  it('still repeats normally while the value is moving', async () => {
     vi.useFakeTimers()
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
       fireEvent.pointerDown(plus)
-      vi.advanceTimersByTime(400)
-      vi.advanceTimersByTime(800)   // 10 repeats at 80ms
+      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(800)   // 10 repeats at 80ms
       expect(onChange.mock.calls.length).toBeGreaterThan(5)
       fireEvent.pointerUp(plus)
     } finally {
@@ -213,24 +213,24 @@ describe('Stepper — long press at a bound (F58)', () => {
     }
   })
 
-  it('stops on release, as it always did', () => {
+  it('stops on release, as it always did', async () => {
     vi.useFakeTimers()
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
       fireEvent.pointerDown(plus)
-      vi.advanceTimersByTime(400)
-      vi.advanceTimersByTime(400)
+      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(400)
       fireEvent.pointerUp(plus)
       const afterRelease = onChange.mock.calls.length
-      vi.advanceTimersByTime(4_000)
+      await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(afterRelease)
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('stops when the pointer is released away from the button', () => {
+  it('stops when the pointer is released away from the button', async () => {
     // The press is ended from the window, not the button. A pointer that
     // wanders off the control before releasing — or a button that disabled
     // itself mid-press — never dispatches pointerup itself.
@@ -238,13 +238,13 @@ describe('Stepper — long press at a bound (F58)', () => {
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
       fireEvent.pointerDown(utils.getByRole('button', { name: 'Increase reps' }))
-      vi.advanceTimersByTime(400)
-      vi.advanceTimersByTime(400)
+      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(400)
       const beforeRelease = onChange.mock.calls.length
       expect(beforeRelease).toBeGreaterThan(0)
 
       fireEvent.pointerUp(window)
-      vi.advanceTimersByTime(4_000)
+      await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(beforeRelease)
     } finally {
       vi.useRealTimers()

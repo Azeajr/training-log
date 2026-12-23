@@ -60,8 +60,12 @@ export function createConfirmation(): ConfirmationAPI {
     confirmWithChoice(message, opts ?? {}).then(r => r === 'confirm')
 
   const respond = (result: ConfirmResult) => {
-    pending()?.resolve(result)
-    setPending(null)
+    // From the updater, which sees a request made earlier in the same tick; the
+    // signal itself still reads as it did before that write.
+    setPending(prev => {
+      prev?.resolve(result)
+      return null
+    })
   }
 
   return { pending, confirm, confirmWithChoice, respond }
@@ -69,8 +73,7 @@ export function createConfirmation(): ConfirmationAPI {
 
 export const ConfirmationContext = createContext<ConfirmationAPI>()
 
+/** Throws Solid's `ContextNotFoundError` outside a `ConfirmationContext`. */
 export function useConfirmation(): ConfirmationAPI {
-  const ctx = useContext(ConfirmationContext)
-  if (!ctx) throw new Error('useConfirmation must be used within ConfirmationContext.Provider')
-  return ctx
+  return useContext(ConfirmationContext)
 }

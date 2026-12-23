@@ -1,4 +1,4 @@
-import { createSignal, createMemo, createEffect, onMount, For, Show } from 'solid-js'
+import { createSignal, createMemo, createEffect, onSettled, For, Show, untrack } from 'solid-js'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Session, Lift, Set as TrainingSet, AccessorySet } from '../types/domain'
@@ -198,11 +198,11 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
 
       <For each={xTicks()}>
         {(t, i) => {
-          const anchor = i() === 0 ? 'start' : i() === xTicks().length - 1 ? 'end' : 'middle'
+          const anchor = () => i() === 0 ? 'start' : i() === xTicks().length - 1 ? 'end' : 'middle'
           return (
             <>
               <line x1={xTickX(t)} y1={PAD_TOP + plotH} x2={xTickX(t)} y2={PAD_TOP + plotH + 3} stroke="var(--color-border-dim)" stroke-width="0.5" />
-              <text x={xTickX(t)} y={H - 6} text-anchor={anchor} font-size="7" fill="var(--color-muted)">{dateLabel(t)}</text>
+              <text x={xTickX(t)} y={H - 6} text-anchor={anchor()} font-size="7" fill="var(--color-muted)">{dateLabel(t)}</text>
             </>
           )
         }}
@@ -268,7 +268,7 @@ function HistorySessionRow(props: {
     <div>
       <button
         onClick={() => props.onExpand(sid())}
-        aria-expanded={props.expanded}
+        aria-expanded={`${props.expanded}`}
         aria-controls={panelId()}
         class="w-full text-left border border-border px-3 py-2 text-sm flex justify-between hover:border-muted"
       >
@@ -368,7 +368,7 @@ export default function History() {
   const visibleLifts = createMemo(() =>
     showArchived() ? lifts() : lifts().filter(l => !l.archived)
   )
-  const rawLiftId = searchParams.liftId
+  const rawLiftId = untrack(() => searchParams.liftId)
   const [selectedLiftId, setSelectedLiftId] = createSignal<number | null>(
     rawLiftId ? parseInt(Array.isArray(rawLiftId) ? rawLiftId[0] : rawLiftId, 10) : null
   )
@@ -401,8 +401,7 @@ export default function History() {
   const read = createAsyncRead()
   const monthRead = createAsyncRead()
 
-  createEffect(() => {
-    const m = mode(), selId = selectedLiftId()
+  createEffect(() => ({ m: mode(), selId: selectedLiftId() }), ({ m, selId }) => {
     void read.run(isCurrent => load(m, selId, isCurrent))
   })
 
@@ -412,7 +411,7 @@ export default function History() {
   // Best-effort, like the mid-workout PR toast: a missing badge is a missing
   // badge, but an unhandled rejection here used to be indistinguishable from
   // the screen's real failures.
-  onMount(() => { void loadPrs().catch(() => {}) })
+  onSettled(() => { void loadPrs().catch(() => {}) })
 
   const loadPrs = async () => {
     const sessions = (await db.sessions.toArray()).filter(s => s.status === 'completed')
@@ -442,20 +441,17 @@ export default function History() {
     setPrSessions(prSessionIds(records, settings.highRepDiscount))
   }
 
-  createEffect(() => {
-    if (mode() !== 'calendar') return
-    const month = calendarMonth()
-    void monthRead.run(isCurrent => loadMonth(month, isCurrent))
+  createEffect(() => mode() === 'calendar' ? calendarMonth() : null, month => {
+    if (month) void monthRead.run(isCurrent => loadMonth(month, isCurrent))
   })
 
-  createEffect(() => {
-    const day = selectedDay()
+  createEffect(() => ({ day: selectedDay(), inMonth: monthSessions(), all: lifts() }), ({ day, inMonth, all }) => {
     if (!day) { setSelectedDayRows([]); return }
     const k = dateKey(day)
-    const ds = monthSessions().filter(s => dateKey(new Date(s.date)) === k)
+    const ds = inMonth.filter(s => dateKey(new Date(s.date)) === k)
     // Keyed on the day it was built for: a slow build for day A used to land
     // under day B and present A's sessions as B's (F20).
-    void buildRows(ds, lifts())
+    void buildRows(ds, all)
       .then(rows => {
         const now = selectedDay()
         if (now && dateKey(now) === k) setSelectedDayRows(rows)
@@ -616,7 +612,7 @@ export default function History() {
           {m => (
             <button
               onClick={() => setMode(m)}
-              aria-pressed={mode() === m}
+              aria-pressed={`${mode() === m}`}
               class={`flex-1 py-2 text-xs uppercase tracking-widest ${
                 mode() === m ? 'bg-surface-high text-accent' : 'text-muted hover:text-text'
               }`}
@@ -720,7 +716,7 @@ export default function History() {
                   aria-label={cell.sessions.length > 0
                     ? `${cell.date.toDateString()}, ${cell.sessions.length} session${cell.sessions.length === 1 ? '' : 's'}`
                     : cell.date.toDateString()}
-                  aria-pressed={isSelected(cell.date)}
+                  aria-pressed={`${isSelected(cell.date)}`}
                   onClick={() => cell.isCurrentMonth && setSelectedDay(cell.date)}
                   disabled={!cell.isCurrentMonth}
                   class={`aspect-square flex flex-col items-center justify-center font-mono text-xs ${dayCellClass(cell)} ${isSelected(cell.date) ? 'ring-2 ring-accent' : ''} ${isToday(cell.date) && cell.isCurrentMonth ? 'font-bold outline outline-2 -outline-offset-2 outline-warn' : ''}`}

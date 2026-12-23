@@ -1,7 +1,7 @@
 import BandLoadControls from '../forms/BandLoadControls'
 import BandSettings from '../forms/BandSettings'
 import { bandProfileFor, copyBandLoad, effectiveBandLoad, makeBandLoad, suggestBandLoad } from '../../lib/band-loading'
-import { createSignal, createMemo, createEffect, on, createUniqueId, For, Show } from 'solid-js'
+import { createSignal, createMemo, createEffect, createUniqueId, For, Show, untrack } from 'solid-js'
 import { logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory, startRest, setAccessoryNotes, type ActiveAccessory } from '../../store/workout-store'
 import type { AccessorySet, Exercise, DropRound, BandLoad, BandProfile } from '../../types/domain'
 import { ACCESSORY_SETS, ACCESSORY_REPS, restTypeAfterSet } from '../../lib/calc'
@@ -46,7 +46,7 @@ export default function AccessoryLog(props: Props) {
   const [userExpanded, setUserExpanded] = createSignal(false)
   const contentId = createUniqueId()
   const expanded = () => !done() || userExpanded()
-  createEffect(on(done, complete => { if (complete) setUserExpanded(false) }, { defer: true }))
+  createEffect(done, complete => { if (complete) setUserExpanded(false) }, { defer: true })
   const [dropRounds, setDropRounds] = createSignal<DropRound[]>([])
   const [editDropRounds, setEditDropRounds] = createSignal<DropRound[]>([])
 
@@ -55,10 +55,10 @@ export default function AccessoryLog(props: Props) {
     return last?.weight ?? props.accessory.calculatedWeight ?? 0
   }
 
-  const [weight, setWeight] = createSignal(initWeight())
+  const [weight, setWeight] = createSignal(untrack(initWeight))
   const changeBandLoad = (load: BandLoad) => { setBandLoad(load); setWeight(effectiveBandLoad(load)) }
   const suggest = (target: number) => { if (profile()) changeBandLoad(suggestBandLoad(profile()!, target, settings.plates, settings.bands)) }
-  createEffect(on(profile, (p, previous) => {
+  createEffect(profile, (p, previous) => untrack(() => {
     if (!p) {
       // Bands off. `weight` only ever moves through `changeBandLoad` here, so
       // nothing else would ever take it off the last effective load — the
@@ -188,7 +188,7 @@ export default function AccessoryLog(props: Props) {
           <BandSettings entity={entity()!} kind="exercise" onSaved={props.onBandProfileSaved} />
         </Show>
         <Show when={done()}>
-          <button type="button" aria-expanded={expanded()} aria-controls={contentId}
+          <button type="button" aria-expanded={`${expanded()}`} aria-controls={contentId}
             aria-label={`${expanded() ? 'Collapse' : 'Expand'} ${props.accessory.exerciseName}`}
             onClick={() => setUserExpanded(v => !v)} class="flex items-center gap-2 ml-2 text-accent text-xs">
             Complete <FoldGlyph expanded={expanded()} />

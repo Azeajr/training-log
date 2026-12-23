@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import { db } from '../../db/index'
 import { defaultBandProfile } from '../../lib/band-loading'
 import { clearSession, startSession, addAccessory, type ActiveAccessory } from '../../store/workout-store'
@@ -48,10 +48,10 @@ const accessory = (): ActiveAccessory => ({
 
 function withConfirmation(node: () => unknown) {
   return render(() => (
-    <ConfirmationContext.Provider value={createConfirmation()}>
+    <ConfirmationContext value={createConfirmation()}>
       {node() as never}
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 
@@ -95,8 +95,9 @@ async function renderVisibleEntryPoints(state: ProfileState): Promise<string[]> 
 
   // 1. The Workout screen's own-lift shortcut.
   startSession(SESSION)
+  const Router = createRouter({ routes: [{ path: '*', component: Workout }] })
   withConfirmation(() => (
-    <Router><Route path="*" component={Workout} /></Router>
+    <Router />
   ))
   await screen.findByText('WARM UP')
   await drain()

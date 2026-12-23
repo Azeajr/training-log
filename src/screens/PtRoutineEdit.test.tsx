@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import PtRoutineEdit from './PtRoutineEdit'
 import { db } from '../db/index'
 import { commitPtRun, getPtRoutine, listArchivedPtRoutines, savePtRoutine, type PtExerciseDraft } from '../lib/pt'
@@ -29,26 +29,24 @@ const repsDraft = (over: Partial<PtExerciseDraft> = {}): PtExerciseDraft => ({
 function renderNew() {
   const api = createConfirmation()
   window.history.pushState({}, '', '/pt/new')
+  const Router = createRouter({ routes: [{ path: '/pt/new', component: PtRoutineEdit }] })
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="/pt/new" component={PtRoutineEdit} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 
 function renderEdit(routineId: number) {
   const api = createConfirmation()
   window.history.pushState({}, '', `/pt/${routineId}/edit`)
+  const Router = createRouter({ routes: [{ path: '/pt/:routineId/edit', component: PtRoutineEdit }] })
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="/pt/:routineId/edit" component={PtRoutineEdit} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 

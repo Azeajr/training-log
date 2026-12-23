@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { useSingleFlight } from './use-single-flight'
 
 /**
@@ -27,9 +27,11 @@ describe('useSingleFlight', () => {
     const d = deferred()
     const { busy, run } = flight(sf => ({ busy: sf.busy, run: sf.guard(d.fn) }))
     const p = run()
+    flush()
     expect(busy()).toBe(true)
     d.release()
     await p
+    flush()
     expect(busy()).toBe(false)
   })
 

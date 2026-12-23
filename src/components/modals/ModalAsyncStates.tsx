@@ -1,4 +1,5 @@
-import { Switch, Match, type JSX } from 'solid-js'
+import { Switch, Match } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 interface Props {
   error: string | null

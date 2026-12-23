@@ -1,4 +1,4 @@
-import { createSignal, onMount, For, Index, Show } from 'solid-js'
+import { createSignal, onSettled, For, Show, untrack } from 'solid-js'
 import { db } from '../../db/index'
 import type { Lift, PlateMode } from '../../types/domain'
 import { createLift } from '../../lib/lift'
@@ -47,9 +47,9 @@ export default function LiftSetupModal(props: Props) {
 
   // ── buffered working state — nothing here touches the db until DONE ──────
   const [blocks, setBlocks] = createSignal<DraftBlock[]>([])
-  const [tmInput, setTmInput] = createSignal(props.draftLift?.baseWeight ?? 95)
+  const [tmInput, setTmInput] = createSignal(untrack(() => props.draftLift?.baseWeight ?? 95))
   const [plateMode, setPlateMode] = createSignal<PlateMode>('paired')
-  const [implementBase, setImplementBase] = createSignal(settings.barWeight)
+  const [implementBase, setImplementBase] = createSignal(untrack(() => settings.barWeight))
   const [saving, setSaving] = createSignal(false)
   const [saveError, setSaveError] = createSignal<string | null>(null)
   // The form renders before load() resolves, and for an existing lift load()
@@ -69,7 +69,7 @@ export default function LiftSetupModal(props: Props) {
   const liftLabel = () =>
     props.draftLift?.name ?? activeLifts().find(l => l.id === props.liftId)?.name ?? 'LIFT'
 
-  onMount(load)
+  onSettled(() => { void load() })
 
   async function load() {
     const lifts = await db.lifts.orderBy('order').toArray()
@@ -231,7 +231,7 @@ export default function LiftSetupModal(props: Props) {
         <Show when={blocks().length === 0}>
           <div class="text-faint text-xs py-1">none</div>
         </Show>
-        <Index each={blocks()}>
+        <For keyed={false} each={blocks()}>
           {(block, i) => (
             <div class="border border-border-dim p-2 mb-2">
               <div class="flex items-center justify-between mb-1">
@@ -266,7 +266,7 @@ export default function LiftSetupModal(props: Props) {
               </div>
             </div>
           )}
-        </Index>
+        </For>
 
         <Show when={movementOptions().length > 0} fallback={
           <Show when={blocks().length === 0}>

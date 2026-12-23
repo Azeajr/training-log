@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, Show, flush } from 'solid-js'
 import Modal from './Modal'
 
 const Body = () => (
@@ -99,6 +99,7 @@ describe('Modal', () => {
     expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'first' }))
 
     setOpen(false)
+    flush()
     expect(document.activeElement).toBe(opener)
   })
 

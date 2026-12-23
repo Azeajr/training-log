@@ -1,4 +1,4 @@
-import { createStore } from 'solid-js/store'
+import { createStore, flush } from 'solid-js'
 import { db } from '../db/index'
 import type { BandInventoryItem, PlateConfig, SupplementalTemplate, DeloadSupplemental, HighRepDiscount } from '../types/domain'
 import { DEFAULT_BANDS } from '../lib/band-loading'
@@ -286,7 +286,17 @@ interface SettingsState {
   crossLiftSupplemental: boolean
 }
 
-export const [settings, setSettings] = createStore<SettingsState>({ ...SETTINGS_DEFAULTS })
+const [settings, setSettings] = createStore<SettingsState>({ ...SETTINGS_DEFAULTS })
+export { settings }
+
+/**
+ * Change settings in memory only; `updateSettings` is the one that saves them.
+ * Settled before returning, so the caller can act on the new values at once.
+ */
+export function patchSettings(updates: Partial<SettingsState>): void {
+  setSettings(current => { Object.assign(current, updates) })
+  flush()
+}
 
 export async function loadSettings() {
   const row = await db.settings.toCollection().first()
@@ -295,11 +305,11 @@ export async function loadSettings() {
     // settings table left the PREVIOUS install's values live in memory — bar
     // weight, plates, cycle shape, supplemental template — over a database that
     // had none of them, until something happened to reload the page (F11).
-    setSettings({ ...SETTINGS_DEFAULTS })
+    patchSettings({ ...SETTINGS_DEFAULTS })
     applyTheme(SETTINGS_DEFAULTS.theme)
     return
   }
-  setSettings({
+  patchSettings({
     restTimer1: row.restTimer1,
     restTimer2: row.restTimer2,
     restTimerFail: row.restTimerFail,
@@ -330,5 +340,5 @@ export async function updateSettings(
     await db.settings.add({ ...SETTINGS_DEFAULTS, ...updates })
   }
   if (updates.theme) applyTheme(updates.theme)
-  setSettings(updates)
+  patchSettings(updates)
 }

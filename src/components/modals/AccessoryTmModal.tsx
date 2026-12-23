@@ -1,4 +1,4 @@
-import { createSignal, For } from 'solid-js'
+import { createSignal, For, untrack } from 'solid-js'
 import Modal from './Modal'
 import { useSingleFlight } from '../../hooks/use-single-flight'
 import ToggleChip from '../ui/ToggleChip'
@@ -18,7 +18,7 @@ export default function AccessoryTmModal(props: Props) {
   // idempotent, and Modal owns close paths a call site cannot gate.
   const { busy, guard } = useSingleFlight()
   const [picked, setPicked] = createSignal<number[]>(
-    props.recommendations.map(r => r.exerciseId),
+    untrack(() => props.recommendations.map(r => r.exerciseId)),
   )
   const isPicked = (id: number) => picked().includes(id)
   const toggle = (id: number) =>

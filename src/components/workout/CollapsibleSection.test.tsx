@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
-import { createSignal } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import CollapsibleSection from './CollapsibleSection'
 
 const visible = (el: HTMLElement | null) => el != null && !el.closest('[hidden]')
@@ -67,6 +67,7 @@ describe('CollapsibleSection', () => {
 
     // An undo walks the cursor back into the section — it must not stay hidden.
     setComplete(false)
+    flush()
     expect(visible(screen.getByText('row'))).toBe(true)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
@@ -82,7 +83,9 @@ describe('CollapsibleSection', () => {
     expect(visible(screen.getByText('row'))).toBe(true)
 
     setComplete(false)
+    flush()
     setComplete(true)
+    flush()
     expect(visible(screen.getByText('row'))).toBe(false)
   })
 

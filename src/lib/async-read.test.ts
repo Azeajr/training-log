@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { createAsyncRead } from './async-read'
 
 const deferred = () => {
@@ -133,9 +133,11 @@ describe('createAsyncRead — loading', () => {
     expect(r.loading()).toBe(false)
     const gate = deferred()
     const running = r.run(async () => { await gate.promise })
+    flush()
     expect(r.loading()).toBe(true)
     gate.resolve()
     await running
+    flush()
     expect(r.loading()).toBe(false)
   })
 })

@@ -43,8 +43,13 @@ export interface AsyncRead {
   retry: () => Promise<void>
 }
 
-export function createAsyncRead(): AsyncRead {
-  const [loading, setLoading] = createSignal(false)
+/**
+ * `loading` is for a screen that starts its read once mounted and renders the
+ * loading state itself: it counts as loading from the first render, before `run`
+ * is called, instead of briefly describing its data as absent.
+ */
+export function createAsyncRead(initial: { loading?: boolean } = {}): AsyncRead {
+  const [loading, setLoading] = createSignal(initial.loading ?? false)
   const [error, setError] = createSignal<string | null>(null)
   let token = 0
   let last: ((isCurrent: () => boolean) => Promise<void>) | null = null

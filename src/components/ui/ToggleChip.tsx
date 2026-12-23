@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 interface Props {
   active: boolean
@@ -25,7 +25,7 @@ export default function ToggleChip(props: Props) {
       onClick={props.onClick}
       disabled={props.disabled}
       aria-label={props.ariaLabel}
-      aria-pressed={props.active}
+      aria-pressed={`${props.active}`}
       class={`border px-2 py-1 text-xs font-mono tracking-widest transition-colors disabled:opacity-40 ${
         props.active
           ? 'border-accent text-accent'

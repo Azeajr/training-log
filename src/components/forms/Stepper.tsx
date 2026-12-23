@@ -45,20 +45,29 @@ export default function Stepper(props: Props) {
   let pressInterval: ReturnType<typeof setInterval> | null = null
   let pressStart = 0
 
-  const clearPress = () => {
+  const stopTimers = () => {
     // Release is listened for on the WINDOW, not just on the button: the button
     // disables itself the moment the value reaches its bound, and a disabled
     // button dispatches no pointer events — so the press that pinned it could
     // never be ended from the button itself (F58).
     window.removeEventListener('pointerup', clearPress)
     window.removeEventListener('pointercancel', clearPress)
-    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null }
-    // Only a press that actually reached the repeat phase owes an announcement;
-    // a short tap is announced by applyStep on click instead.
-    if (pressInterval) { clearInterval(pressInterval); pressInterval = null; announce(props.value) }
+    if (pressTimer) clearTimeout(pressTimer)
+    if (pressInterval) clearInterval(pressInterval)
+    pressTimer = pressInterval = null
   }
 
-  onCleanup(clearPress)
+  const clearPress = () => {
+    // Only a press that actually reached the repeat phase owes an announcement;
+    // a short tap is announced by applyStep on click instead.
+    const repeated = pressInterval !== null
+    stopTimers()
+    if (repeated) announce(props.value)
+  }
+
+  // Not `clearPress`: a stepper unmounted mid-press has no live region left to
+  // announce in, and Solid refuses a write made during teardown.
+  onCleanup(stopTimers)
 
   const startPress = (delta: number) => {
     pressStart = Date.now()

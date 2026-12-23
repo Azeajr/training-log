@@ -2,7 +2,7 @@ import BandLoadControls from '../components/forms/BandLoadControls'
 import { bandProfileFor, effectiveBandLoad, suggestBandLoad } from '../lib/band-loading'
 import { resolveLiftLoading, resolveExerciseLoading, type PlateLoading } from '../lib/plate-loading'
 import { settings } from '../store/settings-store'
-import { createSignal, onMount, For, Index, Show } from 'solid-js'
+import { createSignal, onSettled, For, Show, untrack } from 'solid-js'
 import { useParams, useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Exercise, DropRound, BandLoad, BandProfile } from '../types/domain'
@@ -56,10 +56,10 @@ export default function HistoryEdit() {
   // Coerce the URL slug to a finite positive integer; bind a NaN/negative
   // value into the SQL parameter binder otherwise. SQLite would treat it as
   // NULL and the page would silently render empty, masking the bad link.
-  const sid = (() => {
+  const sid = untrack(() => {
     const n = Number(params.sessionId)
     return Number.isInteger(n) && n > 0 ? n : 0
-  })()
+  })
 
   const [sessionInfo, setSessionInfo] = createSignal<{ liftName: string; week: number; date: string } | null>(null)
   const [liftProfiles, setLiftProfiles] = createSignal<Map<number, BandProfile | null>>(new Map())
@@ -79,7 +79,7 @@ export default function HistoryEdit() {
   const [picker, setPicker] = createSignal<PickerMode>(null)
   const [isSaving, setIsSaving] = createSignal(false)
 
-  onMount(() => {
+  onSettled(() => {
     if (sid === 0) {
       navigate('/history', { replace: true })
       return
@@ -390,7 +390,7 @@ export default function HistoryEdit() {
                 <Show when={rows().length > 0}>
                   <div class="mb-6">
                     <SectionLabel class="mb-2">{type.toUpperCase()}</SectionLabel>
-                    <Index each={rows()}>
+                    <For keyed={false} each={rows()}>
                       {row => (
                         <div class="flex items-center gap-2 py-1.5 flex-wrap">
                           <Show
@@ -424,7 +424,7 @@ export default function HistoryEdit() {
                           </Show>
                         </div>
                       )}
-                    </Index>
+                    </For>
                   </div>
                 </Show>
               )
@@ -433,7 +433,7 @@ export default function HistoryEdit() {
 
           <div class="mb-6">
             <Rule label="ACCESSORIES" class="text-muted mb-2" />
-            <Index each={editAccessories()}>
+            <For keyed={false} each={editAccessories()}>
               {(accAcc, ai) => (
                 <div class="border border-border p-3 mb-3">
                   <div class="flex items-center justify-between mb-2">
@@ -455,7 +455,7 @@ export default function HistoryEdit() {
                       ✕
                     </button>
                   </div>
-                  <Index each={accAcc().sets}>
+                  <For keyed={false} each={accAcc().sets}>
                     {(setRow, si) => (
                       <div class="flex items-center flex-wrap gap-2 py-1 pl-2">
                         <span class="text-muted text-xs w-10">Set {setRow().setNumber}</span>
@@ -538,7 +538,7 @@ export default function HistoryEdit() {
                         </Show>
                       </div>
                     )}
-                  </Index>
+                  </For>
                   <NotesField
                     value={accAcc().notes}
                     onInput={v => updateAccNotes(ai, v)}
@@ -549,7 +549,7 @@ export default function HistoryEdit() {
                   />
                 </div>
               )}
-            </Index>
+            </For>
             <button
               onClick={() => setPicker({ kind: 'add' })}
               class="w-full border border-border py-2 text-muted text-xs tracking-widest hover:border-accent hover:text-accent"
@@ -589,19 +589,19 @@ export default function HistoryEdit() {
                   {(exercise) => {
                     // Guard swap too: swapping onto an exercise that already has
                     // a card would duplicate its set rows and clobber its note.
-                    const alreadyAdded = editAccessories().some(a => a.exerciseId === exercise.id)
+                    const alreadyAdded = () => editAccessories().some(a => a.exerciseId === exercise.id)
                     return (
                       <button
-                        onClick={() => !alreadyAdded && handlePickExercise(exercise)}
-                        disabled={alreadyAdded}
+                        onClick={() => !alreadyAdded() && handlePickExercise(exercise)}
+                        disabled={alreadyAdded()}
                         class={`w-full text-left px-3 py-2 border font-mono text-sm flex justify-between ${
-                          alreadyAdded
+                          alreadyAdded()
                             ? 'border-border-dim text-muted'
                             : 'border-border text-text hover:border-accent hover:text-accent'
                         }`}
                       >
                         {/* uppercase, same as AccessoryPicker rows and the logged accessory header */}
-                        <span class="uppercase tracking-widest">{exercise.name}{alreadyAdded ? ' ✓' : ''}</span>
+                        <span class="uppercase tracking-widest">{exercise.name}{alreadyAdded() ? ' ✓' : ''}</span>
                         <span class="text-muted text-xs uppercase">{exercise.type}</span>
                       </button>
                     )

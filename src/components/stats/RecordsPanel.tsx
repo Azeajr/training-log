@@ -54,10 +54,9 @@ export default function RecordsPanel(props: Props) {
   // retry, no remount short of navigating away (F23). Worse than stuck: with
   // `records` still empty, what showed through was "NO SETS YET", which
   // describes an empty log rather than an unreadable one.
-  const read = createAsyncRead()
+  const read = createAsyncRead({ loading: true })
 
-  createEffect(() => {
-    const only = props.liftId
+  createEffect(() => props.liftId, only => {
     void read.run(isCurrent => load(only, isCurrent))
   })
 

@@ -1,5 +1,4 @@
-import { createStore, produce } from 'solid-js/store'
-import { createEffect, createSignal } from 'solid-js'
+import { createEffect, createSignal, createStore, flush } from 'solid-js'
 import type { Session, Set, AccessorySet } from '../types/domain'
 import type { AssistanceSlot } from '../lib/assistance'
 
@@ -103,8 +102,8 @@ function loadFromStorage(): Partial<WorkoutState> {
   }
 }
 
-// Factory, not a shared constant: the store's produce() helpers mutate arrays
-// in place, so each reset needs fresh array instances.
+// Factory, not a shared constant: the mutators below edit arrays in
+// place, so each reset needs fresh array instances.
 const emptyState = (): WorkoutState => ({
   activeSession: null,
   loggedSets: [],
@@ -118,10 +117,24 @@ const emptyState = (): WorkoutState => ({
   skippedSets: [],
 })
 
-export const [workout, setWorkout] = createStore<WorkoutState>({
+const [workout, setWorkout] = createStore<WorkoutState>({
   ...emptyState(),
   ...loadFromStorage(),
 })
+export { workout }
+
+/**
+ * Edit the store and settle it before returning.
+ *
+ * Solid 2 holds a write back until the next microtask, so a plain setter leaves
+ * `workout` reading as it did before the call. The callers are sequences — log a
+ * set, take its index, advance the cursor, rebuild the plan from the result —
+ * and each step reads what the one before it wrote.
+ */
+function mutate(edit: (state: WorkoutState) => void): void {
+  setWorkout((state) => { edit(state) })
+  flush()
+}
 
 // Whether the in-progress session is still being mirrored to localStorage.
 // Non-null means it is not, and names why.
@@ -131,7 +144,7 @@ export { persistenceError }
 // Must be called inside a reactive root (e.g. `render(() => { setupWorkoutPersistence(); ... })`).
 // Registers a createEffect that mirrors workout state into localStorage on every change.
 export function setupWorkoutPersistence() {
-  createEffect(() => {
+  createEffect(serializeSnapshot, (snapshot) => {
     // Wrapped, because a quota or write failure here throws inside a reactive
     // effect on the render path — with no catch anywhere above it. Recovery for
     // the active workout then stops silently: logged sets are safe in the
@@ -139,7 +152,7 @@ export function setupWorkoutPersistence() {
     // only in this store until COMPLETE, so a reload after this point loses
     // them with nothing having said so (F12).
     try {
-      writeSnapshot()
+      localStorage.setItem(STORAGE_KEY, snapshot)
       setPersistenceError(null)
     } catch (err) {
       setPersistenceError(err instanceof Error ? err.message : 'unknown error')
@@ -147,8 +160,10 @@ export function setupWorkoutPersistence() {
   })
 }
 
-function writeSnapshot() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+// The effect's tracked half: serializing reads every field, at any depth, so any
+// change to the session re-runs it.
+function serializeSnapshot(): string {
+  return JSON.stringify({
     v: STORAGE_VERSION,
     state: {
       activeSession:     workout.activeSession,
@@ -166,16 +181,17 @@ function writeSnapshot() {
       // then silently vanish. Same trap as `pendingSeed` in pt-store.
       skippedSets:       workout.skippedSets,
     },
-  }))
+  })
 }
 
 /** Test helper — clears the degraded-persistence state. */
 export function resetPersistenceError(): void {
   setPersistenceError(null)
+  flush()
 }
 
 export function startSession(session: Session) {
-  setWorkout({ ...emptyState(), activeSession: session })
+  mutate((s) => { Object.assign(s, emptyState(), { activeSession: session }) })
 }
 
 // Resuming is not starting. `startSession` resets to empty, which is right for a
@@ -187,26 +203,27 @@ export function resumeSession(
   session: Session,
   state: { loggedSets: Set[]; loggedCrossSets: Set[]; currentSetIndex: number; notes: string },
 ) {
-  setWorkout({
-    ...emptyState(),
-    activeSession: session,
-    loggedSets: state.loggedSets,
-    loggedCrossSets: state.loggedCrossSets,
-    currentSetIndex: state.currentSetIndex,
-    notes: state.notes,
+  mutate((s) => {
+    Object.assign(s, emptyState(), {
+      activeSession: session,
+      loggedSets: state.loggedSets,
+      loggedCrossSets: state.loggedCrossSets,
+      currentSetIndex: state.currentSetIndex,
+      notes: state.notes,
+    })
   })
 }
 
 export function logSet(set: Set) {
-  setWorkout('loggedSets', (prev) => [...prev, set])
+  mutate((s) => { s.loggedSets.push(set) })
 }
 
 export function editSet(index: number, updates: Partial<Set>) {
-  setWorkout('loggedSets', index, updates)
+  mutate((s) => { if (s.loggedSets[index]) Object.assign(s.loggedSets[index], updates) })
 }
 
 export function advanceSet() {
-  setWorkout('currentSetIndex', (i) => i + 1)
+  mutate((s) => { s.currentSetIndex += 1 })
 }
 
 /**
@@ -217,57 +234,57 @@ export function advanceSet() {
  * skipping is about work that did not happen.
  */
 export function skipSetsThrough(indices: number[], cursor: number) {
-  setWorkout(produce((s) => {
+  mutate((s) => {
     for (const i of indices) if (!s.skippedSets.includes(i)) s.skippedSets.push(i)
     s.skippedSets.sort((a, b) => a - b)
     s.currentSetIndex = cursor
-  }))
+  })
 }
 
 /** Take a skipped set back, and put the cursor on it. */
 export function unskipSet(index: number) {
-  setWorkout(produce((s) => {
+  mutate((s) => {
     s.skippedSets = s.skippedSets.filter(i => i !== index)
     s.currentSetIndex = index
-  }))
+  })
 }
 
 export function deleteLastSet() {
   if (workout.loggedSets.length === 0) return
-  setWorkout(produce((s) => {
+  mutate((s) => {
     s.loggedSets.pop()
     s.currentSetIndex = Math.max(0, s.currentSetIndex - 1)
-  }))
+  })
 }
 
 // Cross-lift supplemental sets are tracked separately from the linear loggedSets
 // so each block can be logged out of order, like accessories. No shared cursor:
 // a block's "next set" is derived from how many of its sets are already logged.
 export function logCrossSet(set: Set) {
-  setWorkout('loggedCrossSets', (prev) => [...prev, set])
+  mutate((s) => { s.loggedCrossSets.push(set) })
 }
 
 export function editCrossSet(index: number, updates: Partial<Set>) {
-  setWorkout('loggedCrossSets', index, updates)
+  mutate((s) => { if (s.loggedCrossSets[index]) Object.assign(s.loggedCrossSets[index], updates) })
 }
 
 export function deleteLastCrossSetFor(liftId: number) {
-  setWorkout(produce((s) => {
+  mutate((s) => {
     for (let i = s.loggedCrossSets.length - 1; i >= 0; i--) {
       if (s.loggedCrossSets[i].liftId === liftId) {
         s.loggedCrossSets.splice(i, 1)
         return
       }
     }
-  }))
+  })
 }
 
 export function startRest(type: RestType) {
-  setWorkout({ isResting: true, restStartedAt: Date.now(), restType: type })
+  mutate((s) => { Object.assign(s, { isResting: true, restStartedAt: Date.now(), restType: type }) })
 }
 
 export function stopRest() {
-  setWorkout({ isResting: false, restStartedAt: null, restType: 'normal' })
+  mutate((s) => { Object.assign(s, { isResting: false, restStartedAt: null, restType: 'normal' }) })
 }
 
 // Build an ActiveAccessory for a freshly-picked/seeded slot (no logged sets
@@ -299,15 +316,15 @@ export const accessoryHasWork = (a: ActiveAccessory): boolean =>
  * undo. Real work is demoted to `extra` instead; an untouched selection is
  * simply dropped.
  *
- * Every entry here is addressed elsewhere by exercise id through Solid's store
- * PREDICATE form, which applies to EVERY match rather than the first. So an
- * exercise already present is MOVED, never pushed a second time: two entries
- * for one exercise would make `logAccessorySet` write two sets and
- * `editAccessorySet` rewrite both. That reconciliation is what makes retaining
- * anything safe, not a refinement of it.
+ * Every entry here is addressed elsewhere by exercise id, through `accessory()`
+ * below, which finds the first match. So an exercise already present is MOVED,
+ * never pushed a second time: two entries for one exercise would show twice and
+ * only the first would ever take a set. That reconciliation is what makes
+ * retaining anything safe, not a refinement of it.
  */
 export function addAccessory(accessory: ActiveAccessory) {
-  setWorkout('activeAccessories', (prev) => {
+  mutate((s) => {
+    const prev = s.activeAccessories
     const isFixedSlot = accessory.slot != null && accessory.slot !== 'extra'
 
     // Re-selecting the current occupant is a no-op, not a reset. `existing` is
@@ -315,7 +332,7 @@ export function addAccessory(accessory: ActiveAccessory) {
     // and `accessory.slot` are both undefined when there is no existing entry
     // at all, and the optional chain would call every such add a no-op.
     const existing = prev.find((a) => a.exerciseId === accessory.exerciseId)
-    if (existing !== undefined && existing.slot === accessory.slot) return prev
+    if (existing !== undefined && existing.slot === accessory.slot) return
 
     const kept = prev.flatMap((a) => {
       if (a.exerciseId === accessory.exerciseId) return []
@@ -325,14 +342,15 @@ export function addAccessory(accessory: ActiveAccessory) {
 
     // What the entry already holds beats the picker's blank: the incoming
     // object is freshly built and carries no sets, no note and no band load.
-    return [...kept, existing ? { ...existing, slot: accessory.slot } : accessory]
+    s.activeAccessories = [...kept, existing ? { ...existing, slot: accessory.slot } : accessory]
   })
 }
 
+const accessory = (s: WorkoutState, exerciseId: number): ActiveAccessory | undefined =>
+  s.activeAccessories.find((a) => a.exerciseId === exerciseId)
+
 export function logAccessorySet(exerciseId: number, set: Partial<AccessorySet>) {
-  setWorkout('activeAccessories', (a) => a.exerciseId === exerciseId, produce((a) => {
-    a.loggedSets.push(set)
-  }))
+  mutate((s) => { accessory(s, exerciseId)?.loggedSets.push(set) })
 }
 
 export function editAccessorySet(
@@ -340,33 +358,31 @@ export function editAccessorySet(
   setIndex: number,
   updates: Partial<AccessorySet>
 ) {
-  setWorkout(
-    'activeAccessories',
-    (a) => a.exerciseId === exerciseId,
-    'loggedSets',
-    setIndex,
-    updates
-  )
+  mutate((s) => {
+    const set = accessory(s, exerciseId)?.loggedSets[setIndex]
+    if (set) Object.assign(set, updates)
+  })
 }
 
 export function deleteLastAccessorySet(exerciseId: number) {
-  setWorkout('activeAccessories', (a) => a.exerciseId === exerciseId, produce((a) => {
-    if (a.loggedSets.length > 0) a.loggedSets.pop()
-  }))
+  mutate((s) => { accessory(s, exerciseId)?.loggedSets.pop() })
 }
 
 export function removeAccessory(exerciseId: number) {
-  setWorkout('activeAccessories', (prev) => prev.filter((a) => a.exerciseId !== exerciseId))
+  mutate((s) => { s.activeAccessories = s.activeAccessories.filter((a) => a.exerciseId !== exerciseId) })
 }
 
 export function setAccessoryNotes(exerciseId: number, notes: string) {
-  setWorkout('activeAccessories', (a) => a.exerciseId === exerciseId, 'notes', notes)
+  mutate((s) => {
+    const target = accessory(s, exerciseId)
+    if (target) target.notes = notes
+  })
 }
 
 export function clearSession() {
-  setWorkout(emptyState())
+  mutate((s) => { Object.assign(s, emptyState()) })
 }
 
 export function setNotes(notes: string) {
-  setWorkout('notes', notes)
+  mutate((s) => { s.notes = notes })
 }

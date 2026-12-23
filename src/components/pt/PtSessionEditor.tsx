@@ -28,7 +28,12 @@ interface Props {
   detail: PtSessionDetail
   /** The edit in progress. Owned above, because this component unmounts on a fold. */
   draft: PtRunDraft
-  onDraftChange: (next: PtRunDraft) => void
+  /**
+   * Takes an edit rather than a finished draft. One tap can make two — APPLY SET
+   * CHANGES patches the set and closes its form — and `draft` does not reflect
+   * the first until the tap is over, so a draft built from it would undo it.
+   */
+  onDraftChange: (edit: (draft: PtRunDraft) => PtRunDraft) => void
   onSaved: () => void
   onCancel: () => void
 }
@@ -132,8 +137,8 @@ const addedRunSet = (sets: PtRecordedSet[], exercise: PtExercise): PtRecordedSet
  */
 export default function PtSessionEditor(props: Props) {
   /** Applied changes mark the run unsaved; an open set editor does not, yet. */
-  const edit = (patch: Partial<PtRunDraft>) =>
-    props.onDraftChange({ ...props.draft, ...patch, dirty: true })
+  const edit = (patch: (draft: PtRunDraft) => Partial<PtRunDraft>) =>
+    props.onDraftChange(draft => ({ ...draft, ...patch(draft), dirty: true }))
 
   const notes = () => props.draft.notes
   const exerciseNotes = () => props.draft.exerciseNotes
@@ -144,17 +149,18 @@ export default function PtSessionEditor(props: Props) {
   const hasPending = () => Object.values(props.draft.pending).some(ptSetDraftChanged)
 
   const setsOf = (exerciseId: number) => props.draft.sets[exerciseId] ?? []
-  const update = (exerciseId: number, next: PtRecordedSet[]) =>
-    edit({ sets: { ...props.draft.sets, [exerciseId]: next } })
+  const update = (exerciseId: number, change: (sets: PtRecordedSet[]) => PtRecordedSet[]) =>
+    edit(draft => ({ sets: { ...draft.sets, [exerciseId]: change(draft.sets[exerciseId] ?? []) } }))
 
-  const setDraftFor = (exerciseId: number, next: PtSetDraft | null) => {
-    const pending = { ...props.draft.pending }
-    if (next === null) delete pending[exerciseId]
-    else pending[exerciseId] = next
-    // Opening or typing in a set editor is not yet a change to the run, so this
-    // one does not go through `edit`.
-    props.onDraftChange({ ...props.draft, pending })
-  }
+  // Opening or typing in a set editor is not yet a change to the run, so this
+  // one does not go through `edit`.
+  const setDraftFor = (exerciseId: number, next: PtSetDraft | null) =>
+    props.onDraftChange(draft => {
+      const pending = { ...draft.pending }
+      if (next === null) delete pending[exerciseId]
+      else pending[exerciseId] = next
+      return { ...draft, pending }
+    })
 
   const { busy: saving, guard } = useSingleFlight()
 
@@ -203,16 +209,16 @@ export default function PtSessionEditor(props: Props) {
               draft={props.draft.pending[row.exercise.id!] ?? null}
               onDraftChange={next => setDraftFor(row.exercise.id!, next)}
               onPatch={(setNumber, fields) =>
-                update(row.exercise.id!, applyPtSetPatch(setsOf(row.exercise.id!), setNumber, fields))}
-              onAdd={() => update(row.exercise.id!, addedRunSet(setsOf(row.exercise.id!), row.exercise))}
+                update(row.exercise.id!, sets => applyPtSetPatch(sets, setNumber, fields))}
+              onAdd={() => update(row.exercise.id!, sets => addedRunSet(sets, row.exercise))}
               onRemove={setNumber =>
-                update(row.exercise.id!, withPtSetRemoved(setsOf(row.exercise.id!), setNumber))}
+                update(row.exercise.id!, sets => withPtSetRemoved(sets, setNumber))}
             />
 
             <SubLabel class="mb-1">NOTE</SubLabel>
             <NotesField
               value={exerciseNotes()[row.exercise.id!] ?? ''}
-              onInput={v => edit({ exerciseNotes: { ...exerciseNotes(), [row.exercise.id!]: v } })}
+              onInput={v => edit(draft => ({ exerciseNotes: { ...draft.exerciseNotes, [row.exercise.id!]: v } }))}
               rows={2}
               placeholder="Swapped to the green band"
               ariaLabel={`Note for ${row.exercise.name}`}
@@ -226,7 +232,7 @@ export default function PtSessionEditor(props: Props) {
         <SectionLabel class="mb-1">SESSION NOTES</SectionLabel>
         <NotesField
           value={notes()}
-          onInput={v => edit({ notes: v })}
+          onInput={v => edit(() => ({ notes: v }))}
           rows={2}
           placeholder="Shoulder felt better than Tuesday"
           ariaLabel="Session notes"

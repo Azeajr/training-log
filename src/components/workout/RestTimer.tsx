@@ -1,4 +1,4 @@
-import { createSignal, createEffect, on, onCleanup, Show } from 'solid-js'
+import { createSignal, createEffect, onCleanup, Show, untrack } from 'solid-js'
 import { workout, stopRest } from '../../store/workout-store'
 import { settings } from '../../store/settings-store'
 import {
@@ -22,9 +22,13 @@ const BONUS_STEP = 30
 
 export default function RestTimer() {
   const [elapsed, setElapsed] = createSignal(0)
-  // Time added to *this* rest by the extend button. Reset whenever a new rest
-  // starts, so it never leaks into the next set.
-  const [bonus, setBonus] = createSignal(0)
+  // Time added to *this* rest by the extend button. Derived from the rest's start
+  // so a new rest always begins unextended, and does so before the scheduling
+  // effect below reads it.
+  const [bonus, setBonus] = createSignal(() => {
+    void workout.restStartedAt
+    return 0
+  })
   let prevElapsed = -1
   let wakeLock: WakeLockSentinel | null = null
 
@@ -102,15 +106,13 @@ export default function RestTimer() {
     return t > 0 ? Math.min(1, elapsed() / t) : 1
   }
 
-  // A fresh rest always starts unextended. Keyed on restStartedAt alone so the
-  // reset can't fight the scheduling effect below, which reads the bonus.
-  createEffect(on(() => workout.restStartedAt, () => setBonus(0)))
-
-  createEffect(() => {
-    const isResting = workout.isResting
-    const restStartedAt = workout.restStartedAt
-    const notify = settings.restTimerNotifications
-    const t = activeThresholds()
+  createEffect(() => ({
+    isResting: workout.isResting,
+    restStartedAt: workout.restStartedAt,
+    restType: workout.restType,
+    notify: settings.restTimerNotifications,
+    t: activeThresholds(),
+  }), ({ isResting, restStartedAt, restType, notify, t }) => {
     if (!isResting || restStartedAt == null) {
       prevElapsed = -1
       if (notify) cancelRest()
@@ -135,48 +137,45 @@ export default function RestTimer() {
     worker.postMessage({ type: 'trace', on: isTraceEnabled() })
     worker.postMessage({ type: 'start', restStartedAt })
     trace('rest.start', {
-      restStartedAt, type: workout.restType, thresholds: t,
+      restStartedAt, type: restType, thresholds: t,
       hidden: document.hidden, notify,
     })
-    if (notify) scheduleRest(restStartedAt, workout.restType, t)
+    if (notify) scheduleRest(restStartedAt, restType, t)
     void requestWakeLock()
     ensureAudioCtx()
     // The page's own liveness, independent of message delivery. Worker beats
     // arriving in a burst while these show a hole is the signature of a frozen
     // page; both stopping together is the signature of a dead process. Only
     // created while tracing, so normal use carries no extra timer.
-    if (isTraceEnabled()) {
-      const beat = setInterval(
-        () => trace('page.beat', { elapsed: elapsed(), hidden: document.hidden }),
-        1000,
-      )
-      onCleanup(() => clearInterval(beat))
-    }
-    onCleanup(() => {
-      trace('rest.end', { elapsed: elapsed() })
+    const beat = isTraceEnabled()
+      ? setInterval(() => trace('page.beat', { elapsed: elapsed(), hidden: document.hidden }), 1000)
+      : undefined
+    return () => {
+      clearInterval(beat)
+      trace('rest.end', { elapsed: untrack(elapsed) })
       worker.postMessage({ type: 'stop' })
       void releaseWakeLock()
-    })
+    }
   })
 
-  createEffect(() => {
-    if (!workout.isResting) return
-    getTimerWorker().postMessage({ type: isVisible() ? 'resume' : 'pause' })
+  // null while no rest is running, so a rest starting counts as a change.
+  createEffect(() => workout.isResting ? isVisible() : null, visible => {
+    if (visible === null) return
+    getTimerWorker().postMessage({ type: visible ? 'resume' : 'pause' })
     // Symmetric on purpose. A hidden page does not need the screen kept awake,
     // and the browser releases the sentinel itself when the page hides — so
     // holding our reference past that point means believing we still own a lock
     // we do not, and never re-requesting on the way back.
-    if (isVisible()) void requestWakeLock()
+    if (visible) void requestWakeLock()
     else void releaseWakeLock()
   })
 
   createEffect(() => {
     const session = workout.activeSession
-    if (!session || !settings.restTimerNotifications) {
-      cancelStalled()
-      return
-    }
-    scheduleStalledSession(new Date(session.date).getTime())
+    return session && settings.restTimerNotifications ? new Date(session.date).getTime() : null
+  }, startedAt => {
+    if (startedAt === null) cancelStalled()
+    else scheduleStalledSession(startedAt)
   })
 
   onCleanup(() => cancelAll())
@@ -187,11 +186,13 @@ export default function RestTimer() {
     idle: null, nudge: 'nudge', warning: 'nudge', critical: 'nudge',
   }
 
-  createEffect(() => {
-    const e = elapsed()
-    const type = workout.restType
-    const t = activeThresholds()
-    if (!workout.isResting || e === 0) return
+  createEffect(() => ({
+    isResting: workout.isResting,
+    e: elapsed(),
+    type: workout.restType,
+    t: activeThresholds(),
+  }), ({ isResting, e, type, t }) => {
+    if (!isResting || e === 0) return
     const prev = prevElapsed
     prevElapsed = e
     if (prev < 0) return

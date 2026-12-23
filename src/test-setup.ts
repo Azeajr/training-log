@@ -1,6 +1,19 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/dom'
+import { flush } from 'solid-js'
 import { afterEach } from 'vitest'
 import { createRestTimer, type RestTimerMessage } from './workers/rest-timer-protocol'
+
+// Solid applies writes in a microtask. A browser runs that checkpoint after every
+// event it dispatches; an event fired from script does not get one until the
+// caller yields, so a test would read the DOM from before its own click.
+configure({
+  eventWrapper: cb => {
+    const result = cb()
+    flush()
+    return result
+  },
+})
 
 // jsdom has no Worker. The only Worker the app constructs under test is the
 // rest timer (workers/timer.worker.ts) — the SQLite worker is aliased away by

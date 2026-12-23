@@ -1,10 +1,23 @@
-import { createSignal, Index, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { db } from '../../db'
 import { bandNameError, removeBand, renameBand } from '../../lib/band-loading'
 import { settings, loadSettings, updateSettings } from '../../store/settings-store'
 import { useConfirmation } from '../../hooks/use-confirmation'
 import SectionLabel from '../layout/SectionLabel'
 import Stepper from './Stepper'
+
+function NameInput(props: { value: string; onInput: (value: string) => void; label: string }) {
+  return (
+    <input
+      type="text"
+      value={props.value}
+      autofocus
+      onInput={e => props.onInput(e.currentTarget.value)}
+      aria-label={props.label}
+      class="bg-surface border border-border text-text px-2 py-1 text-sm w-40 focus:outline-none focus:border-accent"
+    />
+  )
+}
 
 /**
  * The bands you own, and how many of each — equipment, beside the plates.
@@ -69,23 +82,12 @@ export default function BandInventory(props: {
     } catch { setError('Could not remove that band.') }
   }
 
-  const nameInput = (value: string, onInput: (v: string) => void, label: string) => (
-    <input
-      type="text"
-      value={value}
-      autofocus
-      onInput={e => onInput(e.currentTarget.value)}
-      aria-label={label}
-      class="bg-surface border border-border text-text px-2 py-1 text-sm w-40 focus:outline-none focus:border-accent"
-    />
-  )
-
   return (
     <div class="mb-6">
       <SectionLabel class="mb-2">BANDS</SectionLabel>
-      {/* `Index`: a count press rebuilds `settings.bands`, and `For` would
+      {/* Not keyed: a count press rebuilds `settings.bands`, and keying would
           remount the row — and the stepper being held — on every step. */}
-      <Index each={settings.bands}>{band => (
+      <For keyed={false} each={settings.bands}>{band => (
         <div class="flex items-center gap-3 py-1 border-b border-border-dim flex-wrap">
           <Show when={renaming()?.from === band().name} fallback={<>
             <span class="text-muted w-24 uppercase tracking-widest text-xs break-words">{band().name}</span>
@@ -95,18 +97,18 @@ export default function BandInventory(props: {
             <button type="button" onClick={() => void remove(band().name)}
               aria-label={`Remove ${band().name}`} class="text-muted text-xs hover:text-danger">remove</button>
           </>}>
-            {nameInput(renaming()!.to, to => setRenaming(r => r && { ...r, to }), `new name for ${band().name}`)}
+            <NameInput value={renaming()!.to} onInput={to => setRenaming(r => r && { ...r, to })} label={`new name for ${band().name}`} />
             <button type="button" disabled={draftError() != null} onClick={() => void saveRename()}
               class="text-accent text-xs disabled:opacity-40">SAVE</button>
             <button type="button" onClick={() => setRenaming(null)} class="text-muted text-xs">CANCEL</button>
           </Show>
         </div>
-      )}</Index>
+      )}</For>
       <Show when={adding() != null} fallback={
         <button type="button" onClick={() => { setRenaming(null); setAdding('') }} class="text-accent text-xs py-2">+ ADD BAND</button>
       }>
         <div class="flex items-center gap-3 py-1 flex-wrap">
-          {nameInput(adding()!, setAdding, 'new band name')}
+          <NameInput value={adding()!} onInput={setAdding} label="new band name" />
           <button type="button" disabled={draftError() != null} onClick={() => void saveAdd()}
             class="text-accent text-xs disabled:opacity-40">ADD</button>
           <button type="button" onClick={() => setAdding(null)} class="text-muted text-xs">CANCEL</button>

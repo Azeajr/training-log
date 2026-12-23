@@ -1,4 +1,4 @@
-import { createSignal, Index, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import type { BandProfile, Exercise, Lift } from '../../types/domain'
 import { defaultBandProfile, validBandProfile } from '../../lib/band-loading'
 import { db } from '../../db'
@@ -95,10 +95,10 @@ export default function BandSettings(props: {
           <p class="text-muted text-xs">Changing raw load keeps each band's assistance fixed. To recalibrate, enter its measured effective load below at the current raw load. Logged sets stay unchanged.</p>
           <p class="text-muted text-xs">Bands stack: put several on a set and their assistance adds up, so measure each band on its own.</p>
           <p class="text-muted text-xs">Which bands you own, and how many, is in Settings › Equipment.</p>
-          {/* `Index`, not `For`: every stepper press rebuilds the array, and
+          {/* Not keyed: every stepper press rebuilds the array, and
               `For` keys on the item, so it would remount the row under the
               finger holding + down. A row is its position in the inventory. */}
-          <Index each={draft()!.bands}>{(band, i) => (
+          <For keyed={false} each={draft()!.bands}>{(band, i) => (
             <div class="flex items-center flex-wrap gap-2">
               <span class="uppercase tracking-widest text-xs w-24 break-words">{band().name}</span>
               <span>measured lb</span>
@@ -108,7 +108,7 @@ export default function BandSettings(props: {
                   not been measured on this movement, and is not offered on it. */}
               <Show when={band().assistance === 0}><span class="text-faint text-xs">not measured</span></Show>
             </div>
-          )}</Index>
+          )}</For>
           <label><input type="checkbox" checked={draft()!.maxAddedWeight != null} onChange={e => setDraft(p => ({ ...p!, maxAddedWeight: e.currentTarget.checked ? 0 : null }))} /> Limit suggested added weight</label>
           <Show when={draft()!.maxAddedWeight != null}>
             <Stepper value={draft()!.maxAddedWeight!} onChange={maxAddedWeight => setDraft(p => ({ ...p!, maxAddedWeight }))} step={2.5} min={0} fieldLabel="maximum added weight" emphasized />

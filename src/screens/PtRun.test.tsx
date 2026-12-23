@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@solidjs/testing-library'
-import { Router, Route } from '@solidjs/router'
+import { createRouter } from '@solidjs/router'
 import PtRun from './PtRun'
 import { db } from '../db/index'
 import { getPtRoutine, savePtRoutine, type PtExerciseDraft } from '../lib/pt'
@@ -45,14 +45,12 @@ const doneSets = (run: { sets: Record<string, { done: boolean }[]> } | undefined
 function renderRun(routineId?: number) {
   const api = createConfirmation()
   window.history.pushState({}, '', routineId === undefined ? '/pt/run' : `/pt/${routineId}/run`)
+  const Router = createRouter({ routes: [{ path: '/pt/run', component: PtRun }, { path: '/pt/:routineId/run', component: PtRun }] })
   return render(() => (
-    <ConfirmationContext.Provider value={api}>
-      <Router>
-        <Route path="/pt/run" component={PtRun} />
-        <Route path="/pt/:routineId/run" component={PtRun} />
-      </Router>
+    <ConfirmationContext value={api}>
+      <Router />
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   ))
 }
 
@@ -374,10 +372,10 @@ describe('PtRun screen', () => {
   it('dates the session from when the run started, not when it was saved', async () => {
     const id = await savePtRoutine(db, { name: 'Rehab', exercises: [repsDraft()] })
     const startedAt = new Date(2026, 8, 16, 23, 30).getTime()
+    // A run begun before midnight and finished after it.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(startedAt)
     startPtRun(id)
-    // Simulate a run begun before midnight and finished after it.
-    const { setPtRun } = await import('../store/pt-store') as unknown as { setPtRun: (v: Partial<{ startedAt: number }>) => void }
-    setPtRun({ startedAt })
+    now.mockRestore()
 
     renderRun(id)
     await screen.findByText('Band pull-apart')

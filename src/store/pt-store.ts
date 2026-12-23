@@ -1,11 +1,5 @@
-import { createStore, produce, reconcile, unwrap } from 'solid-js/store'
-import { batch, createEffect, createSignal } from 'solid-js'
+import { createEffect, createSignal, createStore, flush, snapshot } from 'solid-js'
 import type { PtDistanceUnit } from '../types/domain'
-
-// Set lists are positional and their members carry no id, so reconcile must
-// match by index. Left at its default it keys on `id`, sees undefined on every
-// member, and treats them as interchangeable.
-const RECONCILE_BY_INDEX = { key: null } as const
 
 /**
  * One set of one exercise within a run: whether it is done, and how it differed
@@ -179,13 +173,13 @@ function loadFromStorage(): { current: Partial<PtRunState>; paused: Record<strin
 }
 
 /**
- * A set as prescribed and not yet done. Factory — these are mutated by produce().
+ * A set as prescribed and not yet done. Factory — store edits mutate these in place.
  *
  * Carries no override keys at all, which is what "as prescribed" means here.
  */
 export const emptySet = (): PtRunSet => ({ done: false })
 
-// Factory, not a shared constant: `sets` is mutated in place by produce().
+// Factory, not a shared constant: `sets` is mutated in place.
 const emptyState = (): PtRunState => ({
   routineId: null,
   startedAt: null,
@@ -201,10 +195,15 @@ const restored = loadFromStorage()
 // Keep the original `state` entry readable so existing single-routine drafts
 // restore unchanged. Additional routines persist alongside it.
 const [pausedRuns, setPausedRuns] = createStore<Record<string, PtRunState>>(restored.paused)
-export const [ptRun, setPtRun] = createStore<PtRunState>({
+const [ptRun, setPtRun] = createStore<PtRunState>({
   ...emptyState(),
   ...restored.current,
 })
+export { ptRun }
+
+// Every exported edit below ends in `flush()`. Solid 2 holds a write back until
+// the next microtask, and callers read the run straight after changing it:
+// starting three routines in a row parks each one as the next begins.
 
 /** Progress for any routine, including ones the user has navigated away from. */
 export function getPtRun(routineId: number): PtRunState | undefined {
@@ -216,7 +215,7 @@ export function ptSessionRoutineIds(): number[] {
 }
 
 export function startPtSession(routineIds: number[]): void {
-  batch(() => routineIds.forEach(startPtRun))
+  routineIds.forEach(startPtRun)
 }
 
 // Non-null means the run is no longer being mirrored to localStorage, and says
@@ -228,23 +227,9 @@ export { ptPersistenceError }
 
 /** Must be called inside a reactive root (see main.tsx). */
 export function setupPtRunPersistence() {
-  createEffect(() => {
+  createEffect(serializeRuns, (runs) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        v: STORAGE_VERSION,
-        paused: pausedRuns,
-        state: {
-          routineId: ptRun.routineId,
-          startedAt: ptRun.startedAt,
-          sets: ptRun.sets,
-          exerciseNotes: ptRun.exerciseNotes,
-          notes: ptRun.notes,
-          // This serializer lists its keys rather than iterating PERSISTED_KEYS,
-          // so a new one has to be added here too. Leaving it out would lose v1
-          // provenance on the first ordinary save, before the run screen seeds.
-          pendingSeed: ptRun.pendingSeed,
-        },
-      }))
+      localStorage.setItem(STORAGE_KEY, runs)
       setPtPersistenceError(null)
     } catch (err) {
       setPtPersistenceError(err instanceof Error ? err.message : 'unknown error')
@@ -252,44 +237,69 @@ export function setupPtRunPersistence() {
   })
 }
 
+const serializeRuns = (): string => JSON.stringify({
+  v: STORAGE_VERSION,
+  paused: pausedRuns,
+  state: {
+    routineId: ptRun.routineId,
+    startedAt: ptRun.startedAt,
+    sets: ptRun.sets,
+    exerciseNotes: ptRun.exerciseNotes,
+    notes: ptRun.notes,
+    // This serializer lists its keys rather than iterating PERSISTED_KEYS,
+    // so a new one has to be added here too. Leaving it out would lose v1
+    // provenance on the first ordinary save, before the run screen seeds.
+    pendingSeed: ptRun.pendingSeed,
+  },
+})
+
 /** Test helper — clears the degraded-persistence state. */
 export function resetPtPersistenceError(): void {
   setPtPersistenceError(null)
+  flush()
+}
+
+// Field by field, so every key of the outgoing run is overwritten and nothing of
+// its set lists is merged into the incoming ones.
+function replaceRun(next: PtRunState): void {
+  setPtRun(run => { Object.assign(run, next) })
 }
 
 export function startPtRun(routineId: number): void {
   if (ptRun.routineId === routineId) return
-  batch(() => {
-    if (ptRun.routineId !== null) {
-      setPausedRuns(String(ptRun.routineId), structuredClone(unwrap(ptRun)))
-    }
-    const resumed = pausedRuns[String(routineId)]
-    const next = resumed ? structuredClone(unwrap(resumed)) : { ...emptyState(), routineId, startedAt: Date.now() }
-    setPausedRuns(produce(runs => { delete runs[String(routineId)] }))
-    setPtRun(reconcile(next, RECONCILE_BY_INDEX))
+  const resumed = pausedRuns[String(routineId)]
+  const next = resumed ? structuredClone(snapshot(resumed)) : { ...emptyState(), routineId, startedAt: Date.now() }
+  const parked = ptRun.routineId === null ? null : structuredClone(snapshot(ptRun))
+  setPausedRuns(runs => {
+    if (parked) runs[String(parked.routineId)] = parked
+    delete runs[String(routineId)]
   })
+  replaceRun(next)
+  flush()
 }
 
 export function clearPtRun(routineId: number | null = ptRun.routineId): void {
-  batch(() => {
-    if (routineId !== null) setPausedRuns(produce(runs => { delete runs[String(routineId)] }))
-    if (ptRun.routineId === routineId) setPtRun(reconcile(emptyState(), RECONCILE_BY_INDEX))
-  })
+  if (routineId !== null) setPausedRuns(runs => { delete runs[String(routineId)] })
+  if (ptRun.routineId === routineId) replaceRun(emptyState())
+  flush()
 }
 
 /** Drop every run in progress: on an import, which replaces the routines they belong to. */
 export function clearAllPtRuns(): void {
-  batch(() => {
-    setPausedRuns(reconcile({}, RECONCILE_BY_INDEX))
-    setPtRun(reconcile(emptyState(), RECONCILE_BY_INDEX))
-  })
+  setPausedRuns(() => ({}))
+  replaceRun(emptyState())
+  flush()
 }
 
 /** Applies `update` to whichever run owns `routineId` — the live one or a parked one. */
+function editRun(routineId: number | null, update: (state: PtRunState) => void): void {
+  if (routineId === ptRun.routineId) setPtRun(run => { update(run) })
+  else if (routineId !== null && getPtRun(routineId)) setPausedRuns(runs => { update(runs[String(routineId)]) })
+}
+
 function mutateRun(routineId: number | null, update: (state: PtRunState) => void): void {
-  const fn = produce(update)
-  if (routineId === ptRun.routineId) setPtRun(fn)
-  else if (routineId !== null && getPtRun(routineId)) setPausedRuns(String(routineId), fn)
+  editRun(routineId, update)
+  flush()
 }
 
 /** The sets of one exercise, in set-number order. Empty until the run seeds them. */
@@ -312,11 +322,21 @@ export function ptSetsFor(ptExerciseId: number, routineId = ptRun.routineId): Pt
  * marker cleared, after which it is as authoritative as any other.
  */
 export function ensurePtSets(ptExerciseId: number, count: number, routineId = ptRun.routineId): void {
+  seedPtSets([{ id: ptExerciseId, sets: count, routineId }])
+}
+
+/** `ensurePtSets` for a whole session, settled once rather than per exercise. */
+export function seedPtSets(exercises: { id?: number; sets: number; routineId: number | null }[]): void {
+  for (const ex of exercises) seedOne(ex.id!, ex.sets, ex.routineId)
+  flush()
+}
+
+function seedOne(ptExerciseId: number, count: number, routineId: number | null): void {
   const key = String(ptExerciseId)
   const run = routineId === null ? ptRun : getPtRun(routineId)
   if (run?.sets[key] != null && !run.pendingSeed.includes(key)) return
 
-  mutateRun(routineId, state => {
+  editRun(routineId, state => {
     const list = (state.sets[key] ??= [])
     while (list.length < count) list.push(emptySet())
     state.pendingSeed = state.pendingSeed.filter(id => id !== key)
@@ -426,8 +446,7 @@ export const withPtSetRemoved = <T extends PtRunSet>(sets: T[], setNumber: numbe
     : sets.filter((_, i) => i !== setNumber - 1).map(set => ({ ...set }))
 
 export function setPtExerciseNote(ptExerciseId: number, note: string, routineId = ptRun.routineId): void {
-  if (routineId === ptRun.routineId) setPtRun('exerciseNotes', String(ptExerciseId), note)
-  else if (routineId !== null && getPtRun(routineId)) setPausedRuns(String(routineId), 'exerciseNotes', String(ptExerciseId), note)
+  mutateRun(routineId, state => { state.exerciseNotes[String(ptExerciseId)] = note })
 }
 
 export function getPtExerciseNote(ptExerciseId: number, routineId = ptRun.routineId): string {
@@ -435,8 +454,7 @@ export function getPtExerciseNote(ptExerciseId: number, routineId = ptRun.routin
 }
 
 export function setPtNotes(notes: string, routineId = ptRun.routineId): void {
-  if (routineId === ptRun.routineId) setPtRun('notes', notes)
-  else if (routineId !== null && getPtRun(routineId)) setPausedRuns(String(routineId), 'notes', notes)
+  mutateRun(routineId, state => { state.notes = notes })
 }
 
 /** Per-exercise notes keyed by number, the shape `commitPtRun` takes. */

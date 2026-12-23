@@ -1,5 +1,5 @@
-import { Router, Route, useNavigate, useLocation } from '@solidjs/router'
-import { lazy, Suspense, Show, createEffect, createSignal, on, onMount, onCleanup, type ParentProps } from 'solid-js'
+import { createRouter, useNavigate, useLocation } from '@solidjs/router'
+import { lazy, Loading, Show, createEffect, createSignal, onSettled, type ParentProps } from 'solid-js'
 import { createConfirmation, ConfirmationContext } from './hooks/use-confirmation'
 import BottomNav from './components/layout/BottomNav'
 import LayoutCapture from './components/layout/LayoutCapture'
@@ -39,9 +39,8 @@ function AppShell(props: ParentProps) {
   // now say so. `null` is "not yet determined" — hold, don't redirect, or a slow
   // OPFS boot would throw a set-up user into onboarding.
   void refreshTrainingMaxPresence(db)
-  createEffect(() => {
-    if (location.pathname === '/setup') return
-    if (hasTrainingMaxes() === false) navigate('/setup', { replace: true })
+  createEffect(() => ({ path: location.pathname, setUp: hasTrainingMaxes() }), ({ path, setUp }) => {
+    if (path !== '/setup' && setUp === false) navigate('/setup', { replace: true })
   })
 
   // Restoring a tab from the browser's back/forward cache repaints the whole
@@ -51,14 +50,14 @@ function AppShell(props: ParentProps) {
   // app-switches where there's no repaint to mask. Hold an opaque veil for
   // one restored frame to cover the blip.
   const [restoring, setRestoring] = createSignal(false)
-  onMount(() => {
+  onSettled(() => {
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return
       setRestoring(true)
       requestAnimationFrame(() => requestAnimationFrame(() => setRestoring(false)))
     }
     window.addEventListener('pageshow', onPageShow)
-    onCleanup(() => window.removeEventListener('pageshow', onPageShow))
+    return () => window.removeEventListener('pageshow', onPageShow)
   })
 
   // The screen scrolls inside <main>; the document never does. iOS 27 was
@@ -74,9 +73,9 @@ function AppShell(props: ParentProps) {
   // which is now always 0. Do it for <main> instead.
   // eslint-disable-next-line no-unassigned-vars -- Solid `ref={mainEl}` reassigns at runtime
   let mainEl: HTMLElement | undefined
-  createEffect(on(() => location.pathname, () => {
+  createEffect(() => location.pathname, () => {
     if (mainEl) mainEl.scrollTop = 0
-  }, { defer: true }))
+  }, { defer: true })
 
   return (
     // No `user-select: none` and no contextmenu block here: both used to be set
@@ -95,9 +94,9 @@ function AppShell(props: ParentProps) {
         class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain"
         style={{ 'padding-bottom': 'var(--nav-h)' }}
       >
-        <Suspense fallback={<ScreenFallback />}>
+        <Loading fallback={<ScreenFallback />}>
           {props.children}
-        </Suspense>
+        </Loading>
       </main>
       <LayoutCapture />
       <Show when={location.pathname !== '/setup'}>
@@ -111,29 +110,33 @@ function AppShell(props: ParentProps) {
   )
 }
 
+const Router = createRouter({
+  routes: [
+    { path: '/', component: Today },
+    { path: '/today', component: Today },
+    { path: '/workout', component: Workout },
+    { path: '/history', component: History },
+    { path: '/stats', component: Stats },
+    { path: '/history/:sessionId/edit', component: HistoryEdit },
+    // `/pt/new` before the dynamic sibling: it is the routine builder with no
+    // routine yet, and must not be read as a routine id.
+    { path: '/pt', component: PT },
+    { path: '/pt/new', component: PtRoutineEdit },
+    { path: '/pt/run', component: PtRun },
+    { path: '/pt/:routineId/edit', component: PtRoutineEdit },
+    { path: '/pt/:routineId/run', component: PtRun },
+    { path: '/settings', component: Settings },
+    { path: '/setup', component: Setup },
+  ],
+})
+
 export default function App() {
   const confirmation = createConfirmation()
 
   return (
-    <ConfirmationContext.Provider value={confirmation}>
-      <Router root={AppShell}>
-        <Route path="/" component={Today} />
-        <Route path="/today" component={Today} />
-        <Route path="/workout" component={Workout} />
-        <Route path="/history" component={History} />
-        <Route path="/stats" component={Stats} />
-        <Route path="/history/:sessionId/edit" component={HistoryEdit} />
-        {/* `/pt/new` before the dynamic sibling: it is the routine builder with
-            no routine yet, and must not be read as a routine id. */}
-        <Route path="/pt" component={PT} />
-        <Route path="/pt/new" component={PtRoutineEdit} />
-        <Route path="/pt/run" component={PtRun} />
-        <Route path="/pt/:routineId/edit" component={PtRoutineEdit} />
-        <Route path="/pt/:routineId/run" component={PtRun} />
-        <Route path="/settings" component={Settings} />
-        <Route path="/setup" component={Setup} />
-      </Router>
+    <ConfirmationContext value={confirmation}>
+      <Router>{props => <AppShell>{props.children}</AppShell>}</Router>
       <ConfirmationDialog />
-    </ConfirmationContext.Provider>
+    </ConfirmationContext>
   )
 }
