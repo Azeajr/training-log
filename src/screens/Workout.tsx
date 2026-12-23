@@ -51,6 +51,7 @@ import ExerciseHistoryModal from '../components/modals/ExerciseHistoryModal'
 import LiftHistoryModal from '../components/modals/LiftHistoryModal'
 import { ASSISTANCE_SECTIONS, SECTION_LABEL, type AssistanceSlot } from '../lib/assistance'
 import Button from '../components/ui/Button'
+import Fold from '../components/ui/Fold'
 
 interface LoadedCrossBlock {
   movementLiftId: number
@@ -1104,18 +1105,19 @@ export default function Workout() {
           went under it on desktop and "session options" — the only route to
           SKIP LIFT and EXIT WITHOUT SAVING — could not be tapped at all. */}
       <div class="p-4 md:px-8 md:pt-8 font-mono pb-48 max-w-3xl mx-auto">
-        <Button
+        <h2 class="mb-6"><Button
           onClick={() => setLiftHistoryId(workout.activeSession!.liftId)}
-          class="w-full text-left cursor-pointer mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          class="w-full text-left pointer-coarse:min-h-11"
           aria-label={`View history for ${liftName()}`}
         >
           <Rule
+            level={0}
             label={liftName()}
             labelSuffix={`. WEEK ${workout.activeSession!.week}${workout.activeSession!.week === 4 ? ' . DELOAD' : ''}`}
             class={workout.activeSession!.week === 4 ? 'text-info hover:text-info/70' : 'text-muted hover:text-text-dim'}
             labelClass={`${workout.activeSession!.week === 4 ? 'text-info' : 'text-text'} underline underline-offset-2 decoration-faint hover:decoration-accent`}
           />
-        </Button>
+        </Button></h2>
 
         {/* Logged sets are in the database; the cursor, the accessory work
             and the session notes are not — they live in the workout store
@@ -1363,21 +1365,19 @@ export default function Workout() {
             onInput={setNotes}
             rows={3}
             placeholder="session notes..."
-            textareaClass="w-full bg-surface border border-border text-text font-mono px-3 py-3 text-sm focus:outline-none focus:border-accent resize-none"
           />
         </div>
 
         {/* The two ways to end a session without keeping it, one deliberate tap
             back from the one way to keep it. */}
         <div class="mt-3">
-          <Button
-            onClick={() => setShowOptions(v => !v)}
-            aria-expanded={`${showOptions()}`}
-            class="text-faint hover:text-text-dim font-mono text-xs tracking-widest"
+          <Fold
+            open={showOptions()}
+            onOpenChange={setShowOptions}
+            unmount
+            triggerClass="flex items-center gap-2 min-h-8 pointer-coarse:min-h-11 text-faint hover:text-text-dim font-mono text-xs tracking-widest"
+            trigger="session options"
           >
-            session options {showOptions() ? '▾' : '▸'}
-          </Button>
-          <Show when={showOptions()}>
             <div class="flex gap-3 mt-3">
               <Button
                 onClick={() => void handleSkip()}
@@ -1394,7 +1394,7 @@ export default function Workout() {
                 EXIT WITHOUT SAVING
               </Button>
             </div>
-          </Show>
+          </Fold>
         </div>
 
         <Show when={pickerSlot() !== null && lift()}>

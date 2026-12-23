@@ -182,10 +182,10 @@ export default function BandLoadControls(props: {
           `For` would remount every chip under the finger that pressed it. */}
       <div role="group" aria-label={`${props.label ?? ''} bands`.trim()} class="flex items-center gap-1 flex-wrap">
         <span class="mr-1">Bands</span>
-        <ToggleChip active={props.value.bands.length === 0} onClick={() => { if (props.value.bands.length) changeBands([]) }}>NONE</ToggleChip>
+        <ToggleChip active={props.value.bands.length === 0} onChange={() => { if (props.value.bands.length) changeBands([]) }}>NONE</ToggleChip>
         <For keyed={false} each={offered()}>{b => {
           const n = () => countOn(props.value.bands, b().name)
-          return <ToggleChip active={n() > 0} onClick={() => stepBand(b().name)} class="uppercase">
+          return <ToggleChip active={n() > 0} onChange={() => stepBand(b().name)} class="uppercase">
             {b().name}{n() > 1 ? ` ×${n()}` : ''}{recorded && b().name === recorded.name ? ' (recorded)' : ''}
           </ToggleChip>
         }}</For>

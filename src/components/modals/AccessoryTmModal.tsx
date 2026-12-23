@@ -45,7 +45,7 @@ export default function AccessoryTmModal(props: Props) {
               <ToggleChip
                 class="w-full text-left"
                 active={isPicked(r.exerciseId)}
-                onClick={() => toggle(r.exerciseId)}
+                onChange={() => toggle(r.exerciseId)}
               >
                 <span class="block uppercase">{r.exerciseName}</span>
                 <span class="block text-muted">

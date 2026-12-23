@@ -117,36 +117,40 @@ export default function RecordsPanel(props: Props) {
     setTms(tmRows)
   }
 
+  const lb = () => <span class="text-xs text-muted ml-1 tracking-widest">LB</span>
+
   const recordRows = () => (
-    <div class={props.compact ? 'space-y-2' : 'space-y-3 mb-10'}>
+    <table class={`w-full ${props.compact ? '' : 'mb-10'}`}>
+      <caption class="sr-only">Heaviest set and best estimated 1RM</caption>
+      <thead class="sr-only">
+        <tr><th scope="col">Record</th><th scope="col">Weight</th><th scope="col">Set</th></tr>
+      </thead>
       <For each={records()}>
         {r => (
-          <div>
-            <div class="flex items-baseline gap-4">
-              <span class="flex-1 truncate text-text uppercase tracking-wider">{r.name}</span>
+          <tbody>
+            <tr class="align-baseline">
+              <th scope="row" class={`text-left font-normal text-text uppercase tracking-wider break-words ${props.compact ? 'pt-1' : 'pt-2'}`}>{r.name}</th>
               <Show
                 when={r.maxWeight !== null}
-                fallback={<span class="text-faint text-xs tracking-widest">NO SETS YET</span>}
+                fallback={<td colspan={2} class="text-right text-faint text-xs tracking-widest">NO SETS YET</td>}
               >
-                <span class={`text-accent ${props.compact ? 'text-xl' : 'text-2xl'}`}>
-                  {r.maxWeight}<span class="text-xs text-muted ml-1 tracking-widest">LB</span>
-                </span>
-                <span class="text-muted text-sm w-20 text-right">×{r.maxWeightReps}</span>
+                <td class={`text-right whitespace-nowrap text-accent ${props.compact ? 'text-xl' : 'text-2xl'}`}>{r.maxWeight}{lb()}</td>
+                <td class="text-muted text-sm w-24 text-right">×{r.maxWeightReps}</td>
               </Show>
-            </div>
+            </tr>
             <Show when={r.e1rm !== null}>
-              <div class="flex items-baseline gap-4 pl-2">
-                <span class="flex-1 text-faint text-xs tracking-widest">EST. 1RM</span>
-                <span class="text-text text-sm">
-                  {r.e1rm}<span class="text-xs text-muted ml-1 tracking-widest">LB</span>
-                </span>
-                <span class="text-muted text-sm w-20 text-right">{r.weight}×{r.reps}</span>
-              </div>
+              <tr class="align-baseline">
+                <th scope="row" class="pl-2 text-left font-normal text-faint text-xs tracking-widest">
+                  <span class="sr-only">{r.name} </span>EST. 1RM
+                </th>
+                <td class="text-right whitespace-nowrap text-text text-sm">{r.e1rm}{lb()}</td>
+                <td class="text-muted text-sm w-24 text-right">{r.weight}×{r.reps}</td>
+              </tr>
             </Show>
-          </div>
+          </tbody>
         )}
       </For>
-    </div>
+    </table>
   )
 
   return (
@@ -166,12 +170,12 @@ export default function RecordsPanel(props: Props) {
         {recordRows()}
 
         <Rule label="TRAINING MAX . PROGRESSION" class="text-muted mb-4" />
-        <div class="space-y-4">
+        <ul class="space-y-4">
           <For each={tms()}>
             {t => (
-              <div>
+              <li>
                 <div class="flex items-baseline gap-3 mb-1">
-                  <span class="flex-1 truncate text-text uppercase tracking-wider">{t.name}</span>
+                  <h3 class="flex-1 min-w-0 break-words text-text uppercase tracking-wider">{t.name}</h3>
                   <span class="text-text text-lg">
                     {t.current}<span class="text-xs text-muted ml-1 tracking-widest">LB</span>
                   </span>
@@ -191,18 +195,18 @@ export default function RecordsPanel(props: Props) {
                     </div>
                   }
                 >
-                  <div class="text-muted text-xs tracking-wider pl-2 flex flex-wrap gap-x-2 gap-y-1">
+                  <ol class="text-muted text-xs tracking-wider pl-2 flex flex-wrap gap-x-2 gap-y-1">
                     <For each={t.sequence}>
                       {(w, i) => (
-                        <span><Show when={i() > 0}><span class="text-faint">→ </span></Show>{w}</span>
+                        <li><Show when={i() > 0}><span aria-hidden="true" class="text-faint">→ </span></Show>{w}</li>
                       )}
                     </For>
-                  </div>
+                  </ol>
                 </Show>
-              </div>
+              </li>
             )}
           </For>
-        </div>
+        </ul>
       </Show>
     </Show>
     </Show>

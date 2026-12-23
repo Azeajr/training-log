@@ -1,3 +1,5 @@
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/solid/checkbox'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { createSignal, For, onCleanup, Show, onSettled } from 'solid-js'
 import { useBeforeLeave, useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
@@ -36,6 +38,7 @@ import SectionLabel from '../components/layout/SectionLabel'
 // only InlineConfirm's look for their ✕.
 import { GLYPH_BUTTON_CLASS } from '../components/ui/InlineConfirm'
 import Button from '../components/ui/Button'
+import { CHECKBOX } from '../components/ui/CheckRow'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -304,16 +307,17 @@ export default function PT() {
                 {routine => (
                   <div class="border border-border px-3 py-2">
                     <div class="flex items-center justify-between gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         aria-label={`Include ${routine.name}`}
                         checked={!!getPtRun(routine.id!) || selected().includes(routine.id!)}
                         disabled={!!getPtRun(routine.id!) || (counts()[routine.id!] ?? 0) === 0}
-                        onChange={e => setSelected(ids => e.currentTarget.checked
+                        onCheckedChange={checked => setSelected(ids => checked === true
                           ? [...ids, routine.id!]
                           : ids.filter(id => id !== routine.id))}
-                        class="h-5 w-5 shrink-0 accent-accent"
-                      />
+                        class={`${CHECKBOX} relative after:absolute after:-inset-2.5`}
+                      >
+                        <CheckboxIndicator aria-hidden="true">✓</CheckboxIndicator>
+                      </Checkbox>
                       <div class="min-w-0">
                         <div class="text-text text-sm uppercase tracking-widest truncate">{routine.name}</div>
                         <div class="text-faint text-xs tracking-widest">
@@ -415,13 +419,14 @@ export default function PT() {
           <div class="space-y-1">
             <For each={history()}>
               {summary => (
-                <div class="border-b border-border/50 py-2">
+                <Collapsible
+                  open={openSession() === summary.session.id}
+                  onOpenChange={() => void toggleDetail(summary.session.id!)}
+                  class="border-b border-border/50 py-2"
+                >
                   <div class="flex items-center justify-between gap-2">
-                    <Button
-                      onClick={() => void toggleDetail(summary.session.id!)}
-                      aria-expanded={`${openSession() === summary.session.id}`}
-                      aria-controls={`pt-session-${summary.session.id}`}
-                      class="flex-1 min-w-0 text-left flex items-center justify-between gap-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    <CollapsibleTrigger
+                      class="flex-1 min-w-0 min-h-11 text-left flex items-center justify-between gap-3 text-sm"
                     >
                       <FoldGlyph expanded={openSession() === summary.session.id} class="text-faint text-xs shrink-0" />
                       <span class="text-faint text-xs tracking-widest w-20 shrink-0">
@@ -437,7 +442,7 @@ export default function PT() {
                       <span class={summary.done === summary.total ? 'text-accent text-xs tracking-widest' : 'text-warn text-xs tracking-widest'}>
                         {summary.done}/{summary.total}
                       </span>
-                    </Button>
+                    </CollapsibleTrigger>
                     <Button
                       onClick={() => void handleDeleteSession(summary)}
                       aria-label={`Delete ${summary.routineName} run from ${runWhen(summary.session.date)}`}
@@ -447,8 +452,7 @@ export default function PT() {
                     </Button>
                   </div>
 
-                  <Show when={openSession() === summary.session.id}>
-                    <div id={`pt-session-${summary.session.id}`} class="pl-16 pt-2 pb-1">
+                  <CollapsiblePanel class="pl-16 pt-2 pb-1">
                       <Show when={detail()} fallback={<p class={LOADING_CLASS}>Loading…</p>}>
                         <Show when={!editing()} fallback={
                           <PtSessionEditor
@@ -514,9 +518,8 @@ export default function PT() {
                         </Show>
                         </Show>
                       </Show>
-                    </div>
-                  </Show>
-                </div>
+                  </CollapsiblePanel>
+                </Collapsible>
               )}
             </For>
           </div>

@@ -1,3 +1,5 @@
+import { announce } from '@ui-sdk/core'
+import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/solid/progress'
 import { createSignal, createEffect, onCleanup, Show, untrack } from 'solid-js'
 import { workout, stopRest } from '../../store/workout-store'
 import { settings } from '../../store/settings-store'
@@ -102,11 +104,6 @@ export default function RestTimer() {
 
   const target = () => restTarget(workout.restType, activeThresholds())
   const remaining = () => target() - elapsed()
-  const progress = () => {
-    const t = target()
-    return t > 0 ? Math.min(1, elapsed() / t) : 1
-  }
-
   createEffect(() => ({
     isResting: workout.isResting,
     restStartedAt: workout.restStartedAt,
@@ -203,6 +200,9 @@ export default function RestTimer() {
       const cue = phaseToCue[currPhase]
       trace('cue.phase', { prev: prevPhase, curr: currPhase, elapsed: e, cue, hidden: document.hidden })
       if (cue) playCue(cue)
+      // The bell for someone who has it muted and is not looking.
+      const { message } = restStatus(e, type, t)
+      if (message) announce(message)
     }
   })
 
@@ -256,12 +256,17 @@ export default function RestTimer() {
         </div>
         {/* One depleting rule. Cheaper to read at arm's length than digits.
             Volatile: its per-tick width is not a layout change worth sampling. */}
-        <div data-layout-volatile class="h-0.5 bg-border-dim mt-3">
-          <div
-            class={`h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`}
-            style={{ width: `${progress() * 100}%` }}
-          />
-        </div>
+        <Progress
+          aria-label="Rest"
+          value={Math.min(elapsed(), target())}
+          max={Math.max(1, target())}
+          getValueLabel={() => overrun() ? `${formatDuration(-remaining())} over` : `${formatDuration(remaining())} left of ${formatDuration(target())}`}
+          class="mt-3"
+        >
+          <ProgressTrack data-layout-volatile class="block h-0.5 bg-border-dim">
+            <ProgressIndicator class={`block h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`} />
+          </ProgressTrack>
+        </Progress>
         <Show when={status().message}>
           <div class="text-warn text-xs uppercase tracking-widest mt-2">{status().message}</div>
         </Show>

@@ -1,14 +1,19 @@
-import { Show, For } from 'solid-js'
+import { Show } from 'solid-js'
 import Stepper from './Stepper'
-import ToggleChip from '../ui/ToggleChip'
+import ChoiceChips from '../ui/ChoiceChips'
+import TextField from '../ui/TextField'
 import type { ExerciseCategory, PlateMode } from '../../types/domain'
 import { EXERCISE_CATEGORIES, CATEGORY_LABEL } from '../../lib/assistance'
 import { PLATE_MODE_LABEL, PLATE_MODES } from '../../lib/plate-loading'
 import Button from '../ui/Button'
 
+const CATEGORIES = EXERCISE_CATEGORIES.map(value => ({ value, label: CATEGORY_LABEL[value].toUpperCase() }))
+const MODES = PLATE_MODES.map(value => ({ value, label: PLATE_MODE_LABEL[value] }))
+
 interface Props {
   name: string
   onNameChange: (v: string) => void
+  nameError?: string | null
   increment: number | null
   onIncrementChange: (v: number) => void
   category?: ExerciseCategory
@@ -24,46 +29,20 @@ interface Props {
 
 export default function ExerciseEditor(props: Props) {
   return (
-    <div class={`flex flex-col gap-2${props.fullWidth ? ' flex-1' : ''}`}>
-      <input
-        type="text"
+    <div onKeyDown={e => { if (e.key === 'Escape') props.onCancel() }} class={`flex flex-col gap-3${props.fullWidth ? ' flex-1' : ''}`}>
+      <TextField
+        label="Exercise name"
         value={props.name}
-        onInput={e => props.onNameChange(e.currentTarget.value)}
-        onKeyDown={e => { if (e.key === 'Enter') props.onSave(); if (e.key === 'Escape') props.onCancel() }}
-        class="bg-surface border border-accent text-text px-2 py-0.5 w-full focus:outline-none text-base font-mono"
+        onChange={v => props.onNameChange(v)}
+        onEnter={() => props.onSave()}
+        error={props.nameError}
         autofocus
       />
       <Show when={props.onCategoryChange}>
-        <div class="flex items-center gap-2">
-          <span class="text-muted text-xs uppercase tracking-widest w-20">Category</span>
-          <div class="flex gap-1 flex-wrap">
-            <For each={EXERCISE_CATEGORIES}>{(c) => (
-              <ToggleChip
-                active={(props.category ?? 'push') === c}
-                onClick={() => props.onCategoryChange!(c)}
-              >
-                {CATEGORY_LABEL[c].toUpperCase()}
-              </ToggleChip>
-            )}</For>
-          </div>
-        </div>
+        <ChoiceChips label="Category" value={props.category ?? 'push'} onChange={c => props.onCategoryChange!(c)} options={CATEGORIES} />
       </Show>
       <Show when={props.onPlateModeChange}>
-        <div class="flex items-center gap-2">
-          <span class="text-muted text-xs uppercase tracking-widest w-20">Plates</span>
-          <div class="flex gap-1">
-            <For each={PLATE_MODES}>
-              {m => (
-                <ToggleChip
-                  active={(props.plateMode ?? 'none') === m}
-                  onClick={() => props.onPlateModeChange!(m)}
-                >
-                  {PLATE_MODE_LABEL[m]}
-                </ToggleChip>
-              )}
-            </For>
-          </div>
-        </div>
+        <ChoiceChips label="Plates" value={props.plateMode ?? 'none'} onChange={m => props.onPlateModeChange!(m)} options={MODES} />
         <Show when={(props.plateMode ?? 'none') !== 'none' && props.onImplementBaseChange}>
           <div class="flex items-center gap-2">
             <span class="text-muted text-xs uppercase tracking-widest w-20">Base lb</span>
@@ -79,8 +58,8 @@ export default function ExerciseEditor(props: Props) {
         </div>
       </Show>
       <div class="flex gap-3">
-        <Button onClick={props.onSave} class="border border-accent text-accent px-2 py-1 text-lg sm:text-xl font-mono">SAVE</Button>
-        <Button onClick={props.onCancel} class="text-muted text-lg sm:text-xl">cancel</Button>
+        <Button onClick={props.onSave} class="border border-accent text-accent px-3 py-2 text-sm font-mono tracking-widest">SAVE</Button>
+        <Button onClick={props.onCancel} class="text-muted px-3 text-sm hover:text-text">cancel</Button>
       </div>
     </div>
   )

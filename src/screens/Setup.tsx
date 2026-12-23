@@ -9,10 +9,12 @@ import { noteTrainingMaxAdded } from '../lib/training-max'
 import { loadSettings } from '../store/settings-store'
 import Rule from '../components/layout/Rule'
 import SectionLabel from '../components/layout/SectionLabel'
-import ToggleChip from '../components/ui/ToggleChip'
 import Stepper from '../components/forms/Stepper'
 import LiftSetupModal, { type DraftLiftFields } from '../components/modals/LiftSetupModal'
 import Button from '../components/ui/Button'
+import ImportButton from '../components/ui/ImportButton'
+import MoveButtons from '../components/ui/MoveButtons'
+import { AddLiftForm, EditLiftForm, NEW_LIFT } from '../components/forms/LiftForms'
 
 export default function Setup() {
   const navigate = useNavigate()
@@ -20,8 +22,6 @@ export default function Setup() {
   const [tmValues, setTmValues] = createSignal<Record<number, number>>({})
   const [saving, setSaving] = createSignal(false)
   const [importError, setImportError] = createSignal<string | null>(null)
-  // eslint-disable-next-line no-unassigned-vars -- Solid `ref={importInputRef}` reassigns at runtime
-  let importInputRef!: HTMLInputElement
 
   // Lifts enriched with cross-lift block counts so step 1 can show at a glance
   // what's already been configured on each lift.
@@ -47,10 +47,7 @@ export default function Setup() {
   // Onboarding import: jump straight into the OS file picker instead of routing
   // through Settings. No "overwrite all data" confirm — onboarding only holds
   // seed defaults, there is nothing of the user's to clobber.
-  const handleImportFile = async (e: Event & { currentTarget: HTMLInputElement }) => {
-    const file = e.currentTarget.files?.[0]
-    e.currentTarget.value = ''
-    if (!file) return
+  const handleImportFile = async (file: File) => {
     setImportError(null)
     try {
       await importJson(db, file)
@@ -69,39 +66,20 @@ export default function Setup() {
   const [setupLiftId, setSetupLiftId] = createSignal<number | null>(null)
   const [draftLift, setDraftLift] = createSignal<DraftLiftFields | null>(null)
   const [showAddLift, setShowAddLift] = createSignal(false)
-  const [newLiftName, setNewLiftName] = createSignal('')
-  const [newLiftIncrement, setNewLiftIncrement] = createSignal(5)
-  const [newLiftBase, setNewLiftBase] = createSignal(95)
-  const [newLiftType, setNewLiftType] = createSignal<'upper' | 'lower'>('upper')
+  const [newLift, setNewLift] = createSignal(NEW_LIFT)
   const [editingLift, setEditingLift] = createSignal<number | null>(null)
-  const [editLiftName, setEditLiftName] = createSignal('')
-  const [editLiftIncrement, setEditLiftIncrement] = createSignal(5)
 
-  const resetAddForm = () => {
-    setNewLiftName('')
-    setNewLiftIncrement(5)
-    setNewLiftBase(95)
-    setNewLiftType('upper')
-  }
 
   // Don't create the lift yet — stash the form values and open setup against a
   // draft. The lift is persisted only if the user commits (DONE) in the modal;
   // cancelling drops them back here with the fields intact.
   const handleAddLift = () => {
-    if (!newLiftName().trim()) return
-    setDraftLift({
-      name: newLiftName().trim(),
-      progressionIncrement: newLiftIncrement(),
-      baseWeight: newLiftBase(),
-      liftType: newLiftType(),
-    })
+    setDraftLift({ ...newLift(), name: newLift().name.trim() })
     setShowAddLift(false)
   }
 
-  const handleSaveLiftEdit = async (id: number) => {
-    const name = editLiftName().trim()
-    if (!name) return
-    await updateLift(db, id, { name, progressionIncrement: editLiftIncrement() })
+  const handleSaveLiftEdit = async (id: number, changes: { name: string; progressionIncrement: number }) => {
+    await updateLift(db, id, changes)
     setEditingLift(null)
     await refetch()
   }
@@ -145,7 +123,7 @@ export default function Setup() {
   return (
     <div class="max-w-md mx-auto px-4 py-8">
       <div class="mb-8">
-        <SectionLabel class="mb-1">TRAINING LOG</SectionLabel>
+        <SectionLabel level={0} class="mb-1">TRAINING LOG</SectionLabel>
         <h1 class="text-text text-xl font-mono mb-4">{stepTitle()}</h1>
         {/* Three-step onboarding is a real sequence, so the numbered rail
             encodes true progress — done / current / upcoming. Decorative
@@ -196,20 +174,7 @@ export default function Setup() {
             <div class="py-1 border-b border-border-dim">
               <Show when={editingLift() === l.id} fallback={
                 <div class="flex items-center gap-2">
-                  <div class="flex flex-col">
-                    <Button
-                      onClick={() => void handleMoveLift(l.id!, 'up')}
-                      disabled={i() === 0}
-                      class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
-                      aria-label="Move up"
-                    >▲</Button>
-                    <Button
-                      onClick={() => void handleMoveLift(l.id!, 'down')}
-                      disabled={i() === (lifts()?.length ?? 0) - 1}
-                      class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
-                      aria-label="Move down"
-                    >▼</Button>
-                  </div>
+                  <MoveButtons name={l.name} index={i()} count={lifts()?.length ?? 0} onMove={delta => handleMoveLift(l.id!, delta === -1 ? 'up' : 'down')} />
                   <span class="text-text uppercase tracking-widest text-sm flex-1">{l.name}</span>
                   <Show when={l.crossCount > 0}>
                     <span class="text-faint text-[10px] tracking-normal">
@@ -218,7 +183,7 @@ export default function Setup() {
                   </Show>
                   <span class="text-faint text-xs">+{l.progressionIncrement}</span>
                   <Button
-                    onClick={() => { setEditingLift(l.id!); setEditLiftName(l.name); setEditLiftIncrement(l.progressionIncrement) }}
+                    onClick={() => { setEditingLift(l.id!) }}
                     class="text-muted text-xs hover:text-accent"
                   >rename</Button>
                   <Button onClick={() => setSetupLiftId(l.id!)} class="text-faint text-xs hover:text-accent">advanced</Button>
@@ -227,23 +192,11 @@ export default function Setup() {
                   </Show>
                 </div>
               }>
-                <div class="flex flex-col gap-2">
-                  <input
-                    type="text"
-                    value={editLiftName()}
-                    onInput={e => setEditLiftName(e.currentTarget.value)}
-                    class="bg-surface border border-border text-text px-2 py-1 focus:outline-none focus:border-accent"
-                  />
-                  <div class="flex items-center gap-2">
-                    <span class="text-muted text-xs w-20">increment</span>
-                    <Stepper value={editLiftIncrement()} onChange={setEditLiftIncrement} step={5} min={0} max={50} fieldLabel="progression increment" />
-                    <span class="text-muted text-xs">lb</span>
-                  </div>
-                  <div class="flex gap-3">
-                    <Button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</Button>
-                    <Button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
-                  </div>
-                </div>
+                <EditLiftForm
+                  lift={l}
+                  onSave={changes => handleSaveLiftEdit(l.id!, changes)}
+                  onCancel={() => setEditingLift(null)}
+                />
               </Show>
             </div>
           )}
@@ -257,36 +210,12 @@ export default function Setup() {
             + ADD LIFT
           </Button>
         }>
-          <div class="flex flex-col gap-2 mt-2">
-            <input
-              type="text"
-              value={newLiftName()}
-              onInput={e => setNewLiftName(e.currentTarget.value)}
-              placeholder="Lift name"
-              class="bg-surface border border-border text-text px-2 py-1 focus:outline-none focus:border-accent"
-            />
-            <div class="flex items-center gap-2">
-              <span class="text-muted text-xs w-20">increment</span>
-              <Stepper value={newLiftIncrement()} onChange={setNewLiftIncrement} step={5} min={0} max={50} fieldLabel="progression increment" />
-              <span class="text-muted text-xs">lb</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-muted text-xs w-20">base wt</span>
-              <Stepper value={newLiftBase()} onChange={setNewLiftBase} step={5} min={0} max={500} fieldLabel="base weight" />
-              <span class="text-muted text-xs">lb</span>
-            </div>
-            <div class="flex gap-2">
-              <For each={(['upper', 'lower'] as const)}>{type => (
-                <ToggleChip active={newLiftType() === type} onClick={() => setNewLiftType(type)}>
-                  {type}
-                </ToggleChip>
-              )}</For>
-            </div>
-            <div class="flex gap-3">
-              <Button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</Button>
-              <Button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
-            </div>
-          </div>
+          <AddLiftForm
+            draft={newLift()}
+            onChange={changes => setNewLift(d => ({ ...d, ...changes }))}
+            onAdd={handleAddLift}
+            onCancel={() => setShowAddLift(false)}
+          />
         </Show>
 
         <div class="mt-8 flex flex-col gap-3">
@@ -297,22 +226,13 @@ export default function Setup() {
           >
             NEXT
           </Button>
-          <Button
-            onClick={() => importInputRef.click()}
-            class="text-muted text-xs uppercase tracking-widest py-2"
+          <ImportButton
+            onFile={file => void handleImportFile(file)}
+            error={importError()}
+            class="w-full text-muted text-xs uppercase tracking-widest py-2 hover:text-text"
           >
             IMPORT INSTEAD
-          </Button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json"
-            class="hidden"
-            onChange={e => void handleImportFile(e)}
-          />
-          <Show when={importError()}>
-            <div class="text-danger text-xs">{importError()}</div>
-          </Show>
+          </ImportButton>
         </div>
       </Show>
 
@@ -335,6 +255,7 @@ export default function Setup() {
                 step={5}
                 min={BAR_WEIGHT}
                 max={1000}
+                fieldLabel={`${lift.name} training max`}
                 label={`tm-${lift.name.toLowerCase().replace(/\s+/g, '-')}`}
               />
               <span class="text-muted text-xs">lb</span>
@@ -363,14 +284,11 @@ export default function Setup() {
         <LiftSetupModal
           liftId={setupLiftId() ?? undefined}
           draftLift={draftLift() ?? undefined}
-          onCommit={() => { setSetupLiftId(null); setDraftLift(null); resetAddForm(); void refetch() }}
+          onCommit={() => { setSetupLiftId(null); setDraftLift(null); setNewLift(NEW_LIFT); void refetch() }}
           onCancel={() => {
             const d = draftLift()
             if (d) {
-              setNewLiftName(d.name)
-              setNewLiftIncrement(d.progressionIncrement)
-              setNewLiftBase(d.baseWeight)
-              setNewLiftType(d.liftType)
+              setNewLift(d)
               setShowAddLift(true)
               setDraftLift(null)
             } else {

@@ -1,3 +1,7 @@
+import { Separator } from '@ui-sdk/solid/separator'
+import { Dynamic } from '@solidjs/web'
+import { Show } from 'solid-js'
+
 const FILL = '-'.repeat(80)
 
 interface Props {
@@ -12,34 +16,27 @@ interface Props {
   // Set when a caller supplies the accessible name some other way and this
   // instance is pure decoration (the dashes read as noise otherwise).
   'aria-hidden'?: 'true' | 'false'
+  /** Its heading level. 0 inside a button or a heading, where one can't nest. */
+  level?: 0 | 2 | 3
 }
 
 export default function Rule(props: Props) {
+  const look = () => `flex overflow-hidden whitespace-pre text-xs tracking-widest uppercase ${props.class ?? 'text-muted'}`
   return (
-    <div
-      aria-hidden={props['aria-hidden']}
-      class={`flex overflow-hidden whitespace-pre text-xs tracking-widest uppercase ${props.class ?? 'text-muted'}`}
+    <Show
+      when={props.label}
+      fallback={<Separator class={look()}><span aria-hidden="true">{FILL}</span></Separator>}
     >
-      {/* The dashes are the look; they are not the name. Rendered as ordinary
-          text they became part of the accessible text of every divider in the
-          app — sixteen call sites, of which exactly one worked around it. The
-          workaround belongs here, so callers need no aria-hidden and Modal can
-          drop its own (F64). */}
-      {props.label
-        ? (
-          <>
-            <span aria-hidden="true" class="shrink-0">--- </span>
-            {/* The label gives way before anything after it. This was one
-                clipped line, so a long name cut off whatever followed it — on
-                a phone, a lift's ". WEEK 4 . DELOAD" or a PT run's "1/3" —
-                with nothing to say anything was missing. Now the name ends in
-                an ellipsis and the suffix stays; the fill takes what is left. */}
-            <span class={`truncate ${props.labelClass ?? ''}`}>{props.label}</span>
-            {props.labelSuffix ? <span class="shrink-0">{` ${props.labelSuffix}`}</span> : null}
-            <span aria-hidden="true" class="flex-1 min-w-0 overflow-hidden"> {FILL}</span>
-          </>
-        )
-        : <span aria-hidden="true">{FILL}</span>}
-    </div>
+      <Dynamic component={props.level === 0 ? 'div' : `h${props.level ?? 2}`} aria-hidden={props['aria-hidden']} class={look()}>
+        {/* The dashes are the look; they are not the name (F64). */}
+        <span aria-hidden="true" class="shrink-0">--- </span>
+        {/* The label gives way before anything after it: a long name must not
+            clip a lift's ". WEEK 4 . DELOAD" or a PT run's "1/3" off a phone
+            with nothing to say anything was missing. */}
+        <span class={`truncate ${props.labelClass ?? ''}`}>{props.label}</span>
+        <Show when={props.labelSuffix}><span class="shrink-0">{` ${props.labelSuffix}`}</span></Show>
+        <span aria-hidden="true" class="flex-1 min-w-0 overflow-hidden"> {FILL}</span>
+      </Dynamic>
+    </Show>
   )
 }

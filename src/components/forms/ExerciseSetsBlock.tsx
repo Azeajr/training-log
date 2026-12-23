@@ -36,17 +36,17 @@ export default function ExerciseSetsBlock(props: Props) {
           <SectionLabel tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>{props.name}</SectionLabel>
         }
       >
-        <Button
+        <h3><Button
           onClick={props.onNameClick}
           aria-label={`View history for ${props.name}`}
-          class="text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          class="text-left pointer-coarse:min-h-11"
         >
-          <SectionLabel tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>
+          <SectionLabel level={0} tone={props.nameTone} class={props.nameClass ?? 'mb-0.5'}>
             <span class="underline underline-offset-2 decoration-faint hover:decoration-accent">
               {props.name}
             </span>
           </SectionLabel>
-        </Button>
+        </Button></h3>
       </Show>
       <For each={props.sets}>
         {s => (

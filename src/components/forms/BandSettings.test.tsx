@@ -89,8 +89,8 @@ describe('band settings state', () => {
     const id = await db.exercises.add({ name: 'Nordic curls', type: 'reps' })
     render(() => <BandSettings entity={{ id, name: 'Nordic curls', type: 'reps' }} kind="exercise" />)
     fireEvent.click(screen.getByRole('button', { name: 'Band settings for Nordic curls' }))
-    const box = screen.getByRole('checkbox', { name: /Use raw load and bands/ }) as HTMLInputElement
-    expect(box.checked).toBe(false)
+    const box = screen.getByRole('checkbox', { name: /Use raw load and bands/ })
+    expect(box).not.toBeChecked()
     // The measured calibration still prefills the numbers — it just doesn't
     // answer the question the checkbox asks.
     expect(screen.getByRole('textbox', { name: 'Orange measured load' })).toHaveValue('70')

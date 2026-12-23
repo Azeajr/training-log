@@ -1,3 +1,4 @@
+import { Checkbox } from '@ui-sdk/solid/checkbox'
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import type { PtExercise } from '../../types/domain'
 import {
@@ -17,6 +18,8 @@ import Stepper from '../forms/Stepper'
 import DurationInput from '../forms/DurationInput'
 import InlineConfirm from '../ui/InlineConfirm'
 import Button from '../ui/Button'
+import TextField from '../ui/TextField'
+import { CHIP, CHIP_CHECKED } from '../ui/styles'
 
 interface Props {
   exercise: PtExercise
@@ -84,8 +87,6 @@ export interface PtSetDraft {
 /** Whether an open editor is holding anything that would be lost. */
 export const ptSetDraftChanged = (draft: PtSetDraft): boolean =>
   Object.keys(changedPtActuals(draft.initial, draft.values)).length > 0
-
-const INPUT_CLASS = 'bg-surface border border-border text-text px-2 py-1 text-sm focus:outline-none focus:border-accent'
 
 /**
  * What a set reads as, split the way `SetReadout` expects it.
@@ -205,10 +206,12 @@ export default function PtSetList(props: Props) {
 
   return (
     <div class="mb-2">
-      <For each={props.sets}>
+      {/* By position: ticking a set replaces its object, and a row rebuilt
+          under the finger would drop the focus with it. */}
+      <For each={props.sets} keyed={false}>
         {(set, i) => (
           <Show
-            when={editing() === i()}
+            when={editing() === i}
             fallback={
               // The tick sits OUTSIDE SetReadout, not in its `leading` slot:
               // that slot renders inside the row's own button, and a checkbox
@@ -216,35 +219,30 @@ export default function PtSetList(props: Props) {
               // into the row's. SetReadout keeps `trailing` outside for the same
               // reason.
               <div class="flex items-center gap-2 py-0.5">
-                <Button
-                  role="checkbox"
-                  aria-checked={`${set.done}`}
-                  aria-label={`${exercise().name} set ${i() + 1}, ${formatPtTarget(contextOf(i()))}${
-                    formatPtResistance(contextOf(i())) ? `, ${formatPtResistance(contextOf(i()))}` : ''
+                <Checkbox
+                  checked={set().done}
+                  onCheckedChange={checked => props.onPatch(i + 1, { done: checked === true })}
+                  aria-label={`${exercise().name} set ${i + 1}, ${formatPtTarget(contextOf(i))}${
+                    formatPtResistance(contextOf(i)) ? `, ${formatPtResistance(contextOf(i))}` : ''
                   }`}
-                  onClick={() => props.onPatch(i() + 1, { done: !set.done })}
-                  class={`border px-2 py-1 shrink-0 text-xs font-mono tracking-widest transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
-                    set.done
-                      ? 'border-accent text-accent bg-surface-high'
-                      : 'border-border text-muted hover:border-accent hover:text-accent'
-                  }`}
+                  class={`${CHIP} ${CHIP_CHECKED} shrink-0 data-checked:bg-surface-high`}
                 >
-                  <span aria-hidden="true">{set.done ? '[x]' : '[ ]'} </span>
-                  {i() + 1}
-                </Button>
+                  <span aria-hidden="true">{set().done ? '[x]' : '[ ]'} </span>
+                  {i + 1}
+                </Checkbox>
                 <SetReadout
-                  weight={describe(reading(i())).weight}
-                  value={describe(reading(i())).value}
+                  weight={describe(reading(i)).weight}
+                  value={describe(reading(i)).value}
                   size="sm"
-                  tone={set.done ? undefined : 'text-faint'}
-                  onClick={() => openEditor(i())}
-                  badges={<Show when={i() === activeIndex()}><span class="text-warn ml-1">next</span></Show>}
+                  tone={set().done ? undefined : 'text-faint'}
+                  onClick={() => openEditor(i)}
+                  badges={<Show when={i === activeIndex()}><span class="text-warn ml-1">next</span></Show>}
                   trailing={
                     <InlineConfirm
                       label="✕"
-                      ariaLabel={`Remove ${exercise().name} set ${i() + 1}`}
+                      ariaLabel={`Remove ${exercise().name} set ${i + 1}`}
                       confirmText="remove set?"
-                      onConfirm={() => handleRemove(i() + 1)}
+                      onConfirm={() => handleRemove(i + 1)}
                       class="ml-auto"
                     />
                   }
@@ -254,37 +252,37 @@ export default function PtSetList(props: Props) {
             }
           >
             <div class="border border-accent px-2 py-2 mb-1 flex flex-col gap-2">
-              <span class="text-warn text-xs tracking-widest uppercase">Set {i() + 1}</span>
+              <span class="text-warn text-xs tracking-widest uppercase">Set {i + 1}</span>
 
-              <Show when={contextOf(i()).measure === 'reps'}>
+              <Show when={contextOf(i).measure === 'reps'}>
                 <FieldRow label="reps">
                   <Stepper
-                    value={valueOf(i()).reps ?? 0}
+                    value={valueOf(i).reps ?? 0}
                     onChange={v => patchDraft({ reps: v })}
-                    step={1} min={0} fieldLabel={`set ${i() + 1} reps`}
+                    step={1} min={0} fieldLabel={`set ${i + 1} reps`}
                   />
                 </FieldRow>
               </Show>
-              <Show when={contextOf(i()).measure === 'time'}>
+              <Show when={contextOf(i).measure === 'time'}>
                 <FieldRow label="time">
                   <DurationInput
-                    value={valueOf(i()).seconds}
+                    value={valueOf(i).seconds}
                     onChange={v => patchDraft({ seconds: v })}
-                    fieldLabel={`set ${i() + 1}`}
+                    fieldLabel={`set ${i + 1}`}
                   />
                 </FieldRow>
               </Show>
-              <Show when={contextOf(i()).measure === 'distance'}>
+              <Show when={contextOf(i).measure === 'distance'}>
                 <FieldRow label="dist">
                   <Stepper
-                    value={valueOf(i()).distance ?? 0}
+                    value={valueOf(i).distance ?? 0}
                     onChange={v => patchDraft({ distance: v })}
-                    step={1} min={0} fieldLabel={`set ${i() + 1} distance`}
+                    step={1} min={0} fieldLabel={`set ${i + 1} distance`}
                   />
                 </FieldRow>
               </Show>
 
-              <Show when={contextOf(i()).resistanceKind === 'weight'}>
+              <Show when={contextOf(i).resistanceKind === 'weight'}>
                 <FieldRow label="wt">
                   {/* Zero is "unloaded", not "loaded with nothing" — the same
                       reading the height field below takes, and the one
@@ -294,34 +292,34 @@ export default function PtSetList(props: Props) {
                       "0lb × 10 reps", which is how a set dropped to bodyweight
                       on an otherwise loaded exercise should read. */}
                   <Stepper
-                    value={valueOf(i()).weight ?? 0}
+                    value={valueOf(i).weight ?? 0}
                     onChange={v => patchDraft({ weight: v === 0 ? null : v })}
-                    step={2.5} min={0} fieldLabel={`set ${i() + 1} weight`}
+                    step={2.5} min={0} fieldLabel={`set ${i + 1} weight`}
                   />
                 </FieldRow>
               </Show>
-              <Show when={contextOf(i()).resistanceKind === 'band'}>
+              <Show when={contextOf(i).resistanceKind === 'band'}>
                 <FieldRow label="band">
-                  <input
-                    type="text"
-                    value={valueOf(i()).band ?? ''}
-                    onInput={e => patchDraft({ band: e.currentTarget.value })}
-                    aria-label={`Set ${i() + 1} band`}
-                    class={`${INPUT_CLASS} w-full`}
+                  <TextField
+                    label={`Set ${i + 1} band`}
+                    hideLabel
+                    value={valueOf(i).band ?? ''}
+                    onChange={band => patchDraft({ band })}
+                    class="flex-1"
                   />
                 </FieldRow>
               </Show>
 
               <FieldRow label="height">
                 <Stepper
-                  value={valueOf(i()).equipmentHeight ?? 0}
+                  value={valueOf(i).equipmentHeight ?? 0}
                   onChange={v => patchDraft({
                     equipmentHeight: v === 0 ? null : v,
-                    equipmentHeightUnit: v === 0 ? null : valueOf(i()).equipmentHeightUnit ?? 'in',
+                    equipmentHeightUnit: v === 0 ? null : valueOf(i).equipmentHeightUnit ?? 'in',
                   })}
-                  step={1} min={0} fieldLabel={`set ${i() + 1} equipment height`}
+                  step={1} min={0} fieldLabel={`set ${i + 1} equipment height`}
                 />
-                <span class="text-muted text-xs">{valueOf(i()).equipmentHeightUnit ?? 'in'}</span>
+                <span class="text-muted text-xs">{valueOf(i).equipmentHeightUnit ?? 'in'}</span>
               </FieldRow>
 
               {/* Two named actions rather than one that also ticks. Correcting a
@@ -329,16 +327,16 @@ export default function PtSetList(props: Props) {
                   LOG made the second the only way to do the first. CANCEL now
                   cancels, so it is spelled like the other commit controls. */}
               <div class="flex gap-2">
-                <Show when={props.commitLabel === undefined && !set.done}>
+                <Show when={props.commitLabel === undefined && !set().done}>
                   <Button
-                    onClick={() => commit(i(), true)}
+                    onClick={() => commit(i, true)}
                     class="flex-1 border border-accent text-accent py-2 font-mono text-sm tracking-widest"
                   >
                     LOG SET
                   </Button>
                 </Show>
                 <Button
-                  onClick={() => commit(i())}
+                  onClick={() => commit(i)}
                   class="flex-1 border border-border text-muted py-2 font-mono text-sm tracking-widest"
                 >
                   {props.commitLabel ?? 'SAVE SET CHANGES'}

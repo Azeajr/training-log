@@ -111,7 +111,7 @@ export default function Modal(props: Props) {
         </Show>
         {/* The sr-only heading is what names the dialog, so the drawn one is hidden. */}
         <Heading class="sr-only" />
-        <Rule label={props.title!} class="text-muted" aria-hidden="true" />
+        <Rule level={0} label={props.title!} class="text-muted" aria-hidden="true" />
         <div class="w-14 shrink-0" />
       </div>
     </Show>

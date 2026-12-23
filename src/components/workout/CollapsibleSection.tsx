@@ -1,10 +1,9 @@
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { createEffect, createSignal, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import SectionLabel from '../layout/SectionLabel'
 import FoldGlyph from '../ui/FoldGlyph'
 import Button from '../ui/Button'
-
-let seq = 0
 
 interface Props {
   label: string
@@ -43,7 +42,6 @@ interface Props {
 // label and its rows, with no toggle to fumble mid-set. Undoing back into a
 // finished section un-completes it, which re-opens it automatically.
 export default function CollapsibleSection(props: Props) {
-  const id = `section-${++seq}`
   const [userExpanded, setUserExpanded] = createSignal(false)
 
   // Re-fold on each fresh completion: a user who opened a finished section to
@@ -66,72 +64,54 @@ export default function CollapsibleSection(props: Props) {
   // removed its history entry point. Label and fold toggle are separate buttons.
   // Name bright (text-text), meta muted — the AccessoryLog header idiom, so
   // every labeled block on the page reads the same.
-  const labelButton = (extraClass?: string) => (
-    <Show
-      when={props.onLabelClick}
-      fallback={
-        <SectionLabel class={extraClass}>
-          <span class="text-text">{props.label}</span>
-          {meta()}
-        </SectionLabel>
-      }
-    >
-      <Button
-        onClick={props.onLabelClick}
-        class={`text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${extraClass ?? ''}`}
-      >
-        <SectionLabel>
-          <span class="text-text underline underline-offset-2 decoration-faint hover:decoration-accent">{props.label}</span>
-          {meta()}
-        </SectionLabel>
-      </Button>
-    </Show>
+  const label = (nameClass = '') => (
+    <SectionLabel level={0}>
+      <span class={`text-text ${nameClass}`}>{props.label}</span>
+      {meta()}
+    </SectionLabel>
+  )
+  const heading = (extraClass = '') => (
+    <h2 class={extraClass}>
+      <Show when={props.onLabelClick} fallback={label()}>
+        <Button onClick={props.onLabelClick} class="text-left pointer-coarse:min-h-11">
+          {label('underline underline-offset-2 decoration-faint hover:decoration-accent')}
+        </Button>
+      </Show>
+    </h2>
   )
 
   return (
-    <div class={props.class} data-section={props.anchor}>
-      <Show
-        when={props.complete}
-        fallback={labelButton('mb-2')}
-      >
+    <Collapsible open={expanded()} onOpenChange={open => setUserExpanded(open)} class={props.class} data-section={props.anchor}>
+      <Show when={props.complete} fallback={heading('mb-2')}>
         {/* With a history handler the row splits: label → history, triangle →
             fold. Without one the whole row stays the fold toggle, keeping the
             big tap target warmup/main always had. */}
         <Show
           when={props.onLabelClick}
           fallback={
-            <Button
-              onClick={() => setUserExpanded(v => !v)}
-              aria-expanded={`${expanded()}`}
-              aria-controls={id}
-              class="w-full flex items-baseline gap-2 mb-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <SectionLabel>
-                <span class="text-text">{props.label}</span>
-                {meta()}
-              </SectionLabel>
-              <FoldSummary expanded={expanded()} summary={props.summary} summaryClass="text-faint text-xs tracking-widest" glyphClass="text-faint text-xs ml-auto" />
-            </Button>
+            <h2 class="mb-2">
+              <CollapsibleTrigger class="w-full flex items-center gap-2 min-h-8 pointer-coarse:min-h-11 text-left">
+                {label()}
+                <FoldSummary expanded={expanded()} summary={props.summary} summaryClass="text-faint text-xs tracking-widest" glyphClass="text-faint text-xs ml-auto" />
+              </CollapsibleTrigger>
+            </h2>
           }
         >
-          <div class="w-full flex items-baseline gap-2 mb-2">
-            {labelButton()}
-            <Button
-              onClick={() => setUserExpanded(v => !v)}
-              aria-expanded={`${expanded()}`}
-              aria-controls={id}
+          <div class="w-full flex items-center gap-2 mb-2">
+            {heading()}
+            <CollapsibleTrigger
               aria-label={`${expanded() ? 'Collapse' : 'Expand'} ${props.label}`}
-              class="shrink-0 flex items-baseline gap-2 ml-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              class="shrink-0 flex items-center justify-end gap-2 ml-auto min-h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
               <FoldSummary expanded={expanded()} summary={props.summary} summaryClass="text-faint text-xs tracking-widest" glyphClass="text-faint text-xs" />
-            </Button>
+            </CollapsibleTrigger>
           </div>
         </Show>
       </Show>
-      <div id={id} hidden={!expanded()}>
+      <CollapsiblePanel hiddenUntilFound>
         {props.children}
-      </div>
-    </div>
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 

@@ -8,6 +8,7 @@ import { showToast } from '../../store/toast-store'
 import { useConfirmation } from '../../hooks/use-confirmation'
 import SectionLabel from '../layout/SectionLabel'
 import Button from '../ui/Button'
+import Fold from '../ui/Fold'
 
 /**
  * The read-back end of the diagnostic trace.
@@ -28,6 +29,7 @@ export default function DiagnosticsPanel() {
   const [stats, setStats] = createSignal(traceStats())
   const [text, setText] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
+  const [more, setMore] = createSignal(false)
 
   const refresh = () => setStats(traceStats())
 
@@ -143,8 +145,7 @@ export default function DiagnosticsPanel() {
           </Button>
         </Show>
       </div>
-      <details>
-        <summary class="text-muted text-xs cursor-pointer py-2">More options</summary>
+      <Fold open={more()} onOpenChange={setMore} trigger={<span class="text-muted text-xs">More options</span>}>
         <p class="text-faint text-xs mb-2">
           Keeps recent layout, scrolling, viewport and focus changes, plus timer,
           sound and notification events. Notes and form values are excluded.
@@ -172,7 +173,7 @@ export default function DiagnosticsPanel() {
           Clear trace
         </Button>
       </div>
-      </details>
+      </Fold>
       <Show when={text()}>
         <pre
           data-testid="trace-text"

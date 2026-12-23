@@ -6,6 +6,7 @@ import { settings } from '../../store/settings-store'
 import Modal from '../modals/Modal'
 import Stepper from './Stepper'
 import Button from '../ui/Button'
+import CheckRow from '../ui/CheckRow'
 
 /**
  * One dialog, one name for it.
@@ -81,7 +82,7 @@ export default function BandSettings(props: {
     <Show when={draft()}>
       <Modal title={`${props.entity.name} bands`} onClose={() => { if (!busy()) setDraft(null) }} busy={busy()} variant="sheet">
         <div class="flex flex-col gap-4">
-          <label><input type="checkbox" checked={draft()!.enabled} onChange={e => setDraft(p => ({ ...p!, enabled: e.currentTarget.checked }))} /> Use raw load and bands</label>
+          <CheckRow checked={draft()!.enabled} onChange={enabled => setDraft(p => ({ ...p!, enabled }))}>Use raw load and bands</CheckRow>
           {/* `emphasized` throughout: this is the largest-jump form in the app.
               Every field starts at 0 for a movement with no template and wants
               a value in the 70–191 range, which is 191 taps or a long press.
@@ -110,11 +111,11 @@ export default function BandSettings(props: {
               <Show when={band().assistance === 0}><span class="text-faint text-xs">not measured</span></Show>
             </div>
           )}</For>
-          <label><input type="checkbox" checked={draft()!.maxAddedWeight != null} onChange={e => setDraft(p => ({ ...p!, maxAddedWeight: e.currentTarget.checked ? 0 : null }))} /> Limit suggested added weight</label>
+          <CheckRow checked={draft()!.maxAddedWeight != null} onChange={limit => setDraft(p => ({ ...p!, maxAddedWeight: limit ? 0 : null }))}>Limit suggested added weight</CheckRow>
           <Show when={draft()!.maxAddedWeight != null}>
             <Stepper value={draft()!.maxAddedWeight!} onChange={maxAddedWeight => setDraft(p => ({ ...p!, maxAddedWeight }))} step={2.5} min={0} fieldLabel="maximum added weight" emphasized />
           </Show>
-          <Show when={error()}><p role="alert">{error()}</p></Show>
+          <Show when={error()}><p role="alert" class="text-danger text-xs">✕ {error()}</p></Show>
           <Button disabled={busy()} onClick={() => void save()} class="border border-accent text-accent p-3 disabled:opacity-40">SAVE BAND SETTINGS</Button>
         </div>
       </Modal>

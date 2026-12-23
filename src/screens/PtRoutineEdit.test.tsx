@@ -76,7 +76,7 @@ describe('PtRoutineEdit screen', () => {
   it('opens a new routine with one blank exercise', async () => {
     renderNew()
     await screen.findByText('NEW PT ROUTINE')
-    expect(document.body.textContent).toContain('EXERCISE 1')
+    expect(screen.getByRole('toolbar', { name: 'Reorder Exercise 1' })).toBeTruthy()
     expect(screen.getByLabelText('Routine name')).toBeTruthy()
   })
 
@@ -203,12 +203,12 @@ describe('PtRoutineEdit screen', () => {
     renderNew()
     await screen.findByText('NEW PT ROUTINE')
     fireEvent.click(screen.getByText('+ ADD EXERCISE'))
-    expect(document.body.textContent).toContain('EXERCISE 2')
+    expect(screen.getByRole('toolbar', { name: 'Reorder Exercise 2' })).toBeTruthy()
 
-    fireEvent.click(screen.getByLabelText('Remove exercise 2'))
+    fireEvent.click(screen.getByLabelText('Remove Exercise 2'))
     fireEvent.click(await screen.findByRole('button', { name: /yes, remove exercise 2/i }))
 
-    await waitFor(() => expect(document.body.textContent).not.toContain('EXERCISE 2'))
+    await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Reorder Exercise 2' })).toBeNull())
     expect(await db.ptExercises.count()).toBe(0)
   })
 

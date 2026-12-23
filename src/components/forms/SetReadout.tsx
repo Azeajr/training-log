@@ -72,7 +72,7 @@ export default function SetReadout(props: Props) {
       >
         <Button
           onClick={() => props.onClick!()}
-          class={`flex flex-wrap gap-3 ${lg() ? 'items-baseline' : 'items-center'} text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
+          class={`flex flex-wrap gap-3 ${lg() ? 'items-baseline' : 'items-center'} text-left cursor-pointer`}
         >
           {readout()}
         </Button>

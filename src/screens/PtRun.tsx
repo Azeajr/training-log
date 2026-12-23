@@ -1,3 +1,4 @@
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { createMemo, createSignal, For, onCleanup, Show, onSettled } from 'solid-js'
 import { useNavigate, useParams } from '@solidjs/router'
 import { db } from '../db/index'
@@ -41,8 +42,6 @@ import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
-
-const NOTE_CLASS = 'w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none'
 
 /**
  * Run selected PT routines together, keeping each routine's history separate.
@@ -268,7 +267,6 @@ export default function PtRun() {
           <fieldset disabled={finishing()} class="min-w-0">
           <For each={groups()}>{group => {
             const [open, setOpen] = createSignal(true)
-            const panelId = `pt-group-${group.routine.id}`
             const groupTotal = () => setsIn(group.exercises)
             // A single routine is already named and counted by the page Rule, so
             // grouping it under a second identical header says everything twice.
@@ -276,25 +274,20 @@ export default function PtRun() {
             // to fold past.
             const grouped = () => groups().length > 1
             return (
-            <div class={grouped() ? 'mb-4 border border-border p-3' : undefined}>
+            <Collapsible open={!grouped() || open()} onOpenChange={setOpen} class={grouped() ? 'mb-4 border border-border p-3' : undefined}>
               <Show when={grouped()}>
-                <Button
-                  onClick={() => setOpen(v => !v)}
-                  aria-expanded={`${open()}`}
-                  aria-controls={panelId}
-                  class="w-full flex items-baseline gap-2 mb-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                >
+                <h2 class="mb-2"><CollapsibleTrigger class="w-full flex items-center gap-2 min-h-11 text-left">
                   <span class="text-text text-sm uppercase tracking-widest">
                     {group.routine.name} . {doneIn(group.exercises)}/{groupTotal()} sets
                   </span>
                   <FoldGlyph expanded={open()} class="text-faint text-xs ml-auto" />
-                </Button>
+                </CollapsibleTrigger></h2>
               </Show>
-              <div id={panelId} hidden={grouped() && !open()}>
+              <CollapsiblePanel hiddenUntilFound>
                 <For each={group.exercises}>
                   {exercise => (
                     <div class="border border-border px-3 py-3 mb-3">
-                      <div class="text-text text-sm uppercase tracking-widest">{exercise.name}</div>
+                      <h3 class="text-text text-sm uppercase tracking-widest">{exercise.name}</h3>
                       <div class="text-faint text-xs mb-2">{formatPtPrescription(exercise)}</div>
 
                       <Show when={exercise.description}>
@@ -329,7 +322,6 @@ export default function PtRun() {
                         rows={2}
                         placeholder="Swapped to the green band"
                         ariaLabel={`Note for ${exercise.name}`}
-                        textareaClass={NOTE_CLASS}
                       />
                     </div>
                   )}
@@ -343,11 +335,10 @@ export default function PtRun() {
                     rows={2}
                     placeholder="Shoulder felt better than Tuesday"
                     ariaLabel={groups().length === 1 ? 'Session notes' : `Notes for ${group.routine.name}`}
-                    textareaClass={NOTE_CLASS}
                   />
                 </div>
-              </div>
-            </div>
+              </CollapsiblePanel>
+            </Collapsible>
             )
           }}</For>
           </fieldset>

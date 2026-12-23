@@ -439,7 +439,7 @@ export default function HistoryEdit() {
                 <div class="border border-border p-3 mb-3">
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-2">
-                      <span class="text-text text-sm uppercase tracking-widest">{accAcc().exerciseName}</span>
+                      <h3 class="text-text text-sm uppercase tracking-widest">{accAcc().exerciseName}</h3>
                       <Button
                         onClick={() => setPicker({ kind: 'swap', accIdx: ai })}
                         aria-label={`Swap ${accAcc().exerciseName}`}
@@ -546,7 +546,6 @@ export default function HistoryEdit() {
                     rows={2}
                     placeholder="e.g. switched grip after set 3…"
                     class="mt-2"
-                    textareaClass="w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none"
                   />
                 </div>
               )}
@@ -566,7 +565,6 @@ export default function HistoryEdit() {
               onInput={setNotes}
               rows={3}
               placeholder="session notes..."
-              textareaClass="w-full bg-surface border border-border text-text font-mono px-3 py-3 text-sm focus:outline-none focus:border-accent resize-none"
             />
           </div>
 

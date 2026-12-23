@@ -1,3 +1,4 @@
+import { Radio, RadioGroup } from '@ui-sdk/solid/radio'
 import { createSignal, onSettled, For, Show, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { db } from '../db/index'
@@ -24,13 +25,19 @@ import type { CycleCompleteData } from '../components/modals/CycleCompleteModal'
 import LiftSetupModal, { type DraftLiftFields } from '../components/modals/LiftSetupModal'
 import Rule from '../components/layout/Rule'
 import SectionLabel from '../components/layout/SectionLabel'
-import ToggleChip from '../components/ui/ToggleChip'
+import ChoiceChips from '../components/ui/ChoiceChips'
+import Fold from '../components/ui/Fold'
+import SwitchRow from '../components/ui/SwitchRow'
+import TextField from '../components/ui/TextField'
 import Stepper from '../components/forms/Stepper'
 import BandSettings from '../components/forms/BandSettings'
 import BandInventory from '../components/forms/BandInventory'
 import ExerciseEditor from '../components/forms/ExerciseEditor'
 import DiagnosticsPanel from '../components/settings/DiagnosticsPanel'
 import Button from '../components/ui/Button'
+import ImportButton from '../components/ui/ImportButton'
+import MoveButtons from '../components/ui/MoveButtons'
+import { AddLiftForm, EditLiftForm, NEW_LIFT } from '../components/forms/LiftForms'
 
 const GROUPS = [
   { id: 'program', label: 'Program' },
@@ -39,6 +46,20 @@ const GROUPS = [
   { id: 'app', label: 'App' },
   { id: 'data', label: 'Data' },
 ] as const
+
+const upper = <T extends string>(values: readonly T[]) => values.map(value => ({ value, label: value.toUpperCase() }))
+
+const TEMPLATES = upper(['fsl', 'ssl', 'bbb', 'fsl+bbb', 'ssl+bbb', 'bbs', 'none'] as const)
+const DISCOUNTS = upper(['off', 'mild', 'moderate', 'aggressive'] as const)
+const EXERCISE_TYPES = upper(['reps', 'timed', 'distance'] as const)
+const CATEGORIES = EXERCISE_CATEGORIES.map(value => ({ value, label: CATEGORY_LABEL[value].toUpperCase() }))
+const deloadShape = (detail: string) => <><span class="block">4-WEEK · DELOAD</span><span class="block">{detail}</span></>
+const CYCLE_SHAPES = [
+  { value: 'none' as const, label: '3-WEEK · NO DELOAD WEEK' },
+  { value: 'skip' as const, get label() { return deloadShape('NO SUPPLEMENTAL') } },
+  { value: 'deload' as const, get label() { return deloadShape('SUPPLEMENTAL AT DELOAD %') } },
+  { value: 'normal' as const, get label() { return deloadShape('SUPPLEMENTAL AT NORMAL %') } },
+]
 
 function jumpTo(id: string) {
   const el = document.getElementById(`settings-${id}`)
@@ -60,18 +81,15 @@ function Group(props: {
   const [open, setOpen] = createSignal(untrack(() => !props.defaultCollapsed))
   return (
     <section id={`settings-${props.id}`} class="mb-10 scroll-mt-14">
-      <Button
-        onClick={() => setOpen(v => !v)}
-        aria-expanded={`${open()}`}
-        aria-controls={`settings-body-${props.id}`}
-        class="w-full flex items-baseline gap-2 mb-3 text-left"
+      <Fold
+        heading
+        open={open()}
+        onOpenChange={setOpen}
+        triggerClass="w-full flex items-center gap-2 mb-3 text-left"
+        trigger={<Rule level={0} label={props.label} class={`flex-1 ${props.tone ?? 'text-text'}`} />}
       >
-        <Rule label={props.label} class={`flex-1 ${props.tone ?? 'text-text'}`} />
-        <span class="text-faint text-xs" aria-hidden="true">{open() ? '▾' : '▸'}</span>
-      </Button>
-      <div id={`settings-body-${props.id}`} hidden={!open()}>
         {props.children}
-      </div>
+      </Fold>
     </section>
   )
 }
@@ -85,11 +103,13 @@ export default function Settings() {
   const [tmInput, setTmInput] = createSignal(0)
   const [exercises, setExercises] = createSignal<Exercise[]>([])
   const [newExName, setNewExName] = createSignal('')
+  const [newExError, setNewExError] = createSignal<string | null>(null)
   const [newExType, setNewExType] = createSignal<'reps' | 'timed' | 'distance'>('reps')
   const [newExCategory, setNewExCategory] = createSignal<ExerciseCategory>('push')
   const [showAddEx, setShowAddEx] = createSignal(false)
   const [editingEx, setEditingEx] = createSignal<number | null>(null)
   const [editExName, setEditExName] = createSignal('')
+  const [editExError, setEditExError] = createSignal<string | null>(null)
   const [editExIncrement, setEditExIncrement] = createSignal(5)
   const [editExCategory, setEditExCategory] = createSignal<ExerciseCategory>('push')
   const [editExPlateMode, setEditExPlateMode] = createSignal<PlateMode>('none')
@@ -115,18 +135,11 @@ export default function Settings() {
   const [setupLiftId, setSetupLiftId] = createSignal<number | null>(null)
   const [draftLift, setDraftLift] = createSignal<DraftLiftFields | null>(null)
   const [showAddLift, setShowAddLift] = createSignal(false)
-  const [newLiftName, setNewLiftName] = createSignal('')
-  const [newLiftIncrement, setNewLiftIncrement] = createSignal(5)
-  const [newLiftBase, setNewLiftBase] = createSignal(95)
-  const [newLiftType, setNewLiftType] = createSignal<'upper' | 'lower'>('upper')
+  const [newLift, setNewLift] = createSignal(NEW_LIFT)
   const [editingLift, setEditingLift] = createSignal<number | null>(null)
-  const [editLiftName, setEditLiftName] = createSignal('')
-  const [editLiftIncrement, setEditLiftIncrement] = createSignal(5)
   // Whether there is any PT to export. Gates one button, so it is a count and
   // not a read of the rows themselves.
   const [hasPtData, setHasPtData] = createSignal(false)
-  // eslint-disable-next-line no-unassigned-vars -- Solid `ref={fileInputRef}` reassigns at runtime
-  let fileInputRef!: HTMLInputElement
 
   onSettled(() => { void load() })
 
@@ -172,30 +185,16 @@ export default function Settings() {
     await load()
   }
 
-  const resetAddForm = () => {
-    setNewLiftName('')
-    setNewLiftIncrement(5)
-    setNewLiftBase(95)
-    setNewLiftType('upper')
-  }
 
   // Defer creation: open setup against a draft and persist the lift (with its
   // training max) only on commit. Cancel returns to the add form, fields intact.
   const handleAddLift = () => {
-    if (!newLiftName().trim()) return
-    setDraftLift({
-      name: newLiftName().trim(),
-      progressionIncrement: newLiftIncrement(),
-      baseWeight: newLiftBase(),
-      liftType: newLiftType(),
-    })
+    setDraftLift({ ...newLift(), name: newLift().name.trim() })
     setShowAddLift(false)
   }
 
-  const handleSaveLiftEdit = async (id: number) => {
-    const name = editLiftName().trim()
-    if (!name) return
-    await updateLift(db, id, { name, progressionIncrement: editLiftIncrement() })
+  const handleSaveLiftEdit = async (id: number, changes: { name: string; progressionIncrement: number }) => {
+    await updateLift(db, id, changes)
     setEditingLift(null)
     await load()
   }
@@ -233,12 +232,12 @@ export default function Settings() {
   }
 
   const handleAddExercise = async () => {
-    if (!newExName().trim()) return
+    if (!newExName().trim()) { setNewExError('Enter a name for the exercise.'); return }
     try {
       await createExercise(db, newExName(), newExType(), newExCategory())
     } catch (error) {
       if (error instanceof ExerciseNameConflictError) {
-        showToast(error.message)
+        setNewExError(error.message)
         return
       }
       throw error
@@ -249,12 +248,12 @@ export default function Settings() {
   }
 
   const handleRenameExercise = async (id: number) => {
-    if (!editExName().trim()) return
+    if (!editExName().trim()) { setEditExError('Enter a name for the exercise.'); return }
     try {
       await renameExercise(db, id, editExName())
     } catch (error) {
       if (error instanceof ExerciseNameConflictError) {
-        showToast(error.message)
+        setEditExError(error.message)
         return
       }
       throw error
@@ -466,15 +465,8 @@ export default function Settings() {
     }
   }
 
-  const handleFileSelected = (e: Event & { currentTarget: HTMLInputElement }) => {
-    const file = e.currentTarget.files?.[0]
-    if (!file) return
-    setImportError(null)
-    e.currentTarget.value = ''
-    void handleImport(file)
-  }
-
   const handleImport = async (file: File) => {
+    setImportError(null)
     if (!await confirm(`Overwrite all data with ${file.name}? This cannot be undone.`, { destructive: true, confirmLabel: 'IMPORT' })) return
     try {
       await importJson(db, file)
@@ -491,6 +483,14 @@ export default function Settings() {
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Import failed')
     }
+  }
+
+  const setRestNotifications = async (on: boolean) => {
+    if (!on) { void updateSettings({ restTimerNotifications: false }); return }
+    if (typeof Notification === 'undefined') { showToast('Notifications not supported in this browser', 3000); return }
+    const perm = await Notification.requestPermission()
+    if (perm === 'granted') void updateSettings({ restTimerNotifications: true })
+    else showToast('Notifications denied — enable in browser settings', 3000)
   }
 
   const timerStep = (field: 'restTimer1' | 'restTimer2' | 'restTimerFail', delta: number) => {
@@ -533,48 +533,23 @@ export default function Settings() {
             <div class="py-1 border-b border-border-dim">
               <Show when={editingLift() === l.id} fallback={
                 <div class="flex items-center gap-2">
-                  <div class="flex flex-col">
-                    <Button
-                      onClick={() => void handleMoveLift(l.id!, 'up')}
-                      disabled={i() === 0}
-                      class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
-                      aria-label="Move up"
-                    >▲</Button>
-                    <Button
-                      onClick={() => void handleMoveLift(l.id!, 'down')}
-                      disabled={i() === activeLifts().length - 1}
-                      class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
-                      aria-label="Move down"
-                    >▼</Button>
-                  </div>
+                  <MoveButtons name={l.name} index={i()} count={activeLifts().length} onMove={delta => handleMoveLift(l.id!, delta === -1 ? 'up' : 'down')} />
                   <span class="text-text uppercase tracking-widest text-xs flex-1">{l.name}</span>
                   <span class="text-faint text-xs">+{l.progressionIncrement}</span>
                   <BandSettings entity={l} kind="lift" onSaved={() => void load()} />
                   <Button onClick={() => setSetupLiftId(l.id!)} class="text-muted text-xs hover:text-accent">setup</Button>
                   <Button
-                    onClick={() => { setEditingLift(l.id!); setEditLiftName(l.name); setEditLiftIncrement(l.progressionIncrement) }}
+                    onClick={() => { setEditingLift(l.id!) }}
                     class="text-muted text-xs hover:text-accent"
                   >rename</Button>
                   <Button onClick={() => void handleArchiveLift(l.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
                 </div>
               }>
-                <div class="flex flex-col gap-2">
-                  <input
-                    type="text"
-                    value={editLiftName()}
-                    onInput={e => setEditLiftName(e.currentTarget.value)}
-                    class="bg-surface border border-border text-text px-2 py-1 focus:outline-none focus:border-accent"
-                  />
-                  <div class="flex items-center gap-2">
-                    <span class="text-muted text-xs w-20">increment</span>
-                    <Stepper value={editLiftIncrement()} onChange={setEditLiftIncrement} step={5} min={0} max={50} fieldLabel="progression increment" />
-                    <span class="text-muted text-xs">lb</span>
-                  </div>
-                  <div class="flex gap-3">
-                    <Button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</Button>
-                    <Button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
-                  </div>
-                </div>
+                <EditLiftForm
+                  lift={l}
+                  onSave={changes => handleSaveLiftEdit(l.id!, changes)}
+                  onCancel={() => setEditingLift(null)}
+                />
               </Show>
             </div>
           )}</For>
@@ -587,36 +562,12 @@ export default function Settings() {
               + ADD LIFT
             </Button>
           }>
-            <div class="flex flex-col gap-2 mt-2">
-              <input
-                type="text"
-                value={newLiftName()}
-                onInput={e => setNewLiftName(e.currentTarget.value)}
-                placeholder="Lift name"
-                class="bg-surface border border-border text-text px-2 py-1 focus:outline-none focus:border-accent"
-              />
-              <div class="flex items-center gap-2">
-                <span class="text-muted text-xs w-20">increment</span>
-                <Stepper value={newLiftIncrement()} onChange={setNewLiftIncrement} step={5} min={0} max={50} fieldLabel="progression increment" />
-                <span class="text-muted text-xs">lb</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="text-muted text-xs w-20">base wt</span>
-                <Stepper value={newLiftBase()} onChange={setNewLiftBase} step={5} min={0} max={500} fieldLabel="base weight" />
-                <span class="text-muted text-xs">lb</span>
-              </div>
-              <div class="flex gap-2">
-                <For each={(['upper', 'lower'] as const)}>{type => (
-                  <ToggleChip active={newLiftType() === type} onClick={() => setNewLiftType(type)}>
-                    {type}
-                  </ToggleChip>
-                )}</For>
-              </div>
-              <div class="flex gap-3">
-                <Button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</Button>
-                <Button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
-              </div>
-            </div>
+            <AddLiftForm
+              draft={newLift()}
+              onChange={changes => setNewLift(d => ({ ...d, ...changes }))}
+              onAdd={handleAddLift}
+              onCancel={() => setShowAddLift(false)}
+            />
           </Show>
 
           <Show when={archivedLifts().length > 0}>
@@ -686,34 +637,24 @@ export default function Settings() {
 
         <div class="mb-6">
           <SectionLabel class="mb-2">SUPPLEMENTAL</SectionLabel>
-          <div class="flex gap-1 flex-wrap">
-            <For each={(['fsl', 'ssl', 'bbb', 'fsl+bbb', 'ssl+bbb', 'bbs', 'none'] as const)}>{(t) => (
-              <ToggleChip
-                active={(settings.supplementalTemplate ?? 'fsl+bbb') === t}
-                onClick={() => void handleSaveTemplate(t)}
-              >
-                {t.toUpperCase()}
-              </ToggleChip>
-            )}</For>
-          </div>
+          <ChoiceChips
+            hideLabel
+            label="Supplemental template"
+            value={settings.supplementalTemplate ?? 'fsl+bbb'}
+            onChange={t => void handleSaveTemplate(t)}
+            options={TEMPLATES}
+          />
 
           {/* One switch for every cross-lift block on every day. Off leaves each
-              block's setup alone, so turning it back on restores them as they were.
-              The one-chip ON/OFF row TRACE and REST NOTIFICATIONS use for a
-              boolean; a chip pair is for choosing one of several. */}
-          <div class="flex items-center justify-between py-1 mt-3">
-            <span class="text-muted text-xs uppercase tracking-widest">CROSS-LIFT</span>
-            <ToggleChip
-              active={settings.crossLiftSupplemental}
-              onClick={() => void updateSettings({ crossLiftSupplemental: !settings.crossLiftSupplemental })}
-              ariaLabel="Cross-lift supplemental"
-            >
-              {settings.crossLiftSupplemental ? 'ON' : 'OFF'}
-            </ToggleChip>
-          </div>
-          <p class="text-faint text-xs mt-1">
+              block's setup alone, so turning it back on restores them as they were. */}
+          <SwitchRow
+            class="mt-3"
+            label="Cross-lift"
+            checked={settings.crossLiftSupplemental}
+            onChange={crossLiftSupplemental => void updateSettings({ crossLiftSupplemental })}
+          >
             Off: no cross-lift blocks on Today or in workouts. Each lift's blocks stay set up.
-          </p>
+          </SwitchRow>
 
           {/* Cycle shape — one list instead of two dependent controls. The old UI
               hid the supplemental modes until the deload week was toggled on, so
@@ -723,32 +664,19 @@ export default function Settings() {
               choice. Both settings fields stay separate in the DB — only the
               control is merged. */}
           <SectionLabel class="mt-3 mb-1">Cycle shape</SectionLabel>
-          <div class="flex flex-col gap-1">
-            <ToggleChip
-              class="w-full text-left"
-              active={!settings.hasDeloadWeek}
-              onClick={() => void handleCycleShapeChange({ hasDeloadWeek: false })}
-            >
-              3-WEEK · NO DELOAD WEEK
-            </ToggleChip>
-            {/* Two-tier row: cycle shape on top, what supplemental does on the
-                deload underneath on its own line. Both lines fit unwrapped at
-                360px — verified in a phone viewport, not assumed. */}
-            <For each={([
-              ['skip',   'NO SUPPLEMENTAL'],
-              ['deload', 'SUPPLEMENTAL AT DELOAD %'],
-              ['normal', 'SUPPLEMENTAL AT NORMAL %'],
-            ] as const)}>{([m, detail]) => (
-              <ToggleChip
-                class="w-full text-left"
-                active={settings.hasDeloadWeek && (settings.deloadSupplemental ?? 'normal') === m}
-                onClick={() => void handleCycleShapeChange({ hasDeloadWeek: true, deloadSupplemental: m })}
-              >
-                <span class="block">4-WEEK · DELOAD</span>
-                <span class="block">{detail}</span>
-              </ToggleChip>
-            )}</For>
-          </div>
+          {/* The 4-week rows say what supplemental does on the deload on a line of
+              its own. Both lines fit unwrapped at 360px. */}
+          <ChoiceChips
+            hideLabel
+            label="Cycle shape"
+            class="flex flex-col gap-1"
+            chipClass="w-full text-left"
+            value={settings.hasDeloadWeek ? settings.deloadSupplemental ?? 'normal' : 'none'}
+            onChange={shape => void handleCycleShapeChange(
+              shape === 'none' ? { hasDeloadWeek: false } : { hasDeloadWeek: true, deloadSupplemental: shape },
+            )}
+            options={CYCLE_SHAPES}
+          />
           <p class="text-faint text-xs mt-1">
             3-week: TMs progress after week 3.
             <br />
@@ -844,42 +772,22 @@ export default function Settings() {
               <div class="text-faint text-xs mt-0.5">{hint}</div>
             </div>
           )}</For>
-          <div class="flex items-center justify-between py-1 border-t border-border-dim">
-            <span class="text-muted text-xs uppercase tracking-widest">REST NOTIFICATIONS</span>
-            <ToggleChip
-              active={settings.restTimerNotifications}
-              onClick={async () => {
-                const next = !settings.restTimerNotifications
-                if (next) {
-                  if (typeof Notification === 'undefined') {
-                    showToast('Notifications not supported in this browser', 3000)
-                    return
-                  }
-                  const perm = await Notification.requestPermission()
-                  if (perm === 'granted') void updateSettings({ restTimerNotifications: true })
-                  else showToast('Notifications denied — enable in browser settings', 3000)
-                } else {
-                  void updateSettings({ restTimerNotifications: false })
-                }
-              }}
-            >
-              {settings.restTimerNotifications ? 'ON' : 'OFF'}
-            </ToggleChip>
-          </div>
+          <SwitchRow
+            label="Rest notifications"
+            checked={settings.restTimerNotifications}
+            onChange={on => void setRestNotifications(on)}
+          />
         </div>
 
         <div class="mb-6">
           <SectionLabel class="mb-2">e1RM HIGH-REP DISCOUNT</SectionLabel>
-          <div class="flex gap-1 flex-wrap">
-            <For each={(['off', 'mild', 'moderate', 'aggressive'] as const)}>{(d) => (
-              <ToggleChip
-                active={(settings.highRepDiscount ?? 'off') === d}
-                onClick={() => void updateSettings({ highRepDiscount: d })}
-              >
-                {d.toUpperCase()}
-              </ToggleChip>
-            )}</For>
-          </div>
+          <ChoiceChips
+            hideLabel
+            label="e1RM high-rep discount"
+            value={settings.highRepDiscount ?? 'off'}
+            onChange={highRepDiscount => void updateSettings({ highRepDiscount })}
+            options={DISCOUNTS}
+          />
           <p class="text-faint text-xs mt-1">
             Reps over 6 on an AMRAP set are less reliable strength indicators — higher
             settings trust them less when estimating your 1RM. Off leaves the Wathan
@@ -934,14 +842,15 @@ export default function Settings() {
                   </span>
                   <div class="flex items-center gap-4">
                     <BandSettings entity={ex} kind="exercise" onSaved={() => void load()} />
-                    <Button onClick={() => { setEditingEx(ex.id!); setEditExName(ex.name); setEditExCategory(ex.category ?? 'push'); setEditExPlateMode(ex.plateMode ?? (ex.usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex.implementBase ?? (ex.plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex.id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</Button>
+                    <Button onClick={() => { setEditingEx(ex.id!); setEditExError(null); setEditExName(ex.name); setEditExCategory(ex.category ?? 'push'); setEditExPlateMode(ex.plateMode ?? (ex.usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex.implementBase ?? (ex.plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex.id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</Button>
                     <Button onClick={() => void handleArchiveExercise(ex.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
                   </div>
                 </div>
               }>
                 <ExerciseEditor
                   name={editExName()}
-                  onNameChange={setEditExName}
+                  onNameChange={name => { setEditExName(name); setEditExError(null) }}
+                  nameError={editExError()}
                   category={editExCategory()}
                   onCategoryChange={setEditExCategory}
                   plateMode={editExPlateMode()}
@@ -977,37 +886,17 @@ export default function Settings() {
               + ADD EXERCISE
             </Button>
           }>
-            {/* Chips, not native selects. A select opens the OS picker — a
-                different interaction model and a different visual world — for
-                the same pick-one decision the rest of the app makes inline. */}
-            <div class="flex flex-col gap-2 mt-2">
-              <input
-                type="text"
+            <div class="flex flex-col gap-3 mt-2">
+              <TextField
+                label="Exercise name"
                 value={newExName()}
-                onInput={e => setNewExName(e.currentTarget.value)}
-                placeholder="Exercise name"
-                class="bg-surface border border-border text-text px-2 py-1 focus:outline-none focus:border-accent"
+                onChange={name => { setNewExName(name); setNewExError(null) }}
+                onEnter={() => void handleAddExercise()}
+                error={newExError()}
+                autofocus
               />
-              <div class="flex items-center gap-2">
-                <span class="text-muted text-xs uppercase tracking-widest w-20">Measured</span>
-                <div class="flex gap-1 flex-wrap">
-                  <For each={(['reps', 'timed', 'distance'] as const)}>{t => (
-                    <ToggleChip active={newExType() === t} onClick={() => setNewExType(t)}>
-                      {t.toUpperCase()}
-                    </ToggleChip>
-                  )}</For>
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="text-muted text-xs uppercase tracking-widest w-20">Category</span>
-                <div class="flex gap-1 flex-wrap">
-                  <For each={EXERCISE_CATEGORIES}>{c => (
-                    <ToggleChip active={newExCategory() === c} onClick={() => setNewExCategory(c)}>
-                      {CATEGORY_LABEL[c].toUpperCase()}
-                    </ToggleChip>
-                  )}</For>
-                </div>
-              </div>
+              <ChoiceChips label="Measured" value={newExType()} onChange={setNewExType} options={EXERCISE_TYPES} />
+              <ChoiceChips label="Category" value={newExCategory()} onChange={setNewExCategory} options={CATEGORIES} />
               <div class="flex gap-3">
                 <Button onClick={handleAddExercise} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">ADD</Button>
                 <Button onClick={() => setShowAddEx(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
@@ -1020,28 +909,25 @@ export default function Settings() {
       <Group id="app" label="APP">
         <div class="mb-6">
           <SectionLabel class="mb-3">THEME</SectionLabel>
-          <div class="flex flex-wrap gap-x-4 gap-y-3">
-            <For each={Object.entries(THEMES) as [string, typeof THEMES[keyof typeof THEMES]][]}>{([key, t]) => (
-              <Button onClick={() => updateSettings({ theme: key })} class="flex flex-col items-center gap-1.5">
-                <div
-                  class="w-14 h-10 p-1 rounded-sm border-2 flex flex-col gap-1 transition-all"
-                  style={{
-                    'background-color': t.vars['--color-bg'],
-                    'border-color': settings.theme === key ? t.vars['--color-accent'] : 'transparent',
-                  }}
-                >
-                  <div class="flex-1 rounded-sm" style={{ 'background-color': t.vars['--color-surface'] }} />
-                  <div class="h-1 w-1/2 rounded-full" style={{ 'background-color': t.vars['--color-accent'] }} />
-                </div>
+          <RadioGroup
+            aria-label="Theme"
+            value={settings.theme}
+            onValueChange={theme => { if (theme) void updateSettings({ theme }) }}
+            class="flex flex-wrap gap-x-4 gap-y-3"
+          >
+            <For each={Object.entries(THEMES)}>{([key, t]) => (
+              <Radio value={key} class="group flex flex-col items-center gap-1.5 text-muted data-checked:text-accent">
                 <span
-                  class="text-xs uppercase tracking-widest"
-                  style={{ color: settings.theme === key ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                  class="w-14 h-10 p-1 rounded-sm border-2 flex flex-col gap-1 border-transparent group-data-checked:border-(--swatch)"
+                  style={{ 'background-color': t.vars['--color-bg'], '--swatch': t.vars['--color-accent'] }}
                 >
-                  {t.label}
+                  <span class="flex-1 rounded-sm" style={{ 'background-color': t.vars['--color-surface'] }} />
+                  <span class="h-1 w-1/2 rounded-full" style={{ 'background-color': t.vars['--color-accent'] }} />
                 </span>
-              </Button>
+                <span class="text-xs uppercase tracking-widest group-data-checked:underline underline-offset-4">{t.label}</span>
+              </Radio>
             )}</For>
-          </div>
+          </RadioGroup>
         </div>
 
         <DiagnosticsPanel />
@@ -1079,22 +965,13 @@ export default function Settings() {
               (a deload, an archive) belongs beside what it changes. */}
           <SectionLabel tone="text-danger" class="mb-2">IRREVERSIBLE</SectionLabel>
           <div class="border border-danger/40 p-3">
-            <Button
-              onClick={() => fileInputRef.click()}
+            <ImportButton
+              onFile={file => void handleImport(file)}
+              error={importError()}
               class="border border-border text-muted px-3 py-1.5 text-xs font-mono tracking-widest hover:border-danger hover:text-danger"
             >
               IMPORT JSON
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              class="hidden"
-              onChange={handleFileSelected}
-            />
-            <Show when={importError()}>
-              <div class="text-danger text-xs mt-1">{importError()}</div>
-            </Show>
+            </ImportButton>
             <p class="text-faint text-xs mt-1 mb-4">
               Replaces everything with the backup file. Export first.
             </p>
@@ -1134,14 +1011,11 @@ export default function Settings() {
           liftId={setupLiftId() ?? undefined}
           draftLift={draftLift() ?? undefined}
           collectTm={draftLift() !== null}
-          onCommit={() => { setSetupLiftId(null); setDraftLift(null); resetAddForm(); void load() }}
+          onCommit={() => { setSetupLiftId(null); setDraftLift(null); setNewLift(NEW_LIFT); void load() }}
           onCancel={() => {
             const d = draftLift()
             if (d) {
-              setNewLiftName(d.name)
-              setNewLiftIncrement(d.progressionIncrement)
-              setNewLiftBase(d.baseWeight)
-              setNewLiftType(d.liftType)
+              setNewLift(d)
               setShowAddLift(true)
               setDraftLift(null)
             } else {

@@ -1,39 +1,29 @@
+import { Toggle } from '@ui-sdk/solid/toggle'
 import type { JSX } from '@solidjs/web'
-import Button from './Button'
+import { CHIP, CHIP_PRESSED } from './styles'
 
 interface Props {
   active: boolean
-  onClick: () => void
+  onChange: (active: boolean) => void
   children: JSX.Element
   class?: string
-  // Set while the chip's own value is not yet known — a group seeded with
-  // defaults and then overwritten by an awaited load must not accept a choice
-  // it is about to undo (F49).
   disabled?: boolean
-  // Accessible name, for chips whose visible content is a bare glyph (the
-  // list-indent arrows). Text chips carry their own name and leave this unset.
+  // Accessible name, for chips whose visible content is a bare glyph.
   ariaLabel?: string
 }
 
-// A selectable bordered chip — the app's one-of-N toggle idiom (supplemental
-// template, deload mode, lift type). Sharp border, hard accent flip on select;
-// an unselected chip invites with a hover→accent. One source of truth so every
-// toggle group across Settings/Setup reads identically. The `class` slot carries
-// per-site layout (e.g. `flex-1`); the color/state contract stays here.
+// A chip that is on or off by itself: any number of them can be on. For one of
+// N use ChoiceChips, and for a setting that is ON or OFF, SwitchRow.
 export default function ToggleChip(props: Props) {
   return (
-    <Button
-      onClick={props.onClick}
+    <Toggle
+      pressed={props.active}
+      onPressedChange={active => props.onChange(active)}
       disabled={props.disabled}
       aria-label={props.ariaLabel}
-      aria-pressed={`${props.active}`}
-      class={`border px-2 py-1 text-xs font-mono tracking-widest transition-colors disabled:opacity-40 ${
-        props.active
-          ? 'border-accent text-accent'
-          : 'border-border text-muted hover:border-accent hover:text-accent'
-      } ${props.class ?? ''}`}
+      class={`${CHIP} ${CHIP_PRESSED} ${props.class ?? ''}`}
     >
       {props.children}
-    </Button>
+    </Toggle>
   )
 }

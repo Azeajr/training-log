@@ -84,8 +84,6 @@ export function seedPtRunDraft(detail: PtSessionDetail): PtRunDraft {
 export const ptRunDraftDirty = (draft: PtRunDraft | undefined): boolean =>
   draft != null && (draft.dirty || Object.values(draft.pending).some(ptSetDraftChanged))
 
-const NOTE_CLASS = 'w-full bg-surface border border-border text-text font-mono px-2 py-2 text-xs focus:outline-none focus:border-accent resize-none'
-
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
 
@@ -223,7 +221,6 @@ export default function PtSessionEditor(props: Props) {
               rows={2}
               placeholder="Swapped to the green band"
               ariaLabel={`Note for ${row.exercise.name}`}
-              textareaClass={NOTE_CLASS}
             />
           </div>
         )}
@@ -237,7 +234,6 @@ export default function PtSessionEditor(props: Props) {
           rows={2}
           placeholder="Shoulder felt better than Tuesday"
           ariaLabel="Session notes"
-          textareaClass={NOTE_CLASS}
         />
       </div>
 

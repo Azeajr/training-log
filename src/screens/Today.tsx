@@ -1,3 +1,4 @@
+import { Radio, RadioGroup } from '@ui-sdk/solid/radio'
 import { createSignal, onSettled, Show, For, createEffect } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
@@ -28,6 +29,8 @@ import AccessoryPicker from '../components/workout/AccessoryPicker'
 import UpdateBanner from '../components/layout/UpdateBanner'
 import { appUpdate } from '../store/update-store'
 import Button from '../components/ui/Button'
+import CheckRow from '../components/ui/CheckRow'
+import Fold from '../components/ui/Fold'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -404,22 +407,26 @@ export default function Today() {
               label={`WEEK ${currentWeek()}${currentWeek() === 4 ? ' . DELOAD' : ''}`}
               class={`mb-4 ${currentWeek() === 4 ? 'text-info' : 'text-muted'}`}
             />
-            <div class="flex gap-2 mb-6 flex-wrap">
-              <For each={weekStatuses()}>
+            <RadioGroup
+              aria-label="Lift"
+              value={String(selectedLiftId() ?? '')}
+              onValueChange={id => { if (id) void handleSelectLift(Number(id)) }}
+              class="flex gap-2 mb-6 flex-wrap"
+            >
+              <For each={weekStatuses()} keyed={ws => ws.liftId}>
                 {ws => (
-                  <Button
-                    onClick={() => void handleSelectLift(ws.liftId)}
-                    aria-pressed={`${ws.liftId === selectedLiftId()}`}
-                    class={`border px-3 py-2 text-xs tracking-widest ${chipClass(ws)}`}
+                  <Radio
+                    value={String(ws().liftId)}
+                    class={`border px-3 py-2 min-h-8 pointer-coarse:min-h-11 text-xs tracking-widest ${chipClass(ws())}`}
                   >
-                    <Show when={ws.liftId === selectedLiftId()}>
+                    <Show when={ws().liftId === selectedLiftId()}>
                       <span aria-hidden="true">▸ </span>
                     </Show>
-                    {ws.name} {statusLabel(ws)}
-                  </Button>
+                    {ws().name} {statusLabel(ws())}
+                  </Radio>
                 )}
               </For>
-            </div>
+            </RadioGroup>
           </div>
 
           <div>
@@ -458,14 +465,13 @@ export default function Today() {
                 </Show>
 
                 <div class="space-y-4 font-mono text-sm">
-                  <Button
-                    onClick={() => setShowFullSession(v => !v)}
-                    aria-expanded={`${showFullSession()}`}
-                    class="text-faint text-xs tracking-widest hover:text-accent"
+                  <Fold
+                    open={showFullSession()}
+                    onOpenChange={setShowFullSession}
+                    triggerClass="flex items-center gap-2 min-h-8 pointer-coarse:min-h-11 text-faint text-xs tracking-widest hover:text-accent"
+                    panelClass="space-y-4"
+                    trigger="full session"
                   >
-                    full session {showFullSession() ? '▾' : '▸'}
-                  </Button>
-                  <Show when={showFullSession()}>
                     <div>
                       <SectionLabel class="mb-1">WARM UP</SectionLabel>
                       <For each={warmup()}>{s => (
@@ -490,7 +496,7 @@ export default function Today() {
                         />
                       )}</For>
                     </div>
-                  </Show>
+                  </Fold>
                   <Show when={supplementalLabel() !== null && supplementalSets().length > 0}>
                     <div>
                       <SectionLabel class="mb-1">{supplementalLabel()}</SectionLabel>
@@ -561,26 +567,22 @@ export default function Today() {
               <p class="text-text-dim text-xs">Select routines to do together in one session.</p>
               <For each={ptRoutines()}>
                 {routine => (
-                  <label
-                    class="w-full flex items-center gap-3 border border-border text-text px-3 py-3 text-xs tracking-widest uppercase"
+                  <CheckRow
+                    ariaLabel={`Include ${routine.name}`}
+                    checked={!!getPtRun(routine.id!) || selectedPtIds().includes(routine.id!)}
+                    disabled={!!getPtRun(routine.id!) || !ptCounts()[routine.id!]}
+                    onChange={checked => setSelectedPtIds(ids => checked
+                      ? [...ids, routine.id!]
+                      : ids.filter(id => id !== routine.id))}
+                    class="w-full border border-border text-text px-3 py-2 text-xs tracking-widest uppercase"
                   >
-                    <input
-                      type="checkbox"
-                      aria-label={`Include ${routine.name}`}
-                      checked={!!getPtRun(routine.id!) || selectedPtIds().includes(routine.id!)}
-                      disabled={!!getPtRun(routine.id!) || !ptCounts()[routine.id!]}
-                      onChange={e => setSelectedPtIds(ids => e.currentTarget.checked
-                        ? [...ids, routine.id!]
-                        : ids.filter(id => id !== routine.id))}
-                      class="h-5 w-5 shrink-0 accent-accent"
-                    />
                     <span class="min-w-0 break-words flex-1">{routine.name}</span>
                     <Show when={getPtRun(routine.id!)} fallback={
                       <Show when={!ptCounts()[routine.id!]}><span class="text-faint">No exercises</span></Show>
                     }>
                       <span class="text-accent">In session</span>
                     </Show>
-                  </label>
+                  </CheckRow>
                 )}
               </For>
               <Button

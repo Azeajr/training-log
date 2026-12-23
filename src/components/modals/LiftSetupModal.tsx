@@ -7,9 +7,12 @@ import { noteTrainingMaxAdded } from '../../lib/training-max'
 import { settings } from '../../store/settings-store'
 import Rule from '../layout/Rule'
 import Stepper from '../forms/Stepper'
-import ToggleChip from '../ui/ToggleChip'
+import ChoiceChips from '../ui/ChoiceChips'
 import Modal from './Modal'
 import Button from '../ui/Button'
+
+const MODES = PLATE_MODES.map(value => ({ value, label: PLATE_MODE_LABEL[value] }))
+const WEIGHT_MODES = [{ value: 'fsl', label: 'FSL' }, { value: 'percent', label: '% TM' }] as const
 
 export interface DraftLiftFields {
   name: string
@@ -191,28 +194,24 @@ export default function LiftSetupModal(props: Props) {
       <div>
 
         <Show when={props.collectTm}>
-          <Rule label="TRAINING MAX" class="text-muted mb-2" />
+          <Rule level={3} label="TRAINING MAX" class="text-muted mb-2" />
           <div class="flex items-center gap-2 mb-6">
             <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} max={1000} label="tm-new-lift" fieldLabel="training max" />
             <span class="text-muted text-xs">lb</span>
           </div>
         </Show>
 
-        <Rule label="EQUIPMENT" class="text-muted mb-2" />
-        <div class="flex gap-2 mb-2">
-          <For each={PLATE_MODES}>
-            {m => (
-              <ToggleChip
-                class="flex-1"
-                disabled={!loaded()}
-                active={plateMode() === m}
-                onClick={() => { setPlateMode(m); if (m !== 'none') setImplementBase(m === 'paired' ? settings.barWeight : 0) }}
-              >
-                {PLATE_MODE_LABEL[m]}
-              </ToggleChip>
-            )}
-          </For>
-        </div>
+        <Rule level={3} label="EQUIPMENT" class="text-muted mb-2" />
+        <ChoiceChips
+          hideLabel
+          label="Plate loading"
+          class="flex gap-2 mb-2"
+          chipClass="flex-1"
+          disabled={!loaded()}
+          value={plateMode()}
+          onChange={m => { setPlateMode(m); if (m !== 'none') setImplementBase(m === 'paired' ? settings.barWeight : 0) }}
+          options={MODES}
+        />
         <Show
           when={plateMode() !== 'none'}
           fallback={<div class="text-faint text-xs mb-6">no plate readout</div>}
@@ -224,7 +223,7 @@ export default function LiftSetupModal(props: Props) {
           </div>
         </Show>
 
-        <Rule label="CROSS-LIFT SUPPLEMENTAL" class="text-muted mb-2" />
+        <Rule level={3} label="CROSS-LIFT SUPPLEMENTAL" class="text-muted mb-2" />
         {/* Only over blocks: above "none" it read as a warning about nothing. */}
         <Show when={!settings.crossLiftSupplemental && blocks().length > 0}>
           <div class="text-faint text-xs py-1">off in Settings — these blocks won't run</div>
@@ -239,18 +238,14 @@ export default function LiftSetupModal(props: Props) {
                 <span class="text-text text-xs uppercase tracking-widest">{liftName(block().movementLiftId)}</span>
                 <Button onClick={() => handleRemoveBlock(i)} class="text-muted text-xs hover:text-danger">del</Button>
               </div>
-              <div class="flex gap-2 mb-2">
-                <For each={(['fsl', 'percent'] as const)}>
-                  {mode => (
-                    <ToggleChip
-                      active={block().weightMode === mode}
-                      onClick={() => patchBlock(i, { weightMode: mode, percent: mode === 'percent' ? (block().percent ?? 0.75) : null })}
-                    >
-                      {mode === 'fsl' ? 'FSL' : '% TM'}
-                    </ToggleChip>
-                  )}
-                </For>
-              </div>
+              <ChoiceChips
+                hideLabel
+                label={`${liftName(block().movementLiftId)} weight`}
+                class="flex gap-2 mb-2"
+                value={block().weightMode}
+                onChange={mode => patchBlock(i, { weightMode: mode, percent: mode === 'percent' ? (block().percent ?? 0.75) : null })}
+                options={WEIGHT_MODES}
+              />
               <Show when={block().weightMode === 'percent'}>
                 <div class="flex items-center gap-2 mb-1">
                   <span class="text-muted text-xs w-12">%TM</span>
@@ -276,29 +271,22 @@ export default function LiftSetupModal(props: Props) {
         }>
           <div class="border border-border p-2 mt-1">
             <div class="text-muted text-xs uppercase tracking-widest mb-2">add block</div>
-            {/* Chips, not a select: same pick-one idiom as everywhere else, and
-                no OS picker interrupting a modal. */}
-            <div class="flex gap-1 flex-wrap mb-2">
-              <For each={movementOptions()}>
-                {l => (
-                  <ToggleChip
-                    active={newMovementId() === l.id}
-                    onClick={() => setNewMovementId(newMovementId() === l.id ? null : l.id!)}
-                  >
-                    {l.name.toUpperCase()}
-                  </ToggleChip>
-                )}
-              </For>
-            </div>
-            <div class="flex gap-2 mb-2">
-              <For each={(['fsl', 'percent'] as const)}>
-                {mode => (
-                  <ToggleChip active={newMode() === mode} onClick={() => setNewMode(mode)}>
-                    {mode === 'fsl' ? 'FSL' : '% TM'}
-                  </ToggleChip>
-                )}
-              </For>
-            </div>
+            <ChoiceChips
+              hideLabel
+              label="Movement"
+              class="flex gap-1.5 flex-wrap mb-2"
+              value={newMovementId() === null ? null : String(newMovementId())}
+              onChange={id => setNewMovementId(Number(id))}
+              options={movementOptions().map(l => ({ value: String(l.id), label: l.name.toUpperCase() }))}
+            />
+            <ChoiceChips
+              hideLabel
+              label="Weight"
+              class="flex gap-2 mb-2"
+              value={newMode()}
+              onChange={setNewMode}
+              options={WEIGHT_MODES}
+            />
             <Show when={newMode() === 'percent'}>
               <div class="flex items-center gap-2 mb-1">
                 <span class="text-muted text-xs w-12">%TM</span>

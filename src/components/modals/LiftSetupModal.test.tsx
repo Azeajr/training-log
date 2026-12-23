@@ -30,9 +30,9 @@ describe('LiftSetupModal load race (F49)', () => {
 
     // Before load settles the displayed mode is a default, not this lift's.
     // Nothing here may be edited into, or load() will silently undo it.
-    const chips = screen.getAllByRole('button', { name: /PER SIDE|TOTAL|NONE/i })
+    const chips = screen.getAllByRole('radio', { name: /PER SIDE|TOTAL|NONE/i })
     expect(chips.length).toBeGreaterThan(0)
-    for (const chip of chips) expect(chip).toBeDisabled()
+    for (const chip of chips) expect(chip).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('shows the stored equipment mode once loaded, and is editable then', async () => {
@@ -40,12 +40,12 @@ describe('LiftSetupModal load race (F49)', () => {
     render(() => <LiftSetupModal liftId={liftId} onCommit={() => {}} onCancel={() => {}} />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^NONE$/i })).not.toBeDisabled()
+      expect(screen.getByRole('radio', { name: /^NONE$/i })).not.toHaveAttribute('aria-disabled')
     })
     // Stored as 'none', so the base-weight stepper is withheld.
     expect(screen.queryByText('base lb')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /^PER SIDE$/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^PER SIDE$/i }))
     await waitFor(() => expect(screen.getByText('base lb')).toBeInTheDocument())
   })
 
@@ -53,10 +53,10 @@ describe('LiftSetupModal load race (F49)', () => {
     const liftId = await seedLift()
     render(() => <LiftSetupModal liftId={liftId} onCommit={() => {}} onCancel={() => {}} />)
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^NONE$/i })).not.toBeDisabled()
+      expect(screen.getByRole('radio', { name: /^NONE$/i })).not.toHaveAttribute('aria-disabled')
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /^TOTAL$/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^TOTAL$/i }))
     await new Promise(r => setTimeout(r, 30))
     expect(screen.getByText('base lb')).toBeInTheDocument()
   })
@@ -79,7 +79,7 @@ describe('LiftSetupModal — a rejected commit (F50)', () => {
     const liftId = await seedLift()
     const onCommit = vi.fn()
     render(() => <LiftSetupModal liftId={liftId} onCommit={onCommit} onCancel={() => {}} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: /^NONE$/i })).not.toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^NONE$/i })).not.toHaveAttribute('aria-disabled'))
     return { onCommit }
   }
 
@@ -96,7 +96,7 @@ describe('LiftSetupModal — a rejected commit (F50)', () => {
 
   it('keeps the buffered edits so the work is not lost', async () => {
     await openLoaded()
-    fireEvent.click(screen.getByRole('button', { name: /^TOTAL$/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^TOTAL$/i }))
     vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('SQLITE_IOERR'))
 
     fireEvent.click(screen.getByText('DONE'))

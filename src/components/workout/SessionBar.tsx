@@ -1,3 +1,4 @@
+import { Meter, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { For, Show } from 'solid-js'
 import Button from '../ui/Button'
 
@@ -41,8 +42,22 @@ export default function SessionBar(props: Props) {
   const outstanding = () => props.segments.filter(isOutstanding)
   const allDone = () => props.segments.some(s => s.total > 0) && outstanding().length === 0
 
+  const planned = () => props.segments.reduce((sum, s) => sum + s.total, 0)
+  // Extra sets on one block don't stand in for ones still owed on another.
+  const logged = () => props.segments.reduce((sum, s) => sum + Math.min(s.done, s.total), 0)
+
   return (
     <div class="py-2">
+      <Meter
+        aria-label="Session progress"
+        value={logged()}
+        max={Math.max(1, planned())}
+        getValueLabel={() => `${logged()} of ${planned()} sets logged`}
+      >
+        <MeterTrack class="block h-0.5 bg-border-dim">
+          <MeterIndicator class="block h-full bg-accent" />
+        </MeterTrack>
+      </Meter>
       <Show
         when={allDone()}
         fallback={
@@ -53,12 +68,12 @@ export default function SessionBar(props: Props) {
                 cross-lift and assistance names, which live past that edge.
                 The spacer keeps the last segment clear of the fade once the
                 strip is scrolled to its end. */}
-            <div class="flex gap-3 overflow-x-auto py-1 flex-1 -mx-1 px-1 [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.5rem),transparent)]">
+            <ul class="flex gap-3 overflow-x-auto py-1 flex-1 -mx-1 px-1 [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.5rem),transparent)]">
               <For each={props.segments}>
                 {s => (
-                  <Button
+                  <li class="shrink-0"><Button
                     onClick={() => scrollToSection(s.id)}
-                    class={`shrink-0 font-mono text-xs tracking-widest whitespace-nowrap ${
+                    class={`min-h-8 pointer-coarse:min-h-11 font-mono text-xs tracking-widest whitespace-nowrap ${
                       s.total === 0
                         ? 'text-faint'
                         : s.done >= s.total
@@ -70,11 +85,11 @@ export default function SessionBar(props: Props) {
                     <span class="text-faint">
                       {s.total === 0 ? '—' : `${s.done}/${s.total}`}
                     </span>
-                  </Button>
+                  </Button></li>
                 )}
               </For>
-              <span aria-hidden="true" class="shrink-0 w-3" />
-            </div>
+              <li aria-hidden="true" class="shrink-0 w-3" />
+            </ul>
             <Button
               onClick={props.onComplete}
               disabled={props.disabled}
