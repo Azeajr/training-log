@@ -17,7 +17,7 @@ test.describe('PT checklist', () => {
     await page.getByRole('link', { name: '+ NEW ROUTINE' }).click()
     await page.getByLabel('Routine name').fill('Shoulder rehab')
     await page.getByLabel('Exercise 1 name').fill('Band pull-apart')
-    await page.getByRole('button', { name: 'BAND', exact: true }).click()
+    await page.getByRole('radio', { name: 'BAND', exact: true }).click()
     await page.getByLabel('Exercise 1 band').fill('red')
 
     // Nothing is in the database yet — the editor holds a draft.
@@ -84,19 +84,20 @@ test.describe('PT checklist', () => {
     // Only the row's expander carries aria-expanded; the reorder and remove
     // controls share the exercise name, so matching on name alone is ambiguous.
     const stepDownRow = page.locator('button[aria-expanded]').filter({ hasText: 'Step down' })
+    const heightUnit = page.getByRole('radiogroup', { name: 'Exercise 1 equipment height unit' })
     await page.goto('/pt/new')
     await page.getByLabel('Routine name').fill('Step-down rehab')
     await page.getByLabel('Exercise 1 name').fill('Step down')
-    await page.getByRole('button', { name: 'WEIGHT', exact: true }).click()
-    await page.getByLabel('Exercise 1 equipment height', { exact: true }).fill('6.5')
+    await page.getByRole('radio', { name: 'WEIGHT', exact: true }).click()
+    await page.getByLabel('Exercise 1 equipment height (optional)', { exact: true }).fill('6.5')
     const prescription = '3 x 10 reps . 10 lb . 6.5 in high'
     await expect(page.getByText(prescription, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'SAVE ROUTINE', exact: true }).click()
     await page.getByRole('link', { name: 'EDIT', exact: true }).click()
     await page.reload()
     await stepDownRow.click()
-    await expect(page.getByLabel('Exercise 1 equipment height', { exact: true })).toHaveValue('6.5')
-    await expect(page.getByLabel('Exercise 1 equipment height unit')).toHaveValue('in')
+    await expect(page.getByLabel('Exercise 1 equipment height (optional)', { exact: true })).toHaveValue('6.5')
+    await expect(heightUnit.getByRole('radio', { name: 'in', exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'SAVE ROUTINE', exact: true }).click()
     await page.getByRole('button', { name: 'START', exact: true }).click()
     await expect(page.getByText(prescription, { exact: true })).toBeVisible()
@@ -107,14 +108,14 @@ test.describe('PT checklist', () => {
 
     await page.getByRole('link', { name: 'EDIT', exact: true }).click()
     await stepDownRow.click()
-    await page.getByLabel('Exercise 1 equipment height unit').selectOption('cm')
-    await page.getByLabel('Exercise 1 equipment height', { exact: true }).fill('15')
+    await heightUnit.getByRole('radio', { name: 'cm', exact: true }).click()
+    await page.getByLabel('Exercise 1 equipment height (optional)', { exact: true }).fill('15')
     await expect(page.getByText('3 x 10 reps . 10 lb . 15 cm high', { exact: true })).toBeVisible()
-    await page.getByLabel('Exercise 1 equipment height', { exact: true }).fill('')
+    await page.getByLabel('Exercise 1 equipment height (optional)', { exact: true }).fill('')
     await page.getByRole('button', { name: 'SAVE ROUTINE', exact: true }).click()
     await page.getByRole('link', { name: 'EDIT', exact: true }).click()
     await stepDownRow.click()
-    await expect(page.getByLabel('Exercise 1 equipment height', { exact: true })).toBeEmpty()
+    await expect(page.getByLabel('Exercise 1 equipment height (optional)', { exact: true })).toBeEmpty()
     await expect(page.getByText('3 x 10 reps . 10 lb', { exact: true })).toBeVisible()
   })
 

@@ -131,7 +131,7 @@ test.describe('resume banner and abandon dialog', () => {
   test('starting a different lift shows abandon confirm dialog', async ({ page }) => {
     await startWorkout(page) // starts OHP (first lift)
     await page.goto('/today')
-    await page.getByRole('button', { name: 'Deadlift' }).click()
+    await page.getByRole('radio', { name: 'Deadlift' }).click()
     await page.getByRole('button', { name: 'START WORKOUT' }).click()
     await expect(page.getByText('Abandon OHP session?')).toBeVisible()
     await expect(page.getByRole('button', { name: 'YES' })).toBeVisible()
@@ -141,7 +141,7 @@ test.describe('resume banner and abandon dialog', () => {
   test('cancel closes the abandon dialog without changing session', async ({ page }) => {
     await startWorkout(page)
     await page.goto('/today')
-    await page.getByRole('button', { name: 'Deadlift' }).click()
+    await page.getByRole('radio', { name: 'Deadlift' }).click()
     await page.getByRole('button', { name: 'START WORKOUT' }).click()
     await page.getByRole('button', { name: 'CANCEL' }).click()
     await expect(page.getByText('Abandon OHP session?')).not.toBeVisible()

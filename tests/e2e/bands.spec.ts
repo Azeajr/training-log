@@ -8,9 +8,8 @@ async function setUp(page: Page, bands: string[]) {
   const group = page.getByRole('group', { name: 'bands', exact: true }).first()
   await group.getByRole('button', { name: 'NONE', exact: true }).click()
   for (const band of bands) await group.getByRole('button', { name: band, exact: true }).click()
-  await page.getByRole('button', { name: /^Edit added weight, currently/ }).first().click()
-  await page.getByRole('spinbutton', { name: 'added weight', exact: true }).fill('0')
-  await page.getByRole('spinbutton', { name: 'added weight', exact: true }).press('Enter')
+  await page.getByRole('textbox', { name: 'added weight', exact: true }).first().fill('0')
+  await page.getByRole('textbox', { name: 'added weight', exact: true }).first().press('Enter')
 }
 
 // Five chips have to wrap, not push the screen sideways. The screen is
@@ -27,7 +26,7 @@ test('main-lift bands survive reload and raw-load recalibration on mobile', asyn
   await page.setViewportSize({ width: 375, height: 812 })
   await completeSetupWizard(page)
   await page.goto('/settings')
-  await page.getByRole('button', { name: 'rename', exact: true }).first().click()
+  await page.getByRole('button', { name: 'rename OHP', exact: true }).click()
   await page.locator('input[type="text"]').first().fill('Chin-ups')
   await page.getByRole('button', { name: 'SAVE', exact: true }).click()
   // Bands are opt-in: naming a lift "Chin-ups" does not switch them on, so
@@ -68,9 +67,9 @@ test('main-lift bands survive reload and raw-load recalibration on mobile', asyn
   await page.reload()
   await expect(page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }).click()
-  await page.getByRole('button', { name: 'Edit raw load, currently 191', exact: true }).click()
-  await page.getByRole('spinbutton', { name: 'raw load', exact: true }).fill('201')
-  await page.getByRole('spinbutton', { name: 'raw load', exact: true }).press('Enter')
+  await expect(page.getByRole('textbox', { name: 'raw load', exact: true })).toHaveValue('191')
+  await page.getByRole('textbox', { name: 'raw load', exact: true }).fill('201')
+  await page.getByRole('textbox', { name: 'raw load', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'SAVE BAND SETTINGS', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await setUp(page, ['Green'])

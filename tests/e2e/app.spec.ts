@@ -24,7 +24,7 @@ test.describe('first run', () => {
   test('after setup lands on Today with WEEK 1', async ({ page }) => {
     await completeSetupWizard(page)
     await expect(page.getByText('WEEK 1')).toBeVisible()
-    await expect(page.getByRole('button', { name: /^OHP/ })).toBeVisible()
+    await expect(page.getByRole('radio', { name: /^OHP/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'START WORKOUT' })).toBeVisible()
   })
 
@@ -33,5 +33,17 @@ test.describe('first run', () => {
     await page.reload()
     await expect(page.getByText('WEEK 1')).toBeVisible()
     await expect(page.getByRole('heading', { name: /STEP 1/ })).not.toBeVisible()
+  })
+})
+
+test.describe('screens', () => {
+  test('each has its own title and heading, and a new one takes focus', async ({ page }) => {
+    await completeSetupWizard(page)
+    await expect(page).toHaveTitle('Today | Training Log')
+    for (const name of ['History', 'Settings', 'Today']) {
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click()
+      await expect(page).toHaveTitle(`${name} | Training Log`)
+      await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeFocused()
+    }
   })
 })

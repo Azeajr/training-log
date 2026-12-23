@@ -68,11 +68,12 @@ async function completeSetupWizard(page) {
 async function enableRestNotifications(page) {
   await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle', timeout: 10_000 })
   await page.getByText('REST NOTIFICATIONS').first().waitFor({ timeout: 10_000 })
-  const row = page.getByText('REST NOTIFICATIONS').locator('..')
-  await row.getByRole('button', { name: 'OFF' }).click({ timeout: 10_000 })
-  await row.getByRole('button', { name: 'ON' }).waitFor({ timeout: 10_000 })
+  const toggle = page.getByRole('switch', { name: 'REST NOTIFICATIONS' })
+  await toggle.click({ timeout: 10_000 })
+  const on = page.getByRole('switch', { name: 'REST NOTIFICATIONS', checked: true })
+  await on.waitFor({ timeout: 10_000 })
   await page.reload({ waitUntil: 'networkidle', timeout: 10_000 }) // persisted (DB), not in-memory
-  await page.getByText('REST NOTIFICATIONS').first().locator('..').getByRole('button', { name: 'ON' }).waitFor({ timeout: 10_000 })
+  await on.waitFor({ timeout: 10_000 })
 }
 
 async function waitForSwControl(page) {
