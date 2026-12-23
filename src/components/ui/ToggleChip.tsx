@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import Button from './Button'
 
 interface Props {
   active: boolean
@@ -21,7 +22,7 @@ interface Props {
 // per-site layout (e.g. `flex-1`); the color/state contract stays here.
 export default function ToggleChip(props: Props) {
   return (
-    <button
+    <Button
       onClick={props.onClick}
       disabled={props.disabled}
       aria-label={props.ariaLabel}
@@ -33,6 +34,6 @@ export default function ToggleChip(props: Props) {
       } ${props.class ?? ''}`}
     >
       {props.children}
-    </button>
+    </Button>
   )
 }

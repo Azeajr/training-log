@@ -23,6 +23,7 @@ import SectionLabel from '../layout/SectionLabel'
 import SubLabel from '../layout/SubLabel'
 import NotesField from '../forms/NotesField'
 import PtSetList, { ptSetDraftChanged, type PtSetDraft } from './PtSetList'
+import Button from '../ui/Button'
 
 interface Props {
   detail: PtSessionDetail
@@ -245,18 +246,18 @@ export default function PtSessionEditor(props: Props) {
             own with a much smaller scope, and two nested controls under one
             word with opposite reach is how the draft got lost in the first
             place. This one is the pair to SAVE CHANGES beside it. */}
-        <button
+        <Button
           onClick={() => props.onCancel()}
           class="flex-1 border border-border text-muted px-3 py-2 text-xs tracking-widest uppercase"
         >
           DISCARD CHANGES
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => void handleSave()}
           class="flex-1 border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:opacity-40"
         >
           <Show when={saving()} fallback="SAVE CHANGES">SAVING…</Show>
-        </button>
+        </Button>
       </div>
     </fieldset>
   )

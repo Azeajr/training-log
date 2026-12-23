@@ -41,7 +41,6 @@ test('long lift names keep workout headers whole on a 375px phone', async ({ pag
   await page.getByRole('button', { name: 'NEXT' }).click()
   for (const name of [main, 'Deadlift', cross, 'Squat']) {
     const stepper = page.getByTestId(`stepper-tm-${name.toLowerCase().replace(/\s+/g, '-')}`)
-    await stepper.getByTestId('stepper-value').click()
     await stepper.getByTestId('stepper-input').fill('135')
     await stepper.getByTestId('stepper-input').press('Enter')
   }

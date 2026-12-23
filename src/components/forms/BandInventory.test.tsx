@@ -90,11 +90,11 @@ describe('Settings › Equipment › Bands', () => {
 
     removeRed()
     fireEvent.click(await screen.findByRole('button', { name: /cancel/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect((await stored())?.map(b => b.name)).toContain('Red')
 
     removeRed()
-    expect((await screen.findByRole('dialog')).textContent).toMatch(/count to 0/)
+    expect((await screen.findByRole('alertdialog')).textContent).toMatch(/count to 0/)
     fireEvent.click(screen.getByRole('button', { name: 'REMOVE' }))
     await waitFor(async () => expect((await stored())?.map(b => b.name)).toEqual(['Orange', 'Green', 'Purple']))
     expect((await db.exercises.get(exId))?.bandProfile?.bands.map(b => b.name)).toEqual(['Orange', 'Green', 'Purple'])

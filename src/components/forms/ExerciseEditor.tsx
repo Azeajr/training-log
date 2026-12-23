@@ -4,6 +4,7 @@ import ToggleChip from '../ui/ToggleChip'
 import type { ExerciseCategory, PlateMode } from '../../types/domain'
 import { EXERCISE_CATEGORIES, CATEGORY_LABEL } from '../../lib/assistance'
 import { PLATE_MODE_LABEL, PLATE_MODES } from '../../lib/plate-loading'
+import Button from '../ui/Button'
 
 interface Props {
   name: string
@@ -78,8 +79,8 @@ export default function ExerciseEditor(props: Props) {
         </div>
       </Show>
       <div class="flex gap-3">
-        <button onClick={props.onSave} class="border border-accent text-accent px-2 py-1 text-lg sm:text-xl font-mono">SAVE</button>
-        <button onClick={props.onCancel} class="text-muted text-lg sm:text-xl">cancel</button>
+        <Button onClick={props.onSave} class="border border-accent text-accent px-2 py-1 text-lg sm:text-xl font-mono">SAVE</Button>
+        <Button onClick={props.onCancel} class="text-muted text-lg sm:text-xl">cancel</Button>
       </div>
     </div>
   )

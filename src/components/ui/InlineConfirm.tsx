@@ -1,4 +1,5 @@
 import { createSignal, Show } from 'solid-js'
+import Button from './Button'
 
 // A one-tap "are you sure" in the row itself — for taking back work still in
 // progress: a set just logged, a row in an unsaved draft. Deleting saved
@@ -36,30 +37,30 @@ export default function InlineConfirm(props: Props) {
       fallback={
         <div class={`flex items-center gap-2${props.class ? ` ${props.class}` : ''}`}>
           <span class="text-danger text-xs">{props.confirmText}</span>
-          <button
+          <Button
             onClick={e => handle(e, () => { props.onConfirm(); setConfirming(false) })}
             aria-label={props.ariaLabel ? `Yes, ${props.ariaLabel.toLowerCase()}` : undefined}
             class="text-danger text-xs font-mono border border-danger px-1"
           >
             yes
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={e => handle(e, () => setConfirming(false))}
             aria-label={props.ariaLabel ? `No, keep ${props.ariaLabel.replace(/^remove /i, '')}` : undefined}
             class="text-muted text-xs font-mono"
           >
             no
-          </button>
+          </Button>
         </div>
       }
     >
-      <button
+      <Button
         onClick={e => handle(e, () => setConfirming(true))}
         aria-label={props.ariaLabel}
         class={`${props.strong ? 'text-danger/50 text-sm font-mono hover:text-danger' : GLYPH_BUTTON_CLASS}${props.class ? ` ${props.class}` : ''}`}
       >
         {props.label}
-      </button>
+      </Button>
     </Show>
   )
 }

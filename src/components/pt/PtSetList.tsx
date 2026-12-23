@@ -16,6 +16,7 @@ import SetReadout from '../forms/SetReadout'
 import Stepper from '../forms/Stepper'
 import DurationInput from '../forms/DurationInput'
 import InlineConfirm from '../ui/InlineConfirm'
+import Button from '../ui/Button'
 
 interface Props {
   exercise: PtExercise
@@ -215,7 +216,7 @@ export default function PtSetList(props: Props) {
               // into the row's. SetReadout keeps `trailing` outside for the same
               // reason.
               <div class="flex items-center gap-2 py-0.5">
-                <button
+                <Button
                   role="checkbox"
                   aria-checked={`${set.done}`}
                   aria-label={`${exercise().name} set ${i() + 1}, ${formatPtTarget(contextOf(i()))}${
@@ -230,7 +231,7 @@ export default function PtSetList(props: Props) {
                 >
                   <span aria-hidden="true">{set.done ? '[x]' : '[ ]'} </span>
                   {i() + 1}
-                </button>
+                </Button>
                 <SetReadout
                   weight={describe(reading(i())).weight}
                   value={describe(reading(i())).value}
@@ -329,32 +330,32 @@ export default function PtSetList(props: Props) {
                   cancels, so it is spelled like the other commit controls. */}
               <div class="flex gap-2">
                 <Show when={props.commitLabel === undefined && !set.done}>
-                  <button
+                  <Button
                     onClick={() => commit(i(), true)}
                     class="flex-1 border border-accent text-accent py-2 font-mono text-sm tracking-widest"
                   >
                     LOG SET
-                  </button>
+                  </Button>
                 </Show>
-                <button
+                <Button
                   onClick={() => commit(i())}
                   class="flex-1 border border-border text-muted py-2 font-mono text-sm tracking-widest"
                 >
                   {props.commitLabel ?? 'SAVE SET CHANGES'}
-                </button>
-                <button onClick={closeEditor} class="text-muted text-xs px-2">CANCEL</button>
+                </Button>
+                <Button onClick={closeEditor} class="text-muted text-xs px-2">CANCEL</Button>
               </div>
             </div>
           </Show>
         )}
       </For>
 
-      <button
+      <Button
         onClick={() => props.onAdd()}
         class="w-full text-left mt-1 text-faint text-xs font-mono hover:text-accent tracking-widest"
       >
         + ADD SET
-      </button>
+      </Button>
     </div>
   )
 }

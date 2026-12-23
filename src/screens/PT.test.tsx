@@ -1,3 +1,4 @@
+import { settle } from '@ui-sdk/core/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
 import { createRouter } from '@solidjs/router'
@@ -368,6 +369,7 @@ describe('PT screen', () => {
     fireEvent.click(screen.getByText('SAVE CHANGES'))
     await waitFor(() => expect(toast()).toContain('disk full'))
     spy.mockRestore()
+    await settle()
 
     expect((screen.getByLabelText('Session notes') as HTMLTextAreaElement).value).toBe('retry me')
     fireEvent.click(screen.getByText('SAVE CHANGES'))

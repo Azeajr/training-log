@@ -6,6 +6,7 @@ import { settings } from '../../store/settings-store'
 import Stepper from './Stepper'
 import ToggleChip from '../ui/ToggleChip'
 import PlateDisplay from './PlateDisplay'
+import Button from '../ui/Button'
 
 export default function BandLoadControls(props: {
   profile?: BandProfile | null
@@ -201,7 +202,7 @@ export default function BandLoadControls(props: {
           round is DEFINED by dropping to a lower load and was the one band
           control with no way to request one. Nothing is shown until asked. */}
       <Show when={props.onSuggest && props.target == null && !asking()}>
-        <button type="button" onClick={askTarget} class="text-accent text-xs text-left">SUGGEST A LOAD…</button>
+        <Button onClick={askTarget} class="text-accent text-xs text-left">SUGGEST A LOAD…</Button>
       </Show>
       <Show when={props.onSuggest && props.target == null && asking()}>
         <div class="flex items-center gap-2 flex-wrap">
@@ -219,7 +220,7 @@ export default function BandLoadControls(props: {
           close that gap, and offering it there is what made a 45lb prescription
           sit next to an 86lb suggestion with no explanation. */}
       <Show when={props.onSuggest && target() != null && !outOfRange()}>
-        <button type="button" onClick={() => props.onSuggest!(target()!)} class="text-accent text-xs text-left">USE SUGGESTED LOAD</button>
+        <Button onClick={() => props.onSuggest!(target()!)} class="text-accent text-xs text-left">USE SUGGESTED LOAD</Button>
       </Show>
     </div>
   )

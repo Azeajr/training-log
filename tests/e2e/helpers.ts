@@ -22,7 +22,6 @@ export async function freshStart(page: Page) {
 }
 
 async function fillStepper(locator: Locator, value: number) {
-  await locator.getByTestId('stepper-value').click()
   const input = locator.getByTestId('stepper-input')
   await input.fill(String(value))
   await input.press('Enter')

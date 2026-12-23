@@ -1,3 +1,4 @@
+import Button from './Button'
 interface Props {
   /** What could not be read, as a sentence: "Could not load routine". */
   title: string
@@ -16,12 +17,12 @@ export default function AsyncErrorBox(props: Props) {
     <div role="alert" class={`border border-danger px-3 py-2 ${props.class ?? ''}`}>
       <div class="text-danger text-xs uppercase tracking-widest mb-1">{props.title}</div>
       <div class="text-text-dim text-sm mb-2 break-words">{props.error}</div>
-      <button
+      <Button
         onClick={props.onRetry}
         class="border border-danger text-danger px-3 py-1 text-xs tracking-widest uppercase"
       >
         RETRY
-      </button>
+      </Button>
     </div>
   )
 }

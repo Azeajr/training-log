@@ -65,7 +65,7 @@ describe('HistoryEdit screen', () => {
     await screen.findByText(/Bench/)
     // main sets weights should appear
     await waitFor(() => {
-      expect(screen.getAllByText('100').length).toBeGreaterThan(0)
+      expect(screen.getAllByDisplayValue('100').length).toBeGreaterThan(0)
     })
   })
 

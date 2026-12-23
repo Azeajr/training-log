@@ -1,4 +1,5 @@
 import { For, Show } from 'solid-js'
+import Button from '../ui/Button'
 
 export interface SessionSegment {
   /** Matches the `data-section` attribute on the block this scrolls to. */
@@ -55,7 +56,7 @@ export default function SessionBar(props: Props) {
             <div class="flex gap-3 overflow-x-auto py-1 flex-1 -mx-1 px-1 [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.5rem),transparent)]">
               <For each={props.segments}>
                 {s => (
-                  <button
+                  <Button
                     onClick={() => scrollToSection(s.id)}
                     class={`shrink-0 font-mono text-xs tracking-widest whitespace-nowrap ${
                       s.total === 0
@@ -69,30 +70,30 @@ export default function SessionBar(props: Props) {
                     <span class="text-faint">
                       {s.total === 0 ? '—' : `${s.done}/${s.total}`}
                     </span>
-                  </button>
+                  </Button>
                 )}
               </For>
               <span aria-hidden="true" class="shrink-0 w-3" />
             </div>
-            <button
+            <Button
               onClick={props.onComplete}
               disabled={props.disabled}
               class="shrink-0 border border-border text-muted px-3 py-2 font-mono text-xs tracking-widest hover:border-accent hover:text-accent disabled:opacity-40"
             >
               FINISH
-            </button>
+            </Button>
           </div>
         }
       >
         <div class="flex items-center justify-between gap-4 py-1">
           <span class="text-accent font-mono text-xs tracking-widest">ALL WORK LOGGED</span>
-          <button
+          <Button
             onClick={props.onComplete}
             disabled={props.disabled}
             class="border border-accent text-accent px-5 py-3 font-mono text-xs tracking-widest disabled:opacity-40"
           >
             COMPLETE SESSION
-          </button>
+          </Button>
         </div>
       </Show>
     </div>

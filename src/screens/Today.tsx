@@ -27,6 +27,7 @@ import SetReadout from '../components/forms/SetReadout'
 import AccessoryPicker from '../components/workout/AccessoryPicker'
 import UpdateBanner from '../components/layout/UpdateBanner'
 import { appUpdate } from '../store/update-store'
+import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -389,12 +390,12 @@ export default function Today() {
             walked past that check straight into live workout controls over a
             session the database had already finished (F13). */}
         <Show when={workout.activeSession}>
-          <button
+          <Button
             onClick={() => void handleResume()}
             class="block w-full text-left border border-warn text-warn px-4 py-3 text-xs tracking-widest uppercase mb-6"
           >
             &#9654; SESSION IN PROGRESS — RESUME
-          </button>
+          </Button>
         </Show>
 
         <div class="md:grid md:grid-cols-2 md:gap-12 md:items-start">
@@ -406,7 +407,7 @@ export default function Today() {
             <div class="flex gap-2 mb-6 flex-wrap">
               <For each={weekStatuses()}>
                 {ws => (
-                  <button
+                  <Button
                     onClick={() => void handleSelectLift(ws.liftId)}
                     aria-pressed={`${ws.liftId === selectedLiftId()}`}
                     class={`border px-3 py-2 text-xs tracking-widest ${chipClass(ws)}`}
@@ -415,7 +416,7 @@ export default function Today() {
                       <span aria-hidden="true">▸ </span>
                     </Show>
                     {ws.name} {statusLabel(ws)}
-                  </button>
+                  </Button>
                 )}
               </For>
             </div>
@@ -457,13 +458,13 @@ export default function Today() {
                 </Show>
 
                 <div class="space-y-4 font-mono text-sm">
-                  <button
+                  <Button
                     onClick={() => setShowFullSession(v => !v)}
                     aria-expanded={`${showFullSession()}`}
                     class="text-faint text-xs tracking-widest hover:text-accent"
                   >
                     full session {showFullSession() ? '▾' : '▸'}
-                  </button>
+                  </Button>
                   <Show when={showFullSession()}>
                     <div>
                       <SectionLabel class="mb-1">WARM UP</SectionLabel>
@@ -513,27 +514,27 @@ export default function Today() {
                       const def = () => assistanceDefaults()[section]
                       return (
                         <div class="mb-2">
-                          <button
+                          <Button
                             onClick={() => setPickerSlot(section)}
                             class="w-full text-left border border-border px-3 py-2 text-xs tracking-widest text-muted hover:border-accent hover:text-accent flex justify-between"
                           >
                             <span class="text-faint">{SECTION_LABEL[section]}</span>
                             {/* uppercase to match the logged accessory header */}
                             <span class="uppercase">{def() ? def()!.name : `+ CHOOSE`}</span>
-                          </button>
+                          </Button>
                         </div>
                       )
                     }}
                   </For>
                 </div>
               </Show>
-              <button
+              <Button
                 onClick={() => void handleStart()}
                 disabled={liftDetail() === 'loading' || tm() === 0 || starting()}
                 class="mt-6 border border-accent text-accent px-6 py-4 font-mono w-full tracking-widest text-sm disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 START WORKOUT
-              </button>
+              </Button>
             </Show>
           </div>
         </div>
@@ -541,12 +542,12 @@ export default function Today() {
         <div class="mt-10">
           <Rule label="PT" class="text-muted mb-4" />
           <Show when={ptSessionRoutineIds().length > 0}>
-            <button
+            <Button
               onClick={() => navigate('/pt/run')}
               class="block w-full text-left border border-warn text-warn px-4 py-3 text-xs tracking-widest uppercase mb-3"
             >
               RESUME PT SESSION . {ptSessionRoutineIds().length} routine{ptSessionRoutineIds().length === 1 ? '' : 's'}
-            </button>
+            </Button>
           </Show>
           <Show
             when={ptRoutines().length > 0}
@@ -582,7 +583,7 @@ export default function Today() {
                   </label>
                 )}
               </For>
-              <button
+              <Button
                 disabled={selectedPtIds().length === 0}
                 onClick={() => {
                   startPtSession(selectedPtIds())
@@ -592,7 +593,7 @@ export default function Today() {
                 class="w-full border border-accent text-accent px-4 py-3 text-xs tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {ptSessionRoutineIds().length ? 'ADD TO PT SESSION' : 'START PT SESSION'} ({selectedPtIds().length})
-              </button>
+              </Button>
               <a href="/pt" class="block border border-border text-muted text-center text-xs tracking-widest hover:border-accent hover:text-accent px-4 py-3">
                 all PT routines + history ▸
               </a>

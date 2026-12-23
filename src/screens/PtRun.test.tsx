@@ -544,7 +544,7 @@ describe('PtRun screen', () => {
 
     fireEvent.click(screen.getByText('DISCARD'))
     // Scoped to the dialog: the screen's own DISCARD button carries the same word.
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByText('DISCARD'))
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/pt'))

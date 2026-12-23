@@ -8,6 +8,7 @@ import { useSingleFlight } from '../../hooks/use-single-flight'
 // re-exported here so the modal's existing importers keep working.
 export type { CycleCompleteData } from '../../lib/cycle'
 import type { CycleCompleteData } from '../../lib/cycle'
+import Button from '../ui/Button'
 
 interface Props {
   data: CycleCompleteData | null
@@ -39,7 +40,7 @@ export default function CycleCompleteModal(props: Props) {
               // Enter keypress. The rule for this prop is "first control performs a
               // write", not "first control says DELETE" (F47).
               initialFocus="container"
-              class="bg-surface border border-accent p-6 font-mono max-w-sm w-full"
+              class="border-accent max-w-sm"
             >
               <div>
                 <div class="text-muted text-xs mb-4">New training maxes:</div>
@@ -62,7 +63,7 @@ export default function CycleCompleteModal(props: Props) {
                         {c => (
                           <div class="flex items-center justify-between text-sm">
                             <span class="text-text uppercase tracking-widest">{c.liftName}</span>
-                            <button
+                            <Button
                               onClick={() => {
                                 void guard(() => props.onDoubleIncrement(c.liftId, c.progressionIncrement))()
                               }}
@@ -70,20 +71,20 @@ export default function CycleCompleteModal(props: Props) {
                               class="border border-accent text-accent px-3 py-1 text-xs tracking-widest hover:bg-accent/10 disabled:opacity-40"
                             >
                               +{c.progressionIncrement * 2} LBS
-                            </button>
+                            </Button>
                           </div>
                         )}
                       </For>
                     </div>
                   </div>
                 </Show>
-                <button
+                <Button
                   onClick={() => { void guard(props.onDismiss)() }}
                   disabled={busy()}
                   class="w-full border border-accent text-accent py-3 text-xs tracking-widest font-mono mb-2 disabled:opacity-40"
                 >
                   CONTINUE
-                </button>
+                </Button>
                 <DeloadButton
                   onClick={() => setShowDeload(true)}
                   disabled={busy()}

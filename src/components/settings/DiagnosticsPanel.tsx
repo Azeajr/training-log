@@ -7,6 +7,7 @@ import { settings } from '../../store/settings-store'
 import { showToast } from '../../store/toast-store'
 import { useConfirmation } from '../../hooks/use-confirmation'
 import SectionLabel from '../layout/SectionLabel'
+import Button from '../ui/Button'
 
 /**
  * The read-back end of the diagnostic trace.
@@ -115,9 +116,9 @@ export default function DiagnosticsPanel() {
         Start recording, reproduce the problem, then tap ● REC in the top corner
         while it is visible. Stop recording and share the trace here. No screenshot needed.
       </div>
-      <button class="border border-accent text-accent px-3 py-2 text-xs uppercase tracking-widest" onClick={toggle}>
+      <Button class="border border-accent text-accent px-3 py-2 text-xs uppercase tracking-widest" onClick={toggle}>
         {on() ? 'Stop recording' : 'Start recording'}
-      </button>
+      </Button>
       <div class="text-faint text-xs py-2" data-testid="trace-stats">
         {on() ? 'Recording' : 'Stopped'} · {stats().count} events · {span()}
         <Show when={stats().degraded}>
@@ -125,21 +126,21 @@ export default function DiagnosticsPanel() {
         </Show>
       </div>
       <div class="flex flex-wrap gap-2 mb-2">
-        <button
+        <Button
           onClick={copy}
           disabled={busy()}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
         >
           Copy trace
-        </button>
+        </Button>
         <Show when={typeof navigator !== 'undefined' && 'share' in navigator}>
-          <button
+          <Button
             onClick={share}
             disabled={busy()}
             class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
           >
             Share trace
-          </button>
+          </Button>
         </Show>
       </div>
       <details>
@@ -150,26 +151,26 @@ export default function DiagnosticsPanel() {
           Older events roll off the local log; stop recording to preserve it.
         </p>
         <div class="flex flex-wrap gap-2">
-        <button
+        <Button
           onClick={testCue}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent"
         >
           Test sound
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={show}
           disabled={busy()}
           class="border border-border px-3 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent disabled:opacity-50"
         >
           Show trace
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={clear}
           disabled={busy()}
           class="border border-border px-3 py-2 text-danger text-xs uppercase tracking-widest hover:border-danger disabled:opacity-50"
         >
           Clear trace
-        </button>
+        </Button>
       </div>
       </details>
       <Show when={text()}>

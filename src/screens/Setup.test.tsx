@@ -106,7 +106,7 @@ describe('Setup screen — flow', () => {
       return btns
     })
     fireEvent.click(plusBtns[0]) // OHP baseWeight=95, step=5 → 100
-    await waitFor(() => expect(document.body.textContent).toContain('100'))
+    await waitFor(() => expect(screen.getByTestId('stepper-tm-ohp').querySelector('input')).toHaveValue('100'))
 
     fireEvent.click(screen.getByText('START TRAINING'))
     await waitFor(async () => {

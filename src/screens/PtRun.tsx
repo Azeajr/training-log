@@ -37,6 +37,7 @@ import SectionLabel from '../components/layout/SectionLabel'
 import SubLabel from '../components/layout/SubLabel'
 import NotesField from '../components/forms/NotesField'
 import PtSetList from '../components/pt/PtSetList'
+import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -249,13 +250,13 @@ export default function PtRun() {
         <div class="p-4 md:px-8 md:pt-8 pb-32 font-mono max-w-5xl mx-auto">
           <Rule label={routineName()} labelSuffix={`. ${doneCount()}/${total()}`} class="text-muted mb-4" />
 
-          <button
+          <Button
             onClick={() => void handleBack()}
             disabled={finishing()}
             class="border border-border text-muted px-3 py-2 text-xs tracking-widest mb-4"
           >
             BACK TO ROUTINES
-          </button>
+          </Button>
 
           <Show when={ptPersistenceError()}>
             <div role="alert" class="border border-warn text-warn px-3 py-2 text-xs mb-4">
@@ -277,7 +278,7 @@ export default function PtRun() {
             return (
             <div class={grouped() ? 'mb-4 border border-border p-3' : undefined}>
               <Show when={grouped()}>
-                <button
+                <Button
                   onClick={() => setOpen(v => !v)}
                   aria-expanded={`${open()}`}
                   aria-controls={panelId}
@@ -287,7 +288,7 @@ export default function PtRun() {
                     {group.routine.name} . {doneIn(group.exercises)}/{groupTotal()} sets
                   </span>
                   <FoldGlyph expanded={open()} class="text-faint text-xs ml-auto" />
-                </button>
+                </Button>
               </Show>
               <div id={panelId} hidden={grouped() && !open()}>
                 <For each={group.exercises}>
@@ -364,20 +365,20 @@ export default function PtRun() {
               {doneCount()}/{total()} DONE
             </span>
             <div class="flex gap-2 flex-1 justify-end">
-              <button
+              <Button
                 onClick={() => void handleDiscard()}
                 disabled={finishing()}
                 class="border border-border text-muted hover:border-danger hover:text-danger px-3 py-2 text-xs tracking-widest uppercase disabled:opacity-40"
               >
                 DISCARD
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => void handleFinish()}
                 disabled={finishing()}
                 class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {groups().length > 1 ? 'FINISH SESSION' : 'FINISH'}
-              </button>
+              </Button>
             </div>
           </div>
         </BottomBar>

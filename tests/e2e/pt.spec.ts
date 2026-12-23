@@ -75,7 +75,7 @@ test.describe('PT checklist', () => {
     await page.getByRole('button', { name: 'START', exact: true }).click()
     await page.getByRole('checkbox').first().click()
     await page.getByRole('button', { name: 'DISCARD' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'DISCARD' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'DISCARD' }).click()
 
     await expect(page.getByText('No PT runs recorded yet')).toBeVisible()
   })
@@ -138,7 +138,7 @@ test.describe('PT checklist', () => {
     await page.getByLabel('Decrease set 1 reps').click()
     // Wait for the stepper to actually hold 9 before applying — clicking in the
     // same tick races the change and applies the original value.
-    await expect(page.getByLabel(/Edit set 1 reps, currently 9/)).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'set 1 reps' })).toHaveValue('9')
     // A recorded run's set editor applies into the run draft; SAVE CHANGES
     // below is still what writes it.
     await page.getByRole('button', { name: 'APPLY SET CHANGES', exact: true }).click()
@@ -172,7 +172,7 @@ test.describe('PT checklist', () => {
 
     await page.getByRole('link', { name: 'EDIT' }).click()
     await page.getByRole('button', { name: 'ARCHIVE ROUTINE' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'ARCHIVE' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'ARCHIVE' }).click()
 
     await expect(page.getByText('ARCHIVED', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'START', exact: true })).toHaveCount(0)

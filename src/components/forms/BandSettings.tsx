@@ -5,6 +5,7 @@ import { db } from '../../db'
 import { settings } from '../../store/settings-store'
 import Modal from '../modals/Modal'
 import Stepper from './Stepper'
+import Button from '../ui/Button'
 
 /**
  * One dialog, one name for it.
@@ -76,10 +77,10 @@ export default function BandSettings(props: {
     finally { setBusy(false) }
   }
   return <>
-    <button type="button" onClick={open} class="text-accent text-xs py-2" aria-label={`Band settings for ${props.entity.name}`}>{entryLabel(props.entity)}</button>
+    <Button onClick={open} class="text-accent text-xs py-2" aria-label={`Band settings for ${props.entity.name}`}>{entryLabel(props.entity)}</Button>
     <Show when={draft()}>
       <Modal title={`${props.entity.name} bands`} onClose={() => { if (!busy()) setDraft(null) }} busy={busy()} variant="sheet">
-        <div class="p-4 flex flex-col gap-4 overflow-y-auto max-h-[80vh]">
+        <div class="flex flex-col gap-4">
           <label><input type="checkbox" checked={draft()!.enabled} onChange={e => setDraft(p => ({ ...p!, enabled: e.currentTarget.checked }))} /> Use raw load and bands</label>
           {/* `emphasized` throughout: this is the largest-jump form in the app.
               Every field starts at 0 for a movement with no template and wants
@@ -114,7 +115,7 @@ export default function BandSettings(props: {
             <Stepper value={draft()!.maxAddedWeight!} onChange={maxAddedWeight => setDraft(p => ({ ...p!, maxAddedWeight }))} step={2.5} min={0} fieldLabel="maximum added weight" emphasized />
           </Show>
           <Show when={error()}><p role="alert">{error()}</p></Show>
-          <button type="button" disabled={busy()} onClick={() => void save()} class="border border-accent text-accent p-3 disabled:opacity-40">SAVE BAND SETTINGS</button>
+          <Button disabled={busy()} onClick={() => void save()} class="border border-accent text-accent p-3 disabled:opacity-40">SAVE BAND SETTINGS</Button>
         </div>
       </Modal>
     </Show>

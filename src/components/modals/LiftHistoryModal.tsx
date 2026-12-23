@@ -38,7 +38,6 @@ export default function LiftHistoryModal(props: Props) {
       title={`HISTORY — ${props.liftName}`}
       label={`Lift history for ${props.liftName}`}
       onClose={props.onClose}
-      class="px-4 pb-4 overflow-y-auto"
     >
       <ModalAsyncStates error={error()} entries={entries()} emptyText="No completed sessions yet.">
         <div class="space-y-4 divide-y divide-accent">

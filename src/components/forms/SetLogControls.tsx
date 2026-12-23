@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import Stepper from './Stepper'
+import Button from '../ui/Button'
 
 // Shared label + control row. One source of truth for how every weight/reps/
 // duration field is labelled so the act of entering a set looks identical
@@ -43,12 +44,12 @@ export default function SetLogControls(props: Props) {
         />
       </FieldRow>}
       {props.children}
-      <button
+      <Button
         onClick={props.onLog}
         class="w-full border border-accent text-accent py-3 font-mono text-sm tracking-widest"
       >
         {props.logLabel ?? 'LOG'}
-      </button>
+      </Button>
     </div>
   )
 }

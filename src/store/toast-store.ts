@@ -1,12 +1,17 @@
-import { createSignal } from 'solid-js'
+import { createToaster } from '@ui-sdk/solid/toast'
 
-const [toast, setToast] = createSignal<string | null>(null)
-let _t: ReturnType<typeof setTimeout> | null = null
+export const toaster = createToaster()
 
-export { toast }
+// One message at a time: they share an id, so a new one takes the old one's
+// place and starts its timer again.
+const TOAST_ID = 'message'
 
 export function showToast(msg: string, ms = 2500) {
-  if (_t) clearTimeout(_t)
-  setToast(msg)
-  _t = setTimeout(() => setToast(null), ms)
+  toaster(msg, { id: TOAST_ID, duration: ms })
+}
+
+/** The message on screen, or null. */
+export const toast = () => {
+  const title = toaster.toasts()[0]?.title
+  return typeof title === 'string' ? title : null
 }

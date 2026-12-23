@@ -5,6 +5,7 @@ import { settings, loadSettings, updateSettings } from '../../store/settings-sto
 import { useConfirmation } from '../../hooks/use-confirmation'
 import SectionLabel from '../layout/SectionLabel'
 import Stepper from './Stepper'
+import Button from '../ui/Button'
 
 function NameInput(props: { value: string; onInput: (value: string) => void; label: string }) {
   return (
@@ -92,26 +93,26 @@ export default function BandInventory(props: {
           <Show when={renaming()?.from === band().name} fallback={<>
             <span class="text-muted w-24 uppercase tracking-widest text-xs break-words">{band().name}</span>
             <Stepper value={band().count} onChange={v => setCount(band().name, v)} step={1} min={0} fieldLabel={`${band().name} count`} />
-            <button type="button" onClick={() => { setAdding(null); setRenaming({ from: band().name, to: band().name }) }}
-              aria-label={`Rename ${band().name}`} class="text-muted text-xs hover:text-accent">rename</button>
-            <button type="button" onClick={() => void remove(band().name)}
-              aria-label={`Remove ${band().name}`} class="text-muted text-xs hover:text-danger">remove</button>
+            <Button onClick={() => { setAdding(null); setRenaming({ from: band().name, to: band().name }) }}
+              aria-label={`Rename ${band().name}`} class="text-muted text-xs hover:text-accent">rename</Button>
+            <Button onClick={() => void remove(band().name)}
+              aria-label={`Remove ${band().name}`} class="text-muted text-xs hover:text-danger">remove</Button>
           </>}>
             <NameInput value={renaming()!.to} onInput={to => setRenaming(r => r && { ...r, to })} label={`new name for ${band().name}`} />
-            <button type="button" disabled={draftError() != null} onClick={() => void saveRename()}
-              class="text-accent text-xs disabled:opacity-40">SAVE</button>
-            <button type="button" onClick={() => setRenaming(null)} class="text-muted text-xs">CANCEL</button>
+            <Button disabled={draftError() != null} onClick={() => void saveRename()}
+              class="text-accent text-xs disabled:opacity-40">SAVE</Button>
+            <Button onClick={() => setRenaming(null)} class="text-muted text-xs">CANCEL</Button>
           </Show>
         </div>
       )}</For>
       <Show when={adding() != null} fallback={
-        <button type="button" onClick={() => { setRenaming(null); setAdding('') }} class="text-accent text-xs py-2">+ ADD BAND</button>
+        <Button onClick={() => { setRenaming(null); setAdding('') }} class="text-accent text-xs py-2">+ ADD BAND</Button>
       }>
         <div class="flex items-center gap-3 py-1 flex-wrap">
           <NameInput value={adding()!} onInput={setAdding} label="new band name" />
-          <button type="button" disabled={draftError() != null} onClick={() => void saveAdd()}
-            class="text-accent text-xs disabled:opacity-40">ADD</button>
-          <button type="button" onClick={() => setAdding(null)} class="text-muted text-xs">CANCEL</button>
+          <Button disabled={draftError() != null} onClick={() => void saveAdd()}
+            class="text-accent text-xs disabled:opacity-40">ADD</Button>
+          <Button onClick={() => setAdding(null)} class="text-muted text-xs">CANCEL</Button>
         </div>
       </Show>
       {/* Said while typing, not at SAVE. An untouched add is not an error yet. */}

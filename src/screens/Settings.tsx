@@ -30,6 +30,7 @@ import BandSettings from '../components/forms/BandSettings'
 import BandInventory from '../components/forms/BandInventory'
 import ExerciseEditor from '../components/forms/ExerciseEditor'
 import DiagnosticsPanel from '../components/settings/DiagnosticsPanel'
+import Button from '../components/ui/Button'
 
 const GROUPS = [
   { id: 'program', label: 'Program' },
@@ -59,7 +60,7 @@ function Group(props: {
   const [open, setOpen] = createSignal(untrack(() => !props.defaultCollapsed))
   return (
     <section id={`settings-${props.id}`} class="mb-10 scroll-mt-14">
-      <button
+      <Button
         onClick={() => setOpen(v => !v)}
         aria-expanded={`${open()}`}
         aria-controls={`settings-body-${props.id}`}
@@ -67,7 +68,7 @@ function Group(props: {
       >
         <Rule label={props.label} class={`flex-1 ${props.tone ?? 'text-text'}`} />
         <span class="text-faint text-xs" aria-hidden="true">{open() ? '▾' : '▸'}</span>
-      </button>
+      </Button>
       <div id={`settings-body-${props.id}`} hidden={!open()}>
         {props.children}
       </div>
@@ -516,12 +517,12 @@ export default function Settings() {
           the last group instead of scattered inline beside theme swatches. */}
       <nav class="sticky top-0 z-10 bg-bg -mx-4 px-4 py-2 mb-6 border-b border-border-dim flex gap-2 overflow-x-auto">
         <For each={GROUPS}>{g => (
-          <button
+          <Button
             onClick={() => jumpTo(g.id)}
             class="shrink-0 text-xs tracking-widest uppercase text-muted hover:text-accent"
           >
             {g.label}
-          </button>
+          </Button>
         )}</For>
       </nav>
 
@@ -533,28 +534,28 @@ export default function Settings() {
               <Show when={editingLift() === l.id} fallback={
                 <div class="flex items-center gap-2">
                   <div class="flex flex-col">
-                    <button
+                    <Button
                       onClick={() => void handleMoveLift(l.id!, 'up')}
                       disabled={i() === 0}
                       class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
                       aria-label="Move up"
-                    >▲</button>
-                    <button
+                    >▲</Button>
+                    <Button
                       onClick={() => void handleMoveLift(l.id!, 'down')}
                       disabled={i() === activeLifts().length - 1}
                       class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
                       aria-label="Move down"
-                    >▼</button>
+                    >▼</Button>
                   </div>
                   <span class="text-text uppercase tracking-widest text-xs flex-1">{l.name}</span>
                   <span class="text-faint text-xs">+{l.progressionIncrement}</span>
                   <BandSettings entity={l} kind="lift" onSaved={() => void load()} />
-                  <button onClick={() => setSetupLiftId(l.id!)} class="text-muted text-xs hover:text-accent">setup</button>
-                  <button
+                  <Button onClick={() => setSetupLiftId(l.id!)} class="text-muted text-xs hover:text-accent">setup</Button>
+                  <Button
                     onClick={() => { setEditingLift(l.id!); setEditLiftName(l.name); setEditLiftIncrement(l.progressionIncrement) }}
                     class="text-muted text-xs hover:text-accent"
-                  >rename</button>
-                  <button onClick={() => void handleArchiveLift(l.id!)} class="text-muted text-xs hover:text-danger">archive</button>
+                  >rename</Button>
+                  <Button onClick={() => void handleArchiveLift(l.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
                 </div>
               }>
                 <div class="flex flex-col gap-2">
@@ -570,8 +571,8 @@ export default function Settings() {
                     <span class="text-muted text-xs">lb</span>
                   </div>
                   <div class="flex gap-3">
-                    <button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</button>
-                    <button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+                    <Button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</Button>
+                    <Button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
                   </div>
                 </div>
               </Show>
@@ -579,12 +580,12 @@ export default function Settings() {
           )}</For>
 
           <Show when={showAddLift()} fallback={
-            <button
+            <Button
               onClick={() => setShowAddLift(true)}
               class="mt-2 border border-border text-muted px-3 py-2 text-xs tracking-widest uppercase hover:border-accent hover:text-accent"
             >
               + ADD LIFT
-            </button>
+            </Button>
           }>
             <div class="flex flex-col gap-2 mt-2">
               <input
@@ -612,8 +613,8 @@ export default function Settings() {
                 )}</For>
               </div>
               <div class="flex gap-3">
-                <button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</button>
-                <button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+                <Button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</Button>
+                <Button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
               </div>
             </div>
           </Show>
@@ -623,7 +624,7 @@ export default function Settings() {
             <For each={archivedLifts()}>{(l) => (
               <div class="py-1 border-b border-border-dim flex items-center justify-between">
                 <span class="text-faint text-sm uppercase tracking-widest">{l.name}</span>
-                <button onClick={() => void handleUnarchiveLift(l.id!)} class="text-muted text-xs hover:text-accent">unarchive</button>
+                <Button onClick={() => void handleUnarchiveLift(l.id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
               </div>
             )}</For>
           </Show>
@@ -638,12 +639,12 @@ export default function Settings() {
                 <Show when={editingTm() === l.id} fallback={
                   <>
                     <span class="text-text">{tms()[l.id!] ?? '—'} lb</span>
-                    <button
+                    <Button
                       onClick={() => { setEditingTm(l.id!); setTmInput(tms()[l.id!] ?? 0) }}
                       class="text-muted text-xs hover:text-accent"
                     >
                       edit
-                    </button>
+                    </Button>
                     <Show when={tms()[l.id!] != null}>
                       <DeloadButton
                         liftName={l.name}
@@ -655,12 +656,12 @@ export default function Settings() {
                 }>
                   <div class="flex flex-col gap-2 flex-1">
                     <div class="flex items-center gap-2">
-                      <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} fieldLabel="training max" />
+                      <Stepper value={tmInput()} onChange={setTmInput} step={5} min={0} fieldLabel={`${l.name} training max`} />
                       <span class="text-muted text-xs">lb</span>
                     </div>
                     <div class="flex gap-3">
-                      <button onClick={() => handleSaveTm(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase font-mono">SAVE</button>
-                      <button onClick={() => setEditingTm(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+                      <Button onClick={() => handleSaveTm(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase font-mono">SAVE</Button>
+                      <Button onClick={() => setEditingTm(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
                     </div>
                   </div>
                 </Show>
@@ -774,23 +775,23 @@ export default function Settings() {
                   <>
                     <Show when={w < (currentCycleWeek() ?? 1)}>
                       <div>
-                        <button
+                        <Button
                           onClick={() => void handleReopenWeek(w)}
                           class="border border-border text-muted px-3 py-1.5 text-xs tracking-widest hover:border-warn hover:text-warn"
                         >
                           ‹ REOPEN WEEK {w}
-                        </button>
+                        </Button>
                         <p class="text-faint text-xs mt-1">Redo it — past entries are kept.</p>
                       </div>
                     </Show>
                     <Show when={w > (currentCycleWeek() ?? 1)}>
                       <div>
-                        <button
+                        <Button
                           onClick={() => void handleSkipToWeek(w)}
                           class="border border-border text-muted px-3 py-1.5 text-xs tracking-widest hover:border-danger hover:text-danger"
                         >
                           SKIP TO WEEK {w} ›
-                        </button>
+                        </Button>
                         <p class="text-faint text-xs mt-1">
                           {w - (currentCycleWeek() ?? 1) > 1
                             ? `Weeks ${currentCycleWeek()}–${w - 1} are marked skipped.`
@@ -806,12 +807,12 @@ export default function Settings() {
               <div class="flex items-start gap-4 py-1">
                 <span class="w-20 shrink-0" />
                 <div>
-                  <button
+                  <Button
                     onClick={() => void handleSkipDeload()}
                     class="border border-border text-muted text-xs tracking-widest px-3 py-1.5 hover:border-danger hover:text-danger"
                   >
                     END CYCLE NOW
-                  </button>
+                  </Button>
                   <p class="text-faint text-xs mt-1">
                     Skips what's left of the week; TMs progress.
                   </p>
@@ -836,9 +837,9 @@ export default function Settings() {
             <div class="py-2 border-b border-border-dim">
               <div class="flex items-center gap-3">
                 <span class="text-muted flex-1 text-xs uppercase tracking-widest">{label}</span>
-                <button onClick={() => timerStep(field, -30)} aria-label={`Decrease ${label.toLowerCase()} rest timer`} class="border border-border px-2 py-0.5 text-muted hover:text-text">-</button>
+                <Button onClick={() => timerStep(field, -30)} aria-label={`Decrease ${label.toLowerCase()} rest timer`} class="border border-border px-2 py-0.5 text-muted hover:text-text">-</Button>
                 <span class="text-text w-12 text-center">{formatDuration(value)}</span>
-                <button onClick={() => timerStep(field, 30)} aria-label={`Increase ${label.toLowerCase()} rest timer`} class="border border-border px-2 py-0.5 text-muted hover:text-text">+</button>
+                <Button onClick={() => timerStep(field, 30)} aria-label={`Increase ${label.toLowerCase()} rest timer`} class="border border-border px-2 py-0.5 text-muted hover:text-text">+</Button>
               </div>
               <div class="text-faint text-xs mt-0.5">{hint}</div>
             </div>
@@ -933,8 +934,8 @@ export default function Settings() {
                   </span>
                   <div class="flex items-center gap-4">
                     <BandSettings entity={ex} kind="exercise" onSaved={() => void load()} />
-                    <button onClick={() => { setEditingEx(ex.id!); setEditExName(ex.name); setEditExCategory(ex.category ?? 'push'); setEditExPlateMode(ex.plateMode ?? (ex.usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex.implementBase ?? (ex.plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex.id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</button>
-                    <button onClick={() => void handleArchiveExercise(ex.id!)} class="text-muted text-xs hover:text-danger">archive</button>
+                    <Button onClick={() => { setEditingEx(ex.id!); setEditExName(ex.name); setEditExCategory(ex.category ?? 'push'); setEditExPlateMode(ex.plateMode ?? (ex.usesBarbell === true ? 'paired' : 'none')); setEditExImplementBase(ex.implementBase ?? (ex.plateMode === 'total' ? 0 : settings.barWeight)); setEditExIncrement(accessoryIncrements()[ex.id!]?.incrementLb ?? DEFAULT_ACCESSORY_INCREMENT_LB) }} class="text-muted text-xs hover:text-accent">edit</Button>
+                    <Button onClick={() => void handleArchiveExercise(ex.id!)} class="text-muted text-xs hover:text-danger">archive</Button>
                   </div>
                 </div>
               }>
@@ -962,19 +963,19 @@ export default function Settings() {
               <For each={exercisesByName(true)}>{(ex) => (
                 <div class="py-1 border-b border-border-dim flex items-center justify-between">
                   <span class="text-faint text-sm uppercase tracking-widest">{ex.name}</span>
-                  <button onClick={() => handleUnarchiveExercise(ex.id!)} class="text-muted text-xs hover:text-accent">unarchive</button>
+                  <Button onClick={() => handleUnarchiveExercise(ex.id!)} class="text-muted text-xs hover:text-accent">unarchive</Button>
                 </div>
               )}</For>
             </>
           </Show>
 
           <Show when={showAddEx()} fallback={
-            <button
+            <Button
               onClick={() => setShowAddEx(true)}
               class="mt-2 border border-border text-muted px-3 py-2 text-xs tracking-widest uppercase hover:border-accent hover:text-accent"
             >
               + ADD EXERCISE
-            </button>
+            </Button>
           }>
             {/* Chips, not native selects. A select opens the OS picker — a
                 different interaction model and a different visual world — for
@@ -1008,8 +1009,8 @@ export default function Settings() {
                 </div>
               </div>
               <div class="flex gap-3">
-                <button onClick={handleAddExercise} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">ADD</button>
-                <button onClick={() => setShowAddEx(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+                <Button onClick={handleAddExercise} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">ADD</Button>
+                <Button onClick={() => setShowAddEx(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
               </div>
             </div>
           </Show>
@@ -1021,7 +1022,7 @@ export default function Settings() {
           <SectionLabel class="mb-3">THEME</SectionLabel>
           <div class="flex flex-wrap gap-x-4 gap-y-3">
             <For each={Object.entries(THEMES) as [string, typeof THEMES[keyof typeof THEMES]][]}>{([key, t]) => (
-              <button onClick={() => updateSettings({ theme: key })} class="flex flex-col items-center gap-1.5">
+              <Button onClick={() => updateSettings({ theme: key })} class="flex flex-col items-center gap-1.5">
                 <div
                   class="w-14 h-10 p-1 rounded-sm border-2 flex flex-col gap-1 transition-all"
                   style={{
@@ -1038,7 +1039,7 @@ export default function Settings() {
                 >
                   {t.label}
                 </span>
-              </button>
+              </Button>
             )}</For>
           </div>
         </div>
@@ -1050,18 +1051,18 @@ export default function Settings() {
         <div>
           <SectionLabel class="mb-3">BACKUP</SectionLabel>
           <div class="flex flex-wrap gap-3 mb-4">
-            <button onClick={() => void exportJson(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
+            <Button onClick={() => void exportJson(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
               EXPORT JSON
-            </button>
-            <button onClick={() => void exportCsv(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
+            </Button>
+            <Button onClick={() => void exportCsv(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
               EXPORT CSV
-            </button>
+            </Button>
             {/* Only once there is PT data: a button that downloads a file with
                 nothing but a header row is worse than no button. */}
             <Show when={hasPtData()}>
-              <button onClick={() => void exportPtCsv(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
+              <Button onClick={() => void exportPtCsv(db)} class="border border-border px-4 py-2 text-muted text-xs uppercase tracking-widest hover:border-accent hover:text-accent">
                 EXPORT PT CSV
-              </button>
+              </Button>
             </Show>
           </div>
 
@@ -1078,12 +1079,12 @@ export default function Settings() {
               (a deload, an archive) belongs beside what it changes. */}
           <SectionLabel tone="text-danger" class="mb-2">IRREVERSIBLE</SectionLabel>
           <div class="border border-danger/40 p-3">
-            <button
+            <Button
               onClick={() => fileInputRef.click()}
               class="border border-border text-muted px-3 py-1.5 text-xs font-mono tracking-widest hover:border-danger hover:text-danger"
             >
               IMPORT JSON
-            </button>
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -1097,12 +1098,12 @@ export default function Settings() {
             <p class="text-faint text-xs mt-1 mb-4">
               Replaces everything with the backup file. Export first.
             </p>
-            <button
+            <Button
               onClick={() => void handleCleanupAccessoryData()}
               class="border border-border text-muted px-3 py-1.5 text-xs font-mono tracking-widest hover:border-danger hover:text-danger"
             >
               CLEANUP ORPHANS
-            </button>
+            </Button>
             <p class="text-faint text-xs mt-1">
               Deletes accessory and PT rows whose session, routine or exercise is gone, and
               archives exercises nothing uses.

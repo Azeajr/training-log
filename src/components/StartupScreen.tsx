@@ -1,3 +1,4 @@
+import Button from './ui/Button'
 // The two startup outcomes that are not "the app runs". Both replace the
 // LOADING markup in index.html, which is otherwise what the user is left
 // looking at forever (F04).
@@ -20,12 +21,12 @@ export function StartupError(props: { error: Error; onRetry: () => void }) {
         <div class="text-danger text-xs uppercase tracking-widest mb-2">Couldn't start</div>
         <div class="text-text text-sm mb-1">The training database didn't open.</div>
         <div class="text-faint text-xs mb-4 break-words">{props.error.message}</div>
-        <button
+        <Button
           onClick={props.onRetry}
           class="border border-danger text-danger px-3 py-1 text-xs tracking-widest uppercase"
         >
           RETRY
-        </button>
+        </Button>
       </div>
     </Frame>
   )
@@ -49,18 +50,18 @@ export function StorageUnavailable(props: { onRetry: () => void; onContinue: () 
           Private browsing and full device storage are the usual causes. Reloading often fixes it.
         </div>
         <div class="flex gap-3">
-          <button
+          <Button
             onClick={props.onRetry}
             class="border border-danger text-danger px-3 py-1 text-xs tracking-widest uppercase"
           >
             RELOAD
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={props.onContinue}
             class="border border-faint text-faint px-3 py-1 text-xs tracking-widest uppercase"
           >
             CONTINUE WITHOUT SAVING
-          </button>
+          </Button>
         </div>
       </div>
     </Frame>

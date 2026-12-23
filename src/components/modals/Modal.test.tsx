@@ -1,3 +1,4 @@
+import { settle } from '@ui-sdk/core/testing'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@solidjs/testing-library'
 import { createSignal, Show, flush } from 'solid-js'
@@ -28,13 +29,15 @@ describe('Modal', () => {
     expect(screen.getByRole('dialog', { name: 'Named by heading' })).toBeInTheDocument()
   })
 
-  it('focuses the first interactive element on open', () => {
+  it('focuses the first interactive element on open', async () => {
     render(() => <Modal label="d" onClose={() => {}}><Body /></Modal>)
+    await settle()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'first' }))
   })
 
-  it('focuses the dialog itself when asked, so a destructive first button is not armed', () => {
+  it('focuses the dialog itself when asked, so a destructive first button is not armed', async () => {
     render(() => <Modal label="d" onClose={() => {}} initialFocus="container"><Body /></Modal>)
+    await settle()
     expect(document.activeElement).toBe(screen.getByRole('dialog'))
   })
 
@@ -52,16 +55,18 @@ describe('Modal', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('wraps Tab from the last element back to the first', () => {
+  it('wraps Tab from the last element back to the first', async () => {
     render(() => <Modal label="d" onClose={() => {}}><Body /></Modal>)
+    await settle()
     const last = screen.getByRole('button', { name: 'third' })
     last.focus()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab' })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'first' }))
   })
 
-  it('wraps Shift+Tab from the first element to the last', () => {
+  it('wraps Shift+Tab from the first element to the last', async () => {
     render(() => <Modal label="d" onClose={() => {}}><Body /></Modal>)
+    await settle()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'third' }))
   })
@@ -96,10 +101,12 @@ describe('Modal', () => {
     const opener = screen.getByRole('button', { name: 'opener' })
     opener.focus()
     fireEvent.click(opener)
+    await settle()
     expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'first' }))
 
     setOpen(false)
     flush()
+    await settle()
     expect(document.activeElement).toBe(opener)
   })
 
@@ -112,7 +119,7 @@ describe('Modal', () => {
 
   it('renders the card variant over a scrim', () => {
     render(() => <Modal label="d" onClose={() => {}}><Body /></Modal>)
-    expect(screen.getByRole('dialog').className).toContain('bg-black/80')
+    expect(document.querySelector('[data-slot="dialog-backdrop"]')).toBeInTheDocument()
   })
 })
 

@@ -5,6 +5,7 @@ import { For, Show } from 'solid-js'
 import type { DropRound, BandLoad, BandProfile } from '../../types/domain'
 import type { PlateLoading } from '../../lib/plate-loading'
 import Stepper from './Stepper'
+import Button from '../ui/Button'
 
 export default function DropRoundsEditor(props: {
   profile?: BandProfile | null
@@ -41,11 +42,11 @@ export default function DropRoundsEditor(props: {
               <span class="text-muted text-xs">×</span>
             </Show>
             <Stepper value={round().reps} onChange={v => update(i, 'reps', v)} min={0} fieldLabel={`drop ${i + 1} reps`} />
-            <button type="button" aria-label={`Remove drop ${i + 1}`} onClick={() => props.onChange(props.rounds.filter((_, n) => n !== i))} class="text-muted text-xs">remove</button>
+            <Button aria-label={`Remove drop ${i + 1}`} onClick={() => props.onChange(props.rounds.filter((_, n) => n !== i))} class="text-muted text-xs">remove</Button>
           </div>
         )}
       </For>
-      <button type="button" class="text-left text-accent text-xs tracking-widest" onClick={() => {
+      <Button class="text-left text-accent text-xs tracking-widest" onClick={() => {
         const last = props.rounds.at(-1)
         const previousBand = last?.bandLoad ?? props.bandLoad
         // Deep on `calibration`, the way `makeBandLoad` builds one: a spread
@@ -59,7 +60,7 @@ export default function DropRoundsEditor(props: {
           reps: last?.reps ?? props.reps,
           bandLoad: previousBand ? copyBandLoad(previousBand) : null,
         }])
-      }}>+ ADD DROP ROUND</button>
+      }}>+ ADD DROP ROUND</Button>
     </div>
   )
 }

@@ -17,6 +17,7 @@ import AsyncErrorBox from '../components/ui/AsyncErrorBox'
 import ExerciseHistoryModal from '../components/modals/ExerciseHistoryModal'
 import { gapsForSession } from '../store/save-failure-store'
 import { createAsyncRead } from '../lib/async-read'
+import Button from '../components/ui/Button'
 
 type ViewMode = 'lift' | 'date' | 'calendar' | 'records'
 
@@ -266,7 +267,7 @@ function HistorySessionRow(props: {
 
   return (
     <div>
-      <button
+      <Button
         onClick={() => props.onExpand(sid())}
         aria-expanded={`${props.expanded}`}
         aria-controls={panelId()}
@@ -294,7 +295,7 @@ function HistorySessionRow(props: {
           </Show>
           {props.row.amrapWeight && props.row.amrapReps ? `${props.row.amrapWeight}×${props.row.amrapReps} ~ ${e1rm()}lb` : ''}
         </span>
-      </button>
+      </Button>
       <Show when={props.expanded ? props.detail : null}>
         {detail => (
           <div id={panelId()} class="border border-t-0 border-border px-3 py-2 text-xs text-text-dim space-y-1">
@@ -315,12 +316,12 @@ function HistorySessionRow(props: {
                   ←  back to parent screen (HistoryEdit)
                   ‹ › page through siblings (calendar months, below)
                   ▸ ▾ fold/unfold in place (CollapsibleSection) */}
-              <button
+              <Button
                 onClick={() => navigate(`/history/${sid()}/edit`)}
                 class="text-xs text-muted hover:text-accent font-mono tracking-widest"
               >
                 EDIT →
-              </button>
+              </Button>
             </div>
             <LiftSetsByType sets={detail().sets} e1rm={e1rm()} liftNames={props.liftNames} />
             <Show when={detail().accessorySets.length > 0 || detail().notesByExercise.size > 0}>
@@ -610,7 +611,7 @@ export default function History() {
       <div class="flex gap-0 mb-4 border border-border">
         <For each={VIEW_MODES}>
           {m => (
-            <button
+            <Button
               onClick={() => setMode(m)}
               aria-pressed={`${mode() === m}`}
               class={`flex-1 py-2 text-xs uppercase tracking-widest ${
@@ -618,7 +619,7 @@ export default function History() {
               }`}
             >
               {MODE_LABEL[m]}
-            </button>
+            </Button>
           )}
         </For>
       </div>
@@ -646,7 +647,7 @@ export default function History() {
         <div class="flex gap-0 mb-4">
           <For each={visibleLifts()}>
             {l => (
-              <button
+              <Button
                 onClick={() => { setSelectedLiftId(l.id!); localStorage.setItem(HISTORY_LIFT_KEY, String(l.id!)) }}
                 class={`flex-1 border py-1 text-xs uppercase tracking-widest ${
                   selectedLiftId() === l.id
@@ -655,17 +656,17 @@ export default function History() {
                 }`}
               >
                 {l.name}
-              </button>
+              </Button>
             )}
           </For>
         </div>
         <Show when={lifts().some(l => l.archived)}>
-          <button
+          <Button
             onClick={() => setShowArchived(v => !v)}
             class="text-muted text-xs uppercase tracking-widest mb-4 hover:text-accent"
           >
             {showArchived() ? '− hide archived' : '+ show archived'}
-          </button>
+          </Button>
         </Show>
         {/* Records for the lift already on screen, above its own chart — the
             summary before the detail, instead of on another tab. */}
@@ -688,21 +689,21 @@ export default function History() {
       <Show when={mode() === 'calendar'}>
         <div class="mb-4">
           <div class="flex items-center justify-between mb-3">
-            <button
+            <Button
               onClick={() => setCalendarMonth(m => addMonths(m, -1))}
               class="text-muted hover:text-text px-3 py-1 text-sm font-mono"
               aria-label="Previous month"
             >
               ‹
-            </button>
+            </Button>
             <span class="text-text uppercase tracking-widest text-sm">{monthLabel(calendarMonth())}</span>
-            <button
+            <Button
               onClick={() => setCalendarMonth(m => addMonths(m, 1))}
               class="text-muted hover:text-text px-3 py-1 text-sm font-mono"
               aria-label="Next month"
             >
               ›
-            </button>
+            </Button>
           </div>
           <div class="grid grid-cols-7 gap-1 mb-1">
             <For each={WEEKDAY_LABELS}>
@@ -712,7 +713,7 @@ export default function History() {
           <div class="grid grid-cols-7 gap-1">
             <For each={calendarCells()}>
               {cell => (
-                <button
+                <Button
                   aria-label={cell.sessions.length > 0
                     ? `${cell.date.toDateString()}, ${cell.sessions.length} session${cell.sessions.length === 1 ? '' : 's'}`
                     : cell.date.toDateString()}
@@ -725,7 +726,7 @@ export default function History() {
                   <Show when={cell.sessions.length > 0}>
                     <span class="text-[10px] opacity-80">{cell.sessions.length}</span>
                   </Show>
-                </button>
+                </Button>
               )}
             </For>
           </div>

@@ -35,6 +35,7 @@ import SectionLabel from '../components/layout/SectionLabel'
 // inline yes/no is for undoing work still in progress, so these rows borrow
 // only InlineConfirm's look for their ✕.
 import { GLYPH_BUTTON_CLASS } from '../components/ui/InlineConfirm'
+import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -275,12 +276,12 @@ export default function PT() {
     >
       <div class="p-4 md:p-8 font-mono max-w-5xl mx-auto">
         <Show when={ptSessionRoutineIds().length > 0}>
-          <button
+          <Button
             onClick={() => navigate('/pt/run')}
             class="block w-full text-left border border-warn text-warn px-4 py-3 text-xs tracking-widest uppercase mb-6"
           >
             RESUME PT SESSION . {ptSessionRoutineIds().length} routine{ptSessionRoutineIds().length === 1 ? '' : 's'}
-          </button>
+          </Button>
         </Show>
 
         <Rule label="PT ROUTINES" class="text-muted mb-4" />
@@ -320,26 +321,26 @@ export default function PT() {
                         </div>
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
-                        <button
+                        <Button
                           onClick={() => navigate(`/pt/${routine.id}/run`)}
                           disabled={(counts()[routine.id!] ?? 0) === 0}
                           class="border border-accent text-accent px-3 py-1 text-xs tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           {getPtRun(routine.id!) ? 'RESUME' : 'START'}
-                        </button>
+                        </Button>
                         <a
                           href={`/pt/${routine.id}/edit`}
                           class="border border-border text-muted hover:border-accent hover:text-accent px-3 py-1 text-xs tracking-widest"
                         >
                           EDIT
                         </a>
-                        <button
+                        <Button
                           onClick={() => void handleRemoveRoutine(routine)}
                           aria-label={`Remove ${routine.name}`}
                           class={GLYPH_BUTTON_CLASS}
                         >
                           ✕
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     <Show when={routine.notes}>
@@ -354,7 +355,7 @@ export default function PT() {
 
         <Show when={routines().length > 0}>
           <p class="text-text-dim text-xs mb-2">Select routines to do together in one session.</p>
-          <button
+          <Button
             disabled={selected().length === 0}
             onClick={() => {
               startPtSession(selected().filter(id => routines().some(r => r.id === id) && (counts()[id] ?? 0) > 0))
@@ -363,7 +364,7 @@ export default function PT() {
             class="w-full border border-accent text-accent px-4 py-3 text-xs tracking-widest mb-4 disabled:opacity-40"
           >
             {ptSessionRoutineIds().length ? 'ADD TO SESSION' : 'START SESSION'} ({selected().length})
-          </button>
+          </Button>
         </Show>
 
         <a
@@ -385,19 +386,19 @@ export default function PT() {
                   <div class="border border-border/50 px-3 py-2 flex items-center justify-between gap-2">
                     <span class="text-muted text-sm uppercase tracking-widest truncate">{routine.name}</span>
                     <div class="flex items-center gap-2 shrink-0">
-                      <button
+                      <Button
                         onClick={() => void handleRestore(routine)}
                         class="border border-border text-muted hover:border-accent hover:text-accent px-3 py-1 text-xs tracking-widest"
                       >
                         RESTORE
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={() => void handleDeleteArchivedRoutine(routine)}
                         aria-label={`Delete ${routine.name}`}
                         class={GLYPH_BUTTON_CLASS}
                       >
                         ✕
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -416,7 +417,7 @@ export default function PT() {
               {summary => (
                 <div class="border-b border-border/50 py-2">
                   <div class="flex items-center justify-between gap-2">
-                    <button
+                    <Button
                       onClick={() => void toggleDetail(summary.session.id!)}
                       aria-expanded={`${openSession() === summary.session.id}`}
                       aria-controls={`pt-session-${summary.session.id}`}
@@ -436,14 +437,14 @@ export default function PT() {
                       <span class={summary.done === summary.total ? 'text-accent text-xs tracking-widest' : 'text-warn text-xs tracking-widest'}>
                         {summary.done}/{summary.total}
                       </span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() => void handleDeleteSession(summary)}
                       aria-label={`Delete ${summary.routineName} run from ${runWhen(summary.session.date)}`}
                       class={GLYPH_BUTTON_CLASS}
                     >
                       ✕
-                    </button>
+                    </Button>
                   </div>
 
                   <Show when={openSession() === summary.session.id}>
@@ -462,7 +463,7 @@ export default function PT() {
                             onCancel={() => { setEditing(false); dropDraft(summary.session.id!) }}
                           />
                         }>
-                        <button
+                        <Button
                           onClick={() => {
                             editDraft(detail()!, draft => draft)
                             setEditing(true)
@@ -470,7 +471,7 @@ export default function PT() {
                           class="border border-border text-muted px-3 py-1 mb-2 text-xs tracking-widest uppercase"
                         >
                           EDIT RUN
-                        </button>
+                        </Button>
                         <For each={detail()!.exercises}>
                           {row => (
                             <div class="mb-2">

@@ -12,6 +12,7 @@ import SectionLabel from '../components/layout/SectionLabel'
 import ToggleChip from '../components/ui/ToggleChip'
 import Stepper from '../components/forms/Stepper'
 import LiftSetupModal, { type DraftLiftFields } from '../components/modals/LiftSetupModal'
+import Button from '../components/ui/Button'
 
 export default function Setup() {
   const navigate = useNavigate()
@@ -196,18 +197,18 @@ export default function Setup() {
               <Show when={editingLift() === l.id} fallback={
                 <div class="flex items-center gap-2">
                   <div class="flex flex-col">
-                    <button
+                    <Button
                       onClick={() => void handleMoveLift(l.id!, 'up')}
                       disabled={i() === 0}
                       class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
                       aria-label="Move up"
-                    >▲</button>
-                    <button
+                    >▲</Button>
+                    <Button
                       onClick={() => void handleMoveLift(l.id!, 'down')}
                       disabled={i() === (lifts()?.length ?? 0) - 1}
                       class="text-faint text-xs leading-none hover:text-accent disabled:opacity-30"
                       aria-label="Move down"
-                    >▼</button>
+                    >▼</Button>
                   </div>
                   <span class="text-text uppercase tracking-widest text-sm flex-1">{l.name}</span>
                   <Show when={l.crossCount > 0}>
@@ -216,13 +217,13 @@ export default function Setup() {
                     </span>
                   </Show>
                   <span class="text-faint text-xs">+{l.progressionIncrement}</span>
-                  <button
+                  <Button
                     onClick={() => { setEditingLift(l.id!); setEditLiftName(l.name); setEditLiftIncrement(l.progressionIncrement) }}
                     class="text-muted text-xs hover:text-accent"
-                  >rename</button>
-                  <button onClick={() => setSetupLiftId(l.id!)} class="text-faint text-xs hover:text-accent">advanced</button>
+                  >rename</Button>
+                  <Button onClick={() => setSetupLiftId(l.id!)} class="text-faint text-xs hover:text-accent">advanced</Button>
                   <Show when={(lifts()?.length ?? 0) > 1}>
-                    <button onClick={() => void handleRemoveLift(l.id!)} class="text-muted text-xs hover:text-danger">remove</button>
+                    <Button onClick={() => void handleRemoveLift(l.id!)} class="text-muted text-xs hover:text-danger">remove</Button>
                   </Show>
                 </div>
               }>
@@ -239,8 +240,8 @@ export default function Setup() {
                     <span class="text-muted text-xs">lb</span>
                   </div>
                   <div class="flex gap-3">
-                    <button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</button>
-                    <button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+                    <Button onClick={() => void handleSaveLiftEdit(l.id!)} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase">SAVE</Button>
+                    <Button onClick={() => setEditingLift(null)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
                   </div>
                 </div>
               </Show>
@@ -249,12 +250,12 @@ export default function Setup() {
         </For>
 
         <Show when={showAddLift()} fallback={
-          <button
+          <Button
             onClick={() => setShowAddLift(true)}
             class="mt-2 border border-border text-muted px-3 py-2 text-xs tracking-widest uppercase hover:border-accent hover:text-accent"
           >
             + ADD LIFT
-          </button>
+          </Button>
         }>
           <div class="flex flex-col gap-2 mt-2">
             <input
@@ -282,26 +283,26 @@ export default function Setup() {
               )}</For>
             </div>
             <div class="flex gap-3">
-              <button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</button>
-              <button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</button>
+              <Button onClick={handleAddLift} disabled={!newLiftName().trim()} class="border border-accent text-accent px-3 py-2 text-xs tracking-widest uppercase disabled:border-border disabled:text-muted">ADD</Button>
+              <Button onClick={() => setShowAddLift(false)} class="text-muted px-3 py-2 text-xs tracking-widest uppercase">cancel</Button>
             </div>
           </div>
         </Show>
 
         <div class="mt-8 flex flex-col gap-3">
-          <button
+          <Button
             onClick={() => setStep(2)}
             disabled={liftsLoading() || (lifts()?.length ?? 0) === 0}
             class="border border-accent text-accent px-4 py-2 text-sm uppercase tracking-widest disabled:opacity-40"
           >
             NEXT
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => importInputRef.click()}
             class="text-muted text-xs uppercase tracking-widest py-2"
           >
             IMPORT INSTEAD
-          </button>
+          </Button>
           <input
             ref={importInputRef}
             type="file"
@@ -342,19 +343,19 @@ export default function Setup() {
         </For>
 
         <div class="mt-8 flex flex-col gap-3">
-          <button
+          <Button
             onClick={handleStart}
             disabled={saving()}
             class="border border-accent text-accent px-4 py-2 text-sm uppercase tracking-widest disabled:opacity-40"
           >
             {saving() ? 'STARTING…' : 'START TRAINING'}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setStep(1)}
             class="text-muted text-xs uppercase tracking-widest py-2"
           >
             BACK
-          </button>
+          </Button>
         </div>
       </Show>
 

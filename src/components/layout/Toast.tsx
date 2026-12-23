@@ -1,5 +1,5 @@
-import { Show } from 'solid-js'
-import { toast } from '../../store/toast-store'
+import { Toast as ToastItem, ToastClose, ToastRegion, ToastTitle } from '@ui-sdk/solid/toast'
+import { toaster } from '../../store/toast-store'
 import { workout } from '../../store/workout-store'
 
 export default function Toast() {
@@ -12,24 +12,25 @@ export default function Toast() {
       ? 'calc(var(--nav-h) + 5rem)'
       : 'calc(var(--nav-h) + 0.75rem)'
 
-  // The live region is always mounted, not swapped in with the toast: a region
-  // inserted into the DOM at the same time as its text is inconsistently
-  // announced. Keeping the container and mutating only its text is the reliable
-  // pattern. `role="status"` implies aria-live="polite"; both are stated so the
-  // contract survives a future class/attribute edit.
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      class="fixed left-1/2 -translate-x-1/2 z-50 font-mono text-xs tracking-widest uppercase pointer-events-none"
+    <ToastRegion
+      toaster={toaster}
+      aria-label="Messages"
+      maxVisible={1}
+      class="fixed inset-x-4 top-auto mx-auto w-fit max-w-md bg-transparent"
       style={{ bottom: bottom() }}
     >
-      <Show when={toast()}>
-        <div class="bg-surface border border-accent text-accent px-4 py-2">
-          {toast()}
-        </div>
-      </Show>
-    </div>
+      {() => (
+        <ToastItem class="flex items-center gap-1 bg-surface border border-accent text-accent font-mono text-xs tracking-widest uppercase pl-4 motion-safe:transition-[opacity,translate] motion-reduce:transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:translate-y-2 translate-x-(--toast-swipe-x,0px)">
+          <ToastTitle class="py-3 min-w-0 wrap-break-word" />
+          <ToastClose
+            aria-label="Dismiss message"
+            class="shrink-0 min-w-11 min-h-11 text-muted hover:text-text active:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          >
+            ✕
+          </ToastClose>
+        </ToastItem>
+      )}
+    </ToastRegion>
   )
 }

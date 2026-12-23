@@ -464,8 +464,7 @@ describe('Settings — TM editing', () => {
 
     fireEvent.click(screen.getByText('edit'))
 
-    // Stepper appears showing 200 (current TM)
-    await waitFor(() => expect(screen.getByText('200')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'OHP training max' })).toHaveValue('200'))
     expect(screen.getByText('cancel')).toBeInTheDocument()
   })
 
@@ -479,7 +478,7 @@ describe('Settings — TM editing', () => {
     fireEvent.click(screen.getByText('edit'))
 
     // Click + on the TM stepper (step=5, value=200 → 205)
-    await waitFor(() => screen.getByText('200'))
+    await waitFor(() => screen.getByRole('textbox', { name: 'OHP training max' }))
     const plusBtns = screen.getAllByText('+')
     fireEvent.click(plusBtns[0])
 
@@ -517,7 +516,7 @@ describe('Settings — TM editing', () => {
     await waitFor(() => expect(document.body.textContent).toContain('OHP'))
 
     // click edit; tmInput = tms()[id] ?? 0 = undefined ?? 0 = 0
-    fireEvent.click(screen.getAllByText('edit')[0])
+    fireEvent.click((await screen.findAllByText('edit'))[0])
     await screen.findByText('cancel')
 
     fireEvent.click(screen.getByText('SAVE')) // hits if (tmInput() <= 0) return

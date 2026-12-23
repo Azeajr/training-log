@@ -1,3 +1,4 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 
 /* The agent skills are full of example markup, and Tailwind reads every tracked file for class names. */

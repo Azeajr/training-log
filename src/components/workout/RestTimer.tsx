@@ -16,6 +16,7 @@ import {
   cancelStalled,
   cancelAll,
 } from '../../lib/notifications'
+import Button from '../ui/Button'
 
 // Seconds one tap of the extend button buys.
 const BONUS_STEP = 30
@@ -234,7 +235,7 @@ export default function RestTimer() {
             </div>
           </div>
           <div class="flex gap-2 shrink-0">
-            <button
+            <Button
               onClick={() => {
                 trace('rest.extend', { by: BONUS_STEP, elapsed: elapsed() })
                 setBonus(b => b + BONUS_STEP)
@@ -243,14 +244,14 @@ export default function RestTimer() {
               class="border border-border px-3 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               +30s
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => { trace('rest.skip', { elapsed: elapsed() }); stopRest() }}
               aria-label="SKIP REST"
               class="border border-border px-5 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               SKIP
-            </button>
+            </Button>
           </div>
         </div>
         {/* One depleting rule. Cheaper to read at arm's length than digits.

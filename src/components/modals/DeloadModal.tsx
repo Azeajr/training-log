@@ -5,6 +5,7 @@ import { useSingleFlight } from '../../hooks/use-single-flight'
 import { showToast } from '../../store/toast-store'
 import Stepper from '../forms/Stepper'
 import Modal from './Modal'
+import Button from '../ui/Button'
 
 const DEFAULT_DELOAD_PERCENT = 10
 
@@ -54,7 +55,7 @@ export default function DeloadModal(props: Props) {
       onClose={props.onCancel}
       busy={busy()}
       initialFocus="container"
-      class="bg-surface border border-border p-6 font-mono max-w-sm w-full max-h-[85dvh] overflow-y-auto"
+      class="border-border max-w-sm"
     >
       <p class="text-muted text-sm mb-4">
         Cut {props.lift ? `${props.lift.name}'s training max` : 'all active lifts’ training maxes'} by {pct()}%?
@@ -78,14 +79,14 @@ export default function DeloadModal(props: Props) {
       <p class="text-faint text-xs mb-4">Effective from your next session. Once per cycle per lift; edit a training max to undo it.</p>
       <Show when={writeError()}><p role="alert" class="text-danger text-sm mb-4">{writeError()}</p></Show>
       <div class="flex flex-wrap gap-3">
-        <button onClick={props.onCancel} disabled={busy()} class="border border-border text-muted px-3 py-3 text-xs tracking-widest disabled:opacity-40">CANCEL</button>
-        <button
+        <Button onClick={props.onCancel} disabled={busy()} class="border border-border text-muted px-3 py-3 text-xs tracking-widest disabled:opacity-40">CANCEL</Button>
+        <Button
           onClick={() => void confirm()}
           disabled={busy() || !plan()?.changes.length || !!writeError()}
           class="border border-accent text-accent px-3 py-3 text-xs tracking-widest disabled:opacity-40"
         >
           CONFIRM DELOAD −{pct()}%
-        </button>
+        </Button>
       </div>
     </Modal>
   )

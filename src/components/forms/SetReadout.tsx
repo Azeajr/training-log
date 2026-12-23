@@ -2,6 +2,7 @@ import type { BandLoad } from '../../types/domain'
 import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
 import { bandsLabel } from '../../lib/band-loading'
+import Button from '../ui/Button'
 
 interface Props {
   bandLoad?: BandLoad | null
@@ -34,7 +35,7 @@ export default function SetReadout(props: Props) {
     `flex flex-wrap gap-3 ${lg() ? 'items-baseline' : 'items-center text-sm'} ${props.tone ?? (lg() ? 'text-text' : 'text-muted')} ${props.class ?? ''}`
 
   // The readout itself, without the trailing slot. Kept separate because the
-  // trailing slot holds an InlineConfirm at the real call sites, and a <button>
+  // trailing slot holds an InlineConfirm at the real call sites, and a <Button>
   // wrapping the whole row would nest interactive content — invalid, and the
   // inner control becomes unreachable.
   const readout = () => (
@@ -60,7 +61,7 @@ export default function SetReadout(props: Props) {
 
   return (
     <div class={rowClass()}>
-      {/* A real <button> when the row does something, not a div with
+      {/* A real <Button> when the row does something, not a div with
           cursor-pointer: this is the app's only affordance for editing an
           already logged set, so as a div it was pointer-only and unreachable by
           keyboard or switch access (WCAG 2.1.1). AccessoryLog.tsx:92-94 states
@@ -69,13 +70,12 @@ export default function SetReadout(props: Props) {
         when={props.onClick}
         fallback={readout()}
       >
-        <button
-          type="button"
+        <Button
           onClick={() => props.onClick!()}
           class={`flex flex-wrap gap-3 ${lg() ? 'items-baseline' : 'items-center'} text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
         >
           {readout()}
-        </button>
+        </Button>
       </Show>
       {props.trailing}
     </div>

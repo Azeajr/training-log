@@ -416,7 +416,7 @@ describe('PtRoutineEdit screen', () => {
 
     renderEdit(id)
     fireEvent.click(await screen.findByText('ARCHIVE ROUTINE'))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByText('ARCHIVE'))
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/pt'))
@@ -431,10 +431,10 @@ describe('PtRoutineEdit screen', () => {
 
     renderEdit(id)
     fireEvent.click(await screen.findByText('ARCHIVE ROUTINE'))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByText('CANCEL'))
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(await listArchivedPtRoutines(db)).toEqual([])
     expect(mockNavigate).not.toHaveBeenCalled()
   })

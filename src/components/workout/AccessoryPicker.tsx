@@ -19,6 +19,7 @@ import type { ExerciseCategory } from '../../types/domain'
 import ToggleChip from '../ui/ToggleChip'
 import Stepper from '../forms/Stepper'
 import Modal from '../modals/Modal'
+import Button from '../ui/Button'
 
 interface Props {
   // The slot being filled. A fixed section ('push'|'pull'|'legs_core')
@@ -135,7 +136,7 @@ export default function AccessoryPicker(props: Props) {
   const restSlotRows = () => slotRows().filter(r => r.usedRank == null)
 
   const renderRow = (row: PickerRow) => (
-    <button
+    <Button
       onClick={() => { void guard(() => handleSelect(row))() }}
       disabled={alreadyAdded(row.exercise.id!) || busy()}
       class={`w-full text-left px-3 py-2 border font-mono text-sm flex justify-between ${
@@ -157,7 +158,7 @@ export default function AccessoryPicker(props: Props) {
       <span class="text-muted">
         {row.calculatedWeight != null ? `${ACCESSORY_SETS}x${ACCESSORY_REPS} @ ${row.calculatedWeight}lb` : 'NOT SET'}
       </span>
-    </button>
+    </Button>
   )
 
   // Any pick for a fixed section (push/pull/legs_core) becomes that lift's new
@@ -306,13 +307,12 @@ export default function AccessoryPicker(props: Props) {
   }
 
   const newExerciseButton = () => (
-    <button
-      type="button"
+    <Button
       onClick={openCreate}
       class="w-full text-left px-3 py-2 border border-border-dim text-accent font-mono text-sm tracking-widest"
     >
       + NEW EXERCISE
-    </button>
+    </Button>
   )
 
   return (
@@ -322,7 +322,7 @@ export default function AccessoryPicker(props: Props) {
         <Show
           when={!creating()}
           fallback={
-            <Modal variant="sheet" title="NEW EXERCISE" onClose={() => setCreating(false)} class="px-4 pb-4">
+            <Modal variant="sheet" title="NEW EXERCISE" onClose={() => setCreating(false)}>
               <div class="space-y-5">
                 <input
                   type="text"
@@ -352,21 +352,19 @@ export default function AccessoryPicker(props: Props) {
                 </div>
                 <Show when={createError()}><p role="alert" class="text-warn text-xs">{createError()}</p></Show>
                 <div class="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => setCreating(false)}
                     class="flex-1 border border-border text-muted px-3 py-3 text-xs tracking-widest uppercase"
                   >
                     BACK
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
                     disabled={busy() || newName().trim() === ''}
                     onClick={() => { void guard(handleCreate)() }}
                     class="flex-1 border border-accent text-accent px-3 py-3 text-xs tracking-widest uppercase disabled:opacity-40"
                   >
                     CREATE AND SELECT
-                  </button>
+                  </Button>
                 </div>
               </div>
             </Modal>
@@ -376,7 +374,6 @@ export default function AccessoryPicker(props: Props) {
           variant="sheet"
           title={props.slot === 'extra' ? 'SELECT ASSISTANCE EXERCISE' : `CHOOSE ${SECTION_LABEL[props.slot]}`}
           onClose={props.onClose}
-          class="px-4 pb-4 overflow-y-auto"
         >
           <Show
             when={props.slot === 'extra'}
@@ -433,7 +430,6 @@ export default function AccessoryPicker(props: Props) {
           variant="sheet"
           title="SET TRAINING MAX"
           onClose={() => setSettingTm(null)}
-          class="px-4 pb-4"
         >
           <div class="text-text mb-6 uppercase tracking-widest">{ex().name}</div>
           <div class="space-y-5">
@@ -456,13 +452,13 @@ export default function AccessoryPicker(props: Props) {
           </div>
           {/* Only SAVE here: the way out is the header's ← BACK, and two
               controls both labelled BACK on one screen is worse than one. */}
-          <button
+          <Button
             onClick={() => { void guard(handleSaveTm)() }}
             disabled={tmWeight() < 0}
             class="w-full border border-accent text-accent py-3 mt-8 font-mono text-xs tracking-widest uppercase disabled:opacity-40"
           >
             SAVE
-          </button>
+          </Button>
         </Modal>
       )}
     </Show>

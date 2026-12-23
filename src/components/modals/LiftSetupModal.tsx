@@ -9,6 +9,7 @@ import Rule from '../layout/Rule'
 import Stepper from '../forms/Stepper'
 import ToggleChip from '../ui/ToggleChip'
 import Modal from './Modal'
+import Button from '../ui/Button'
 
 export interface DraftLiftFields {
   name: string
@@ -185,7 +186,7 @@ export default function LiftSetupModal(props: Props) {
     <Modal
       title={`${liftLabel()} · SETUP`}
       onClose={() => { if (!saving()) props.onCancel() }}
-      class="bg-surface border border-accent p-6 font-mono max-w-md w-full max-h-[90vh] overflow-y-auto"
+      class="border-accent max-w-md"
     >
       <div>
 
@@ -236,7 +237,7 @@ export default function LiftSetupModal(props: Props) {
             <div class="border border-border-dim p-2 mb-2">
               <div class="flex items-center justify-between mb-1">
                 <span class="text-text text-xs uppercase tracking-widest">{liftName(block().movementLiftId)}</span>
-                <button onClick={() => handleRemoveBlock(i)} class="text-muted text-xs hover:text-danger">del</button>
+                <Button onClick={() => handleRemoveBlock(i)} class="text-muted text-xs hover:text-danger">del</Button>
               </div>
               <div class="flex gap-2 mb-2">
                 <For each={(['fsl', 'percent'] as const)}>
@@ -312,13 +313,13 @@ export default function LiftSetupModal(props: Props) {
               <span class="text-muted text-xs w-12">reps</span>
               <Stepper value={newReps()} onChange={setNewReps} step={1} min={1} max={50} fieldLabel="reps" />
             </div>
-            <button
+            <Button
               onClick={handleAddBlock}
               disabled={!newMovementId()}
               class="border border-accent text-accent px-3 py-1 text-xs w-full disabled:border-border disabled:text-muted"
             >
               ADD BLOCK
-            </button>
+            </Button>
           </div>
         </Show>
 
@@ -331,20 +332,20 @@ export default function LiftSetupModal(props: Props) {
         </Show>
 
         <div class="flex gap-3 mt-6">
-          <button
+          <Button
             onClick={() => void handleCommit()}
             disabled={saving()}
             class="flex-1 border border-accent text-accent py-3 text-xs tracking-widest font-mono disabled:opacity-40"
           >
             {saving() ? 'SAVING…' : 'DONE'}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => props.onCancel()}
             disabled={saving()}
             class="flex-1 border border-border text-muted py-3 text-xs tracking-widest font-mono disabled:opacity-40"
           >
             CANCEL
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

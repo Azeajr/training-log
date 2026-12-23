@@ -35,6 +35,7 @@ import Stepper from '../components/forms/Stepper'
 import DurationInput from '../components/forms/DurationInput'
 import ToggleChip from '../components/ui/ToggleChip'
 import InlineConfirm from '../components/ui/InlineConfirm'
+import Button from '../components/ui/Button'
 
 const message = (err: unknown): string =>
   err instanceof Error ? err.message : 'something went wrong'
@@ -345,7 +346,7 @@ export default function PtRoutineEdit() {
           {(draft, index) => (
             <div class="border border-border mb-2">
               <div class="flex items-center justify-between gap-2 px-3 py-2">
-                <button
+                <Button
                   onClick={() => setOpenIndex(openIndex() === index ? null : index)}
                   aria-expanded={`${openIndex() === index}`}
                   aria-controls={`pt-exercise-${index}`}
@@ -358,24 +359,24 @@ export default function PtRoutineEdit() {
                     </span>
                     <span class="block text-faint text-xs">{formatPtPrescription(draft())}</span>
                   </span>
-                </button>
+                </Button>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button
+                  <Button
                     onClick={() => move(index, -1)}
                     disabled={index === 0}
                     aria-label={`Move ${draft().name || `exercise ${index + 1}`} up`}
                     class="text-muted hover:text-accent text-xs px-1 disabled:opacity-30"
                   >
                     ↑
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => move(index, 1)}
                     disabled={index === drafts().length - 1}
                     aria-label={`Move ${draft().name || `exercise ${index + 1}`} down`}
                     class="text-muted hover:text-accent text-xs px-1 disabled:opacity-30"
                   >
                     ↓
-                  </button>
+                  </Button>
                   <InlineConfirm
                     label="✕"
                     ariaLabel={`Remove ${draft().name || `exercise ${index + 1}`}`}
@@ -559,49 +560,49 @@ export default function PtRoutineEdit() {
           )}
         </For>
 
-        <button
+        <Button
           onClick={addExercise}
           class="w-full border border-border text-muted hover:border-accent hover:text-accent px-4 py-2 text-xs tracking-widest uppercase mb-6"
         >
           + ADD EXERCISE
-        </button>
+        </Button>
 
         <Show when={isDirty()}>
-          <button
+          <Button
             onClick={() => void handleDiscard()}
             disabled={saving()}
             class="w-full border border-border text-muted hover:border-danger hover:text-danger px-4 py-2 text-xs tracking-widest uppercase mb-6 disabled:opacity-40"
           >
             DISCARD DRAFT
-          </button>
+          </Button>
         </Show>
 
         <Show when={!isNew()}>
-          <button
+          <Button
             onClick={() => void handleArchive()}
             disabled={saving()}
             class="w-full border border-border text-muted hover:border-warn hover:text-warn px-4 py-2 text-xs tracking-widest uppercase mb-6 disabled:opacity-40"
           >
             ARCHIVE ROUTINE
-          </button>
+          </Button>
         </Show>
 
         <div class="flex gap-2">
           {/* Not "CANCEL": leaving keeps the draft now, so a word that
               promises to undo would be a lie about where the work went. */}
-          <button
+          <Button
             onClick={() => navigate('/pt')}
             class="flex-1 border border-border text-muted hover:text-text px-4 py-3 text-xs tracking-widest uppercase"
           >
             BACK
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => void handleSave()}
             disabled={saving()}
             class="flex-1 border border-accent text-accent px-4 py-3 text-xs tracking-widest uppercase disabled:opacity-40 disabled:cursor-not-allowed"
           >
             SAVE ROUTINE
-          </button>
+          </Button>
         </div>
       </div>
     </Show>

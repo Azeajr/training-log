@@ -1,4 +1,5 @@
 import { Show } from 'solid-js'
+import Button from '../ui/Button'
 
 interface Props {
   ready: boolean
@@ -12,12 +13,12 @@ interface Props {
 export default function UpdateBanner(props: Props) {
   return (
     <Show when={props.ready}>
-      <button
+      <Button
         onClick={() => props.onApply()}
         class="block w-full text-left border border-accent text-accent px-4 py-3 text-xs tracking-widest uppercase mb-6"
       >
         UPDATE READY — RELOAD
-      </button>
+      </Button>
     </Show>
   )
 }

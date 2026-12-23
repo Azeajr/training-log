@@ -93,7 +93,7 @@ describe('band settings state', () => {
     expect(box.checked).toBe(false)
     // The measured calibration still prefills the numbers — it just doesn't
     // answer the question the checkbox asks.
-    expect(screen.getByRole('button', { name: 'Edit Orange measured load, currently 70' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Orange measured load' })).toHaveValue('70')
 
     fireEvent.click(box)
     fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
@@ -117,7 +117,7 @@ describe('band settings state', () => {
     const fields = ['raw load', 'Orange measured load', 'Green measured load',
       'Purple measured load', 'Red measured load', 'maximum added weight']
     for (const field of fields) {
-      const value = screen.getByRole('button', { name: new RegExp(`^Edit ${field},`) })
+      const value = screen.getByRole('textbox', { name: field })
       expect(value.className, field).toContain('border-accent')
     }
   })
@@ -130,17 +130,17 @@ describe('band settings state', () => {
 
     // 191 is the pulling calibration's raw load. One tap is still one pound.
     fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
-    expect(screen.getByRole('button', { name: /^Edit raw load,/ }).textContent).toBe('192')
+    expect(screen.getByRole('textbox', { name: 'raw load' })).toHaveValue('192')
 
     // The measured load still cannot exceed the raw load it is measured
     // against. Raising the raw load holds each band's assistance fixed, so Red
     // followed it from 181 to 182 — ten pounds below the new ceiling, near
     // enough to walk there rather than hammer the button a hundred times, which
     // is slow enough under coverage to time the test out.
-    const red = () => screen.getByRole('button', { name: /^Edit Red measured load,/ })
-    expect(red().textContent).toBe('182')
+    const red = () => screen.getByRole('textbox', { name: 'Red measured load' })
+    expect(red()).toHaveValue('182')
     for (let i = 0; i < 20; i++) fireEvent.click(screen.getByRole('button', { name: 'Increase Red measured load' }))
-    expect(Number(red().textContent)).toBe(192)
+    expect(red()).toHaveValue('192')
   })
 
   // The measured stepper clamps what it DISPLAYS to the raw load. Leaving the
@@ -288,9 +288,9 @@ describe('bands come from the equipment', () => {
     await updateSettings({ bands: [{ name: 'Red', count: 1 }, { name: 'Orange', count: 2 }] })
     const id = await openFor('Inventory order', defaultBandProfile('Pull-ups')!)
 
-    const fields = screen.getAllByRole('button', { name: /measured load, currently/ }).map(b => b.getAttribute('aria-label'))
-    expect(fields).toEqual(['Edit Red measured load, currently 181', 'Edit Orange measured load, currently 86'])
-    expect(screen.queryByRole('textbox')).toBeNull()
+    const fields = screen.getAllByRole<HTMLInputElement>('textbox', { name: /measured load/ }).map(f => `${f.ariaLabel} ${f.value}`)
+    expect(fields).toEqual(['Red measured load 181', 'Orange measured load 86'])
+    expect(screen.queryByRole('textbox', { name: /name/i })).toBeNull()
     expect(screen.queryByText('+ ADD BAND')).toBeNull()
     expect(screen.queryByText('remove')).toBeNull()
 
@@ -303,7 +303,7 @@ describe('bands come from the equipment', () => {
     await updateSettings({ bands: [...DEFAULT_BANDS, { name: 'Blue', count: 1 }] })
     const id = await openFor('New band', { ...defaultBandProfile('Pull-ups')!, accepted: true })
 
-    expect(screen.getByRole('button', { name: 'Edit Blue measured load, currently 191' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Blue measured load' })).toHaveValue('191')
     expect(screen.getAllByText('not measured')).toHaveLength(1)
     fireEvent.click(screen.getByLabelText('Decrease Blue measured load'))
     expect(screen.queryByText('not measured')).toBeNull()

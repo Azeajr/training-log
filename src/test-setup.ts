@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest'
 import { configure } from '@testing-library/dom'
+import { render } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import Toast from './components/layout/Toast'
+import { toaster } from './store/toast-store'
 import { createRestTimer, type RestTimerMessage } from './workers/rest-timer-protocol'
 
 // Solid applies writes in a microtask. A browser runs that checkpoint after every
@@ -68,5 +71,39 @@ Object.defineProperty(globalThis, 'localStorage', {
   writable: true,
 })
 
-// jsdom doesn't implement scrollIntoView
-window.HTMLElement.prototype.scrollIntoView = () => {}
+declare global {
+  var __UI_SDK_STRICT__: boolean | undefined
+}
+// UI SDK's development warnings fail the test that caused them.
+globalThis.__UI_SDK_STRICT__ = true
+
+// What UI SDK's popups and lists call that jsdom lacks, or has only as a stub
+// that answers "invisible" for everything. Assigned, not `??=`, for that reason.
+HTMLElement.prototype.showPopover = function () {}
+HTMLElement.prototype.hidePopover = function () {}
+Element.prototype.getAnimations = () => []
+Element.prototype.scrollIntoView = function () {}
+Element.prototype.checkVisibility = () => true
+Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+document.elementFromPoint = () => null
+document.elementsFromPoint = () => []
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+document.head.append(Object.assign(document.createElement('style'), {
+  // UI SDK's announcer is an empty alert on every page. Hidden, so that a role
+  // query finds the app's own.
+  textContent: '[popover] { display: block !important } [data-ui-sdk-announcer] { display: none }',
+}))
+
+// AppShell mounts the toast region once; a toast with nowhere to show is an
+// error, and most tests render a screen without its shell. Off the page, so its
+// empty live regions don't answer a test's queries.
+beforeEach(() => {
+  render(Toast, { container: document.createElement('div') })
+})
+afterEach(() => {
+  toaster.dismiss()
+})

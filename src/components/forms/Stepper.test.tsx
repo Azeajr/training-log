@@ -3,15 +3,17 @@ import { render, fireEvent } from '@solidjs/testing-library'
 import { createSignal } from 'solid-js'
 import Stepper from './Stepper'
 
+const PRIMARY = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' }
+
 describe('Stepper — display', () => {
   it('shows integer value', () => {
     const { getByTestId } = render(() => <Stepper value={10} onChange={() => {}} />)
-    expect(getByTestId('stepper-value').textContent).toBe('10')
+    expect(getByTestId('stepper-input')).toHaveValue('10')
   })
 
   it('shows float value to 1 decimal', () => {
     const { getByTestId } = render(() => <Stepper value={2.5} onChange={() => {}} />)
-    expect(getByTestId('stepper-value').textContent).toBe('2.5')
+    expect(getByTestId('stepper-input')).toHaveValue('2.5')
   })
 
   it('uses label in container testid when provided', () => {
@@ -21,11 +23,11 @@ describe('Stepper — display', () => {
 })
 
 describe('Stepper — increment / decrement', () => {
-  // getAllByRole('button') order: [0]=−  [1]=value  [2]=+
+  // getAllByRole('button') order: [0]=−  [1]=+
   it('+ calls onChange with value + step', () => {
     const onChange = vi.fn()
     const { getAllByRole } = render(() => <Stepper value={10} onChange={onChange} step={5} />)
-    fireEvent.click(getAllByRole('button')[2])
+    fireEvent.click(getAllByRole('button')[1])
     expect(onChange).toHaveBeenCalledWith(15)
   })
 
@@ -39,14 +41,14 @@ describe('Stepper — increment / decrement', () => {
   it('default step is 1', () => {
     const onChange = vi.fn()
     const { getAllByRole } = render(() => <Stepper value={10} onChange={onChange} />)
-    fireEvent.click(getAllByRole('button')[2])
+    fireEvent.click(getAllByRole('button')[1])
     expect(onChange).toHaveBeenCalledWith(11)
   })
 
   it('+ clamps at max', () => {
     const onChange = vi.fn()
     const { getAllByRole } = render(() => <Stepper value={8} onChange={onChange} step={5} max={10} />)
-    fireEvent.click(getAllByRole('button')[2])
+    fireEvent.click(getAllByRole('button')[1])
     expect(onChange).toHaveBeenCalledWith(10)
   })
 
@@ -61,7 +63,7 @@ describe('Stepper — increment / decrement', () => {
 describe('Stepper — disabled state', () => {
   it('+ is disabled when value equals max', () => {
     const { getAllByRole } = render(() => <Stepper value={10} onChange={() => {}} max={10} />)
-    expect(getAllByRole('button')[2]).toBeDisabled()
+    expect(getAllByRole('button')[1]).toBeDisabled()
   })
 
   it('− is disabled when value equals min', () => {
@@ -72,22 +74,41 @@ describe('Stepper — disabled state', () => {
   it('both buttons enabled when between min and max', () => {
     const { getAllByRole } = render(() => <Stepper value={5} onChange={() => {}} min={0} max={10} />)
     expect(getAllByRole('button')[0]).not.toBeDisabled()
-    expect(getAllByRole('button')[2]).not.toBeDisabled()
+    expect(getAllByRole('button')[1]).not.toBeDisabled()
   })
 })
 
 describe('Stepper — direct-edit mode', () => {
-  it('clicking value button shows input', () => {
-    const { getByTestId, queryByTestId } = render(() => <Stepper value={10} onChange={() => {}} />)
-    expect(queryByTestId('stepper-input')).not.toBeInTheDocument()
-    fireEvent.click(getByTestId('stepper-value'))
-    expect(getByTestId('stepper-input')).toBeInTheDocument()
+  it('keeps what is typed off the step grid', () => {
+    const onChange = vi.fn()
+    const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} step={2.5} />)
+    const input = getByTestId('stepper-input')
+    fireEvent.input(input, { target: { value: '101.3' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(101.3)
   })
+
+  it('does not rewrite a value it rounds for display when nothing was typed', () => {
+    const onChange = vi.fn()
+    const { getByTestId } = render(() => <Stepper value={101.25} onChange={onChange} />)
+    const input = getByTestId('stepper-input')
+    input.focus()
+    input.blur()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it.each([['ArrowUp', false, 142.5], ['ArrowDown', false, 132.5], ['ArrowUp', true, 187.5], ['PageDown', false, 87.5], ['Home', false, 5], ['End', false, 500]] as const)(
+    '%s (shift: %s) steps from where the value is, not from a grid', (key, shiftKey, expected) => {
+      const onChange = vi.fn()
+      const { getByTestId } = render(() => <Stepper value={137.5} onChange={onChange} step={5} min={5} max={500} />)
+      getByTestId('stepper-input').focus()
+      fireEvent.keyDown(getByTestId('stepper-input'), { key, shiftKey })
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(expected)
+    })
 
   it('Enter commits valid number', () => {
     const onChange = vi.fn()
     const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} />)
-    fireEvent.click(getByTestId('stepper-value'))
     const input = getByTestId('stepper-input')
     fireEvent.input(input, { target: { value: '42' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -97,17 +118,16 @@ describe('Stepper — direct-edit mode', () => {
   it('Blur commits valid number', () => {
     const onChange = vi.fn()
     const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} />)
-    fireEvent.click(getByTestId('stepper-value'))
     const input = getByTestId('stepper-input')
+    input.focus()
     fireEvent.input(input, { target: { value: '99' } })
-    fireEvent.blur(input)
+    input.blur()
     expect(onChange).toHaveBeenCalledWith(99)
   })
 
   it('NaN input does not call onChange', () => {
     const onChange = vi.fn()
     const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} />)
-    fireEvent.click(getByTestId('stepper-value'))
     const input = getByTestId('stepper-input')
     fireEvent.input(input, { target: { value: 'abc' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -117,7 +137,6 @@ describe('Stepper — direct-edit mode', () => {
   it('commit clamps to max', () => {
     const onChange = vi.fn()
     const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} max={50} />)
-    fireEvent.click(getByTestId('stepper-value'))
     const input = getByTestId('stepper-input')
     fireEvent.input(input, { target: { value: '999' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -127,7 +146,6 @@ describe('Stepper — direct-edit mode', () => {
   it('commit clamps to min', () => {
     const onChange = vi.fn()
     const { getByTestId } = render(() => <Stepper value={10} onChange={onChange} min={5} />)
-    fireEvent.click(getByTestId('stepper-value'))
     const input = getByTestId('stepper-input')
     fireEvent.input(input, { target: { value: '-10' } })
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -167,7 +185,7 @@ describe('Stepper — long press at a bound (F58)', () => {
     try {
       const { onChange, utils } = held(0, { max: 3 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
-      fireEvent.pointerDown(plus)
+      fireEvent.pointerDown(plus, PRIMARY)
       await vi.advanceTimersByTimeAsync(400)   // long-press threshold
       await vi.advanceTimersByTimeAsync(400)   // repeats up to and past the bound
       const atBound = onChange.mock.calls.length
@@ -186,7 +204,7 @@ describe('Stepper — long press at a bound (F58)', () => {
     try {
       const { onChange, utils } = held(2, { min: 0 })
       const minus = utils.getByRole('button', { name: 'Decrease reps' })
-      fireEvent.pointerDown(minus)
+      fireEvent.pointerDown(minus, PRIMARY)
       await vi.advanceTimersByTimeAsync(400)
       await vi.advanceTimersByTimeAsync(400)
       const atBound = onChange.mock.calls.length
@@ -203,11 +221,11 @@ describe('Stepper — long press at a bound (F58)', () => {
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
-      fireEvent.pointerDown(plus)
+      fireEvent.pointerDown(plus, PRIMARY)
       await vi.advanceTimersByTimeAsync(400)
       await vi.advanceTimersByTimeAsync(800)   // 10 repeats at 80ms
       expect(onChange.mock.calls.length).toBeGreaterThan(5)
-      fireEvent.pointerUp(plus)
+      fireEvent.pointerUp(plus, PRIMARY)
     } finally {
       vi.useRealTimers()
     }
@@ -218,10 +236,10 @@ describe('Stepper — long press at a bound (F58)', () => {
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
       const plus = utils.getByRole('button', { name: 'Increase reps' })
-      fireEvent.pointerDown(plus)
+      fireEvent.pointerDown(plus, PRIMARY)
       await vi.advanceTimersByTimeAsync(400)
       await vi.advanceTimersByTimeAsync(400)
-      fireEvent.pointerUp(plus)
+      fireEvent.pointerUp(plus, PRIMARY)
       const afterRelease = onChange.mock.calls.length
       await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(afterRelease)
@@ -237,13 +255,13 @@ describe('Stepper — long press at a bound (F58)', () => {
     vi.useFakeTimers()
     try {
       const { onChange, utils } = held(0, { max: 1_000 })
-      fireEvent.pointerDown(utils.getByRole('button', { name: 'Increase reps' }))
+      fireEvent.pointerDown(utils.getByRole('button', { name: 'Increase reps' }), PRIMARY)
       await vi.advanceTimersByTimeAsync(400)
       await vi.advanceTimersByTimeAsync(400)
       const beforeRelease = onChange.mock.calls.length
       expect(beforeRelease).toBeGreaterThan(0)
 
-      fireEvent.pointerUp(window)
+      fireEvent.pointerUp(document, PRIMARY)
       await vi.advanceTimersByTimeAsync(4_000)
       expect(onChange.mock.calls.length).toBe(beforeRelease)
     } finally {

@@ -2,6 +2,7 @@ import { createEffect, createSignal, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import SectionLabel from '../layout/SectionLabel'
 import FoldGlyph from '../ui/FoldGlyph'
+import Button from '../ui/Button'
 
 let seq = 0
 
@@ -75,7 +76,7 @@ export default function CollapsibleSection(props: Props) {
         </SectionLabel>
       }
     >
-      <button
+      <Button
         onClick={props.onLabelClick}
         class={`text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${extraClass ?? ''}`}
       >
@@ -83,7 +84,7 @@ export default function CollapsibleSection(props: Props) {
           <span class="text-text underline underline-offset-2 decoration-faint hover:decoration-accent">{props.label}</span>
           {meta()}
         </SectionLabel>
-      </button>
+      </Button>
     </Show>
   )
 
@@ -99,7 +100,7 @@ export default function CollapsibleSection(props: Props) {
         <Show
           when={props.onLabelClick}
           fallback={
-            <button
+            <Button
               onClick={() => setUserExpanded(v => !v)}
               aria-expanded={`${expanded()}`}
               aria-controls={id}
@@ -110,12 +111,12 @@ export default function CollapsibleSection(props: Props) {
                 {meta()}
               </SectionLabel>
               <FoldSummary expanded={expanded()} summary={props.summary} summaryClass="text-faint text-xs tracking-widest" glyphClass="text-faint text-xs ml-auto" />
-            </button>
+            </Button>
           }
         >
           <div class="w-full flex items-baseline gap-2 mb-2">
             {labelButton()}
-            <button
+            <Button
               onClick={() => setUserExpanded(v => !v)}
               aria-expanded={`${expanded()}`}
               aria-controls={id}
@@ -123,7 +124,7 @@ export default function CollapsibleSection(props: Props) {
               class="shrink-0 flex items-baseline gap-2 ml-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <FoldSummary expanded={expanded()} summary={props.summary} summaryClass="text-faint text-xs tracking-widest" glyphClass="text-faint text-xs" />
-            </button>
+            </Button>
           </div>
         </Show>
       </Show>
