@@ -49,14 +49,31 @@ Open `http://localhost:5173` and enter your training maxes to begin.
 ```bash
 pnpm test               # unit + component integration (Vitest)
 pnpm test:e2e           # end-to-end (Playwright) against the production build
-pnpm test:e2e:container # the same, in the pinned Playwright image (CI's environment)
 pnpm test:coverage      # coverage report (v8)
 pnpm test:mutation      # mutation score (Stryker, in a throwaway copy of the tree)
 pnpm smoke              # production smoke: headers, SW, persistence, offline (needs dist/)
 pnpm verify:sw          # service-worker and notification legs (builds first)
+pnpm icons              # public/*.png from favicon.svg, after editing it
+pnpm browser:check      # is the machine that runs the browsers ready?
 pnpm check:local        # fast cached lint + typecheck
 pnpm check:ci           # lint + coverage + production build
 ```
+
+### Where the browsers run
+
+`test:e2e`, `smoke`, `verify:sw` and `icons` run in the pinned Playwright image
+(`scripts/browser.mjs`), so no browser has to be installed. The container runs in this machine's
+Docker, or over SSH in another machine's Podman when this clone names one:
+
+```bash
+git config training-log.browserHost user@host    # for every worktree of this clone
+TRAINING_LOG_BROWSER_HOST=local pnpm smoke       # one run in this machine's Docker instead
+```
+
+Another machine gets 8 CPUs, 8 GB and 6 workers (`WEB_HARNESS_E2E_CPUS`, `WEB_HARNESS_E2E_MEMORY` and
+`--workers` change them), and runs one container at a time: a second run waits its turn. If it is
+unreachable the command stops within seconds and says so. CI does not use any of this; its jobs call
+Playwright and web-harness directly on GitHub's runners.
 
 ### Agent harness
 

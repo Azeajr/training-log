@@ -31,6 +31,10 @@ bytes (digest-checked) on `main` once `checks` + `smoke` pass. Note `test:covera
 The `web-harness` skill (`.claude/skills/web-harness`) is the shared how-to; after bumping
 web-harness, reinstall it with `pnpm harness skill install`.
 
+**Browser commands**: `test:e2e`, `smoke`, `verify:sw` and `icons` run in a container
+(`scripts/browser.mjs`), on the machine named in `git config training-log.browserHost`, else in local
+Docker. `TRAINING_LOG_BROWSER_HOST=local` forces local Docker for one run. CI does not use them.
+
 ## Gotchas that cost time
 
 - `tsc -p tsconfig.json` checks nothing (the root config is a solution file). Use `pnpm typecheck`.
