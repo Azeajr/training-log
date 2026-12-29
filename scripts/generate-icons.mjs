@@ -10,10 +10,10 @@
 // the deploy free of an image toolchain, and the icons change about once a
 // project. Run this after editing favicon.svg.
 //
-//   node scripts/generate-icons.mjs
+//   pnpm icons
 //
-// Playwright's bundled Chromium does the rasterizing — already a devDependency
-// for the E2E suite, so this needs nothing installed that the repo does not
+// which runs this in the E2E suite's container (scripts/browser.mjs). Playwright's
+// bundled Chromium does the rasterizing, so this needs nothing the suite does not
 // already require, and it renders the SVG exactly as a browser will.
 
 import { chromium } from 'playwright'

@@ -32,6 +32,7 @@
        project also owns it, which is what lets the unit suite read it. */
     "src/pwa-manifest.ts",
     "playwright.config.ts",
+    "playwright.scripts.config.ts",
     "eslint.config.js",
     "stryker.config.mjs",
     "scripts/**/*.js",

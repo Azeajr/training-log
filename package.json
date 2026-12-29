@@ -15,11 +15,12 @@
     "check": "pnpm build && pnpm test",
     "check:local": "eslint . --cache --cache-location node_modules/.cache/eslint && tsc -b",
     "check:ci": "pnpm lint && pnpm test:coverage && pnpm build",
-    "test:e2e": "playwright test",
-    "verify:sw": "pnpm build && node scripts/verify-notify-hardening.js",
+    "test:e2e": "node scripts/browser.mjs e2e",
+    "verify:sw": "node scripts/browser.mjs verify-sw",
     "harness": "web-harness",
-    "smoke": "web-harness smoke",
-    "test:e2e:container": "web-harness e2e"
+    "smoke": "node scripts/browser.mjs smoke",
+    "icons": "node scripts/browser.mjs icons",
+    "browser:check": "node scripts/browser.mjs check"
   },
   "dependencies": {
     "@solidjs/router": "^2.0.1",

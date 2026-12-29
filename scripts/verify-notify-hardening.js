@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Headless verification of the service worker, notifications and diagnostic trace.
- * Requires a production build
- * (dist/) - run `pnpm build` first, then:
+ * `pnpm verify:sw` builds and runs it in the E2E suite's container
+ * (scripts/browser.mjs). CI runs it directly, against a production build
+ * already in dist/:
  *
  *   node scripts/verify-notify-hardening.js
  *

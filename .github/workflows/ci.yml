@@ -87,8 +87,9 @@ jobs:
       - run: pnpm exec web-harness digest dist --expect "$DIGEST"
         env:
           DIGEST: ${{ needs.checks.outputs.digest }}
-      # The suite serves the artifact instead of rebuilding it.
-      - run: pnpm test:e2e --reporter=list,json
+      # The suite serves the artifact instead of rebuilding it. Called directly: the
+      # package scripts that open a browser are for runs by hand, and may go to another machine.
+      - run: pnpm exec playwright test --reporter=list,json
         env:
           WEB_HARNESS_PREBUILT: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
@@ -119,7 +120,7 @@ jobs:
       - run: pnpm exec web-harness digest dist --expect "$DIGEST"
         env:
           DIGEST: ${{ needs.checks.outputs.digest }}
-      - run: pnpm smoke
+      - run: pnpm exec web-harness smoke
       - if: always()
         uses: actions/upload-artifact@v7
         with:
