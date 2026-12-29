@@ -215,8 +215,8 @@ importers:
         version: 4.3.5
     devDependencies:
       '@azeajr/web-harness':
-        specifier: github:Azeajr/web-harness#v0.2.8
-        version: git+https://github.com/Azeajr/web-harness.git#54af46e417af0b932068fb26c163b2f884a0b427(playwright@1.66.1)
+        specifier: github:Azeajr/web-harness#v0.3.0
+        version: https://codeload.github.com/Azeajr/web-harness/tar.gz/09f8cb86870295ea7844e4bfe77f0758151903b7(playwright@1.66.1)
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
@@ -299,9 +299,9 @@ packages:
     peerDependencies:
       ajv: '>=8'
 
-  '@azeajr/web-harness@git+https://github.com/Azeajr/web-harness.git#54af46e417af0b932068fb26c163b2f884a0b427':
-    resolution: {commit: 54af46e417af0b932068fb26c163b2f884a0b427, repo: https://github.com/Azeajr/web-harness.git, type: git}
-    version: 0.2.8
+  '@azeajr/web-harness@https://codeload.github.com/Azeajr/web-harness/tar.gz/09f8cb86870295ea7844e4bfe77f0758151903b7':
+    resolution: {gitHosted: true, integrity: sha512-rQRLzulI/tIobj/9HKMLea1c0XCOHTl3jtkfCb5lVIKC8sLnadrb8VsnAJQ6Cpgxz0UqEKhqQNlH6V3F8AgmbQ==, tarball: https://codeload.github.com/Azeajr/web-harness/tar.gz/09f8cb86870295ea7844e4bfe77f0758151903b7}
+    version: 0.3.0
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -4413,7 +4413,7 @@ snapshots:
       jsonpointer: 5.0.1
       leven: 3.1.0
 
-  '@azeajr/web-harness@git+https://github.com/Azeajr/web-harness.git#54af46e417af0b932068fb26c163b2f884a0b427(playwright@1.66.1)':
+  '@azeajr/web-harness@https://codeload.github.com/Azeajr/web-harness/tar.gz/09f8cb86870295ea7844e4bfe77f0758151903b7(playwright@1.66.1)':
     dependencies:
       playwright: 1.66.1
 

@@ -32,7 +32,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@azeajr/web-harness": "github:Azeajr/web-harness#v0.2.8",
+    "@azeajr/web-harness": "github:Azeajr/web-harness#v0.3.0",
     "@eslint/js": "^10.0.1",
     "@solidjs/testing-library": "^1.0.0-rc.2",
     "@solidjs/vite-plugin": "^3.0.1",
