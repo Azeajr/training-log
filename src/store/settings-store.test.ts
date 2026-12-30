@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { db } from '../db/index'
 import { applyTheme, loadSettings, updateSettings, settings, THEMES, DEFAULT_BAR_WEIGHT, DEFAULT_PLATES, SETTINGS_DEFAULTS } from './settings-store'
 
@@ -42,6 +44,13 @@ describe('applyTheme', () => {
     expect(document.documentElement.style.colorScheme).toBe('light')
     applyTheme('oled')
     expect(document.documentElement.style.colorScheme).toBe('dark')
+  })
+
+  it('lights the glow on a dark theme and puts it out on a light one', () => {
+    applyTheme('oled')
+    expect(document.documentElement.style.getPropertyValue('--glow')).toBe('45%')
+    applyTheme('oled-light')
+    expect(document.documentElement.style.getPropertyValue('--glow')).toBe('0%')
   })
 
   it('falls back to OLED for unknown key', () => {
@@ -196,11 +205,27 @@ const contrast = (a: string, b: string) => {
   return (light + 0.05) / (dark + 0.05)
 }
 
+const css = readFileSync(join(import.meta.dirname, '../index.css'), 'utf8')
+const panelTint = Number(/@utility panel \{[^}]*var\(--panel-tone\) ([\d.]+)%/.exec(css)?.[1]) / 100
+
 // WCAG: 4.5:1 for text, 3:1 for the border that shows where a control is.
 describe.each(Object.entries(THEMES))('%s is readable', (_, { vars }) => {
   const on = ['--color-bg', '--color-surface'] as const
   it.each(['text', 'text-dim', 'muted', 'faint', 'accent', 'warn', 'danger', 'info'] as const)('%s text', tone => {
     for (const ground of on) expect(contrast(vars[`--color-${tone}`], vars[ground])).toBeGreaterThanOrEqual(4.5)
+  })
+  // The rest fall short there, so a chosen tab may use it and an opened row may not.
+  it.each(['text', 'text-dim', 'muted', 'accent'] as const)('%s text on a raised surface', tone => {
+    expect(contrast(vars[`--color-${tone}`], vars['--color-surface-high'])).toBeGreaterThanOrEqual(4.5)
+  })
+  // The `panel` utility's tint of the accent over the page. `faint` is not in the
+  // list because the panel swaps it for `muted`.
+  it.each(['text', 'text-dim', 'muted', 'accent', 'warn'] as const)('%s text on a panel', tone => {
+    const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+    const accent = channels(vars['--color-accent'])
+    const tinted = '#' + channels(vars['--color-bg'])
+      .map((c, i) => Math.round(c + (accent[i] - c) * panelTint).toString(16).padStart(2, '0')).join('')
+    expect(contrast(vars[`--color-${tone}`], tinted)).toBeGreaterThanOrEqual(4.5)
   })
   it('text on the accent, and control borders', () => {
     expect(contrast(vars['--color-on-accent'], vars['--color-accent'])).toBeGreaterThanOrEqual(4.5)

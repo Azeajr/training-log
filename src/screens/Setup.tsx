@@ -226,7 +226,7 @@ export default function Setup() {
           <Button
             onClick={() => setStep(2)}
             disabled={liftsLoading() || (lifts()?.length ?? 0) === 0}
-            class="border border-accent text-accent px-4 py-2 text-sm uppercase tracking-widest disabled:opacity-40"
+            class="action px-4 py-3 text-sm uppercase tracking-widest"
           >
             NEXT
           </Button>
@@ -271,7 +271,7 @@ export default function Setup() {
           <Button
             onClick={handleStart}
             disabled={saving()}
-            class="border border-accent text-accent px-4 py-2 text-sm uppercase tracking-widest disabled:opacity-40"
+            class="action px-4 py-3 text-sm uppercase tracking-widest"
           >
             {saving() ? 'STARTING…' : 'START TRAINING'}
           </Button>

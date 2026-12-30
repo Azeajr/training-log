@@ -48,6 +48,8 @@ Docker. `TRAINING_LOG_BROWSER_HOST=local` forces local Docker for one run. CI do
   `TextField`, `CheckRow`, `Fold`, plus `Modal` and `Stepper`. Use those before a raw element. State is
   in `aria-checked`, `aria-disabled` and `data-*`, not native `checked` / `disabled`.
 - Theme colours are held to 4.5:1 for text and 3:1 for borders by `settings-store.test.ts`.
+- The look has four utilities in `index.css`: `panel` (a readout), `action` (the one main button on a
+  screen), `lit` and `cells`. Read `docs/ui-rewrite.md` before adding to them.
 - The `ui-sdk` and `modern-web-guidance` skills are in `.claude/skills/`; refresh them with
   `npx skills@latest add`.
 - A schema change touches six files — see Common Mistakes #1 before starting one.
@@ -59,9 +61,10 @@ Docker. `TRAINING_LOG_BROWSER_HOST=local` forces local Docker for one run. CI do
 - **Common Mistakes**: `.claude/COMMON_MISTAKES.md` ⚠️
 - **Commands and setup**: `README.md`
 - **Open work**: `ROADMAP.md`
+- **Look and screen decisions**: `docs/ui-rewrite.md`
 - **Rest/audio diagnostic procedure**: `docs/diagnostic-trace.md`
 - **Band loading behavior**: `docs/design/band-loading.md`
 
 ---
 
-**Last Updated**: 2026-12-23
+**Last Updated**: 2026-12-29
