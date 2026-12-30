@@ -264,22 +264,25 @@ export const jokerChainBaseWeight = (
   return plannedAmrapWeight
 }
 
+// Sets are found by what they are, never by where they sit. A skipped warmup is not in
+// `loggedSets`, so every position after it is one short of the plan's: the AMRAP looked
+// unlogged until a supplemental set took its place.
 export const shouldShowJokerButton = (params: {
   week: 1 | 2 | 3 | 4
-  loggedSets: ReadonlyArray<{ reps: number; type: string }>
-  warmupCount: number
+  loggedSets: ReadonlyArray<{ type: string; setNumber: number; reps: number }>
   mainCount: number
   jokerCount: number
 }): boolean => {
-  const { week, loggedSets, warmupCount, mainCount, jokerCount } = params
+  const { week, loggedSets, mainCount, jokerCount } = params
   if (week === 4) return false
-  // Once FSL has started, inserting a joker would shift indices and corrupt the logged set mapping.
-  if (loggedSets.length > warmupCount + mainCount + jokerCount) return false
-  // Check the last relevant set: AMRAP when no jokers, last joker otherwise.
-  // If that set hasn't been logged yet (joker is pending), hide the button.
-  const lastRelevantIdx = warmupCount + mainCount + jokerCount - 1
-  const lastRelevantSet = loggedSets[lastRelevantIdx]
-  return lastRelevantSet != null && lastRelevantSet.reps >= (JOKER_MIN_REPS[week] ?? 1)
+  // A joker goes in before the supplemental sets. Once one of those is logged, that is
+  // behind the cursor, and nothing would be left to log.
+  if (loggedSets.some(s => isSupplementalType(s.type))) return false
+  // The set it builds on: the last joker, or the AMRAP when there is none yet. While
+  // that is still to be logged (a joker is pending), there is nothing to build on.
+  const [type, setNumber] = jokerCount > 0 ? ['joker', jokerCount] : ['main', mainCount]
+  const last = loggedSets.find(s => s.type === type && s.setNumber === setNumber)
+  return last != null && last.reps >= (JOKER_MIN_REPS[week] ?? 1)
 }
 
 export interface FslSet {
