@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { dedupePrecacheUrls, precacheVersion, toPrecachePaths } from './precache'
+import { dedupePrecacheUrls, isFromThisDeploy, precacheVersion, toPrecachePaths } from './precache'
 
-// `cache.addAll()` rejects with InvalidStateError on a repeated URL, and the
-// injected manifest can repeat one: vite-plugin-pwa adds the web app manifest's
-// icons to the precache list, so an icon that also matches `globPatterns` is
-// listed once from each source. Adding `svg` to those patterns (F72) put three
+// The install used `cache.addAll()`, which rejects with InvalidStateError on a
+// repeated URL, and the injected manifest can repeat one: vite-plugin-pwa adds
+// the web app manifest's icons to the precache list, so an icon that also
+// matches `globPatterns` is listed once from each source. Adding `svg` to those patterns (F72) put three
 // icons in twice — and the service worker then failed to INSTALL, so no page
 // was controlled, the offline shell stopped existing, and all seven hardening
 // legs went red at once. That is a wildly disproportionate consequence for a
@@ -27,7 +27,7 @@ describe('dedupePrecacheUrls', () => {
   })
 
   it('collapses entries that differ only by revision', () => {
-    // Same URL, two revisions: still one request, so still an addAll rejection.
+    // Same URL, two revisions: still one request.
     expect(dedupePrecacheUrls([
       { url: 'favicon.svg', revision: 'one' },
       { url: 'favicon.svg', revision: 'two' },
@@ -92,5 +92,49 @@ describe('precacheVersion', () => {
   it('is usable as part of a cache name', () => {
     expect(precacheVersion(deploy)).toMatch(/^[0-9a-z]+$/)
     expect(precacheVersion([])).toMatch(/^[0-9a-z]+$/)
+  })
+})
+
+// Cloudflare's servers do not all switch to a deploy at the same moment. One that
+// has not answers with the previous deploy, always with status 200: its home page
+// for a script it has never heard of, and its home page for the home page.
+describe('isFromThisDeploy', () => {
+  const paths = ['/index.html', '/assets/index-NEW1.js', '/assets/index-SAME.css', '/assets/Work_out-N-2.js']
+  const shell = (script: string) => `<!doctype html>
+    <link rel="icon" href="/favicon.svg" />
+    <script type="module" crossorigin src="/assets/${script}"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-SAME.css">`
+  const page = (body: string) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+  const file = (type: string) => new Response('contents', { headers: { 'content-type': type } })
+
+  it.each([
+    ['/assets/Work_out-N-2.js', 'application/javascript'],
+    ['/assets/index-SAME.css', 'text/css; charset=utf-8'],
+    ['/assets/sqlite3-NEW1.wasm', 'application/wasm'],
+    ['/favicon.svg', 'image/svg+xml'],
+    ['/manifest.webmanifest', 'application/manifest+json'],
+  ])('takes %s as %s, and not as a home page', async (path, type) => {
+    expect(await isFromThisDeploy(path, file(type), paths)).toBe(true)
+    expect(await isFromThisDeploy(path, page(shell('index-OLD1.js')), paths)).toBe(false)
+    // Whichever deploy the home page is from, it is not this file.
+    expect(await isFromThisDeploy(path, page(shell('index-NEW1.js')), paths)).toBe(false)
+  })
+
+  it('takes a file sent without a type', async () => {
+    expect(await isFromThisDeploy('/assets/index-NEW1.js', new Response(new Uint8Array(1)), paths)).toBe(true)
+  })
+
+  it('takes the home page that loads this deploy, and leaves it readable for the cache', async () => {
+    const response = page(shell('index-NEW1.js'))
+    expect(await isFromThisDeploy('/index.html', response, paths)).toBe(true)
+    expect(await response.text()).toContain('index-NEW1.js')
+  })
+
+  it('refuses the home page of the previous deploy, although some of its assets are still in this one', async () => {
+    expect(await isFromThisDeploy('/index.html', page(shell('index-OLD1.js')), paths)).toBe(false)
+  })
+
+  it('refuses a page that loads nothing, such as a notice sent with status 200', async () => {
+    expect(await isFromThisDeploy('/index.html', page('<h1>Down for maintenance</h1>'), paths)).toBe(false)
   })
 })

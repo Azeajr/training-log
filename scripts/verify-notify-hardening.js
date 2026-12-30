@@ -16,12 +16,13 @@
  *   D. SW dead + hidden tab: page timer still fires
  *   H. diagnostic trace: the page sink records a real rest into localStorage
  *   F. a controlled navigation is answered from the precached shell, never the network
- *   G. a 502 never enters the cache-first precache
+ *   G. neither a 502 nor a home page enters the cache-first precache
  *   I. after a deploy, a screen not yet opened still opens offline
  *   J. after a deploy whose SW failed to install, an offline launch still renders
  *   K. a deploy is found on resume, offered, and taking it lands on it
+ *   L. a file from the previous deploy fails the install, and a later try succeeds
  *
- * I, J and K serve a second deploy synthesised from dist/ (see makeNextDeploy) on
+ * I to L serve a second deploy synthesised from dist/ (see makeNextDeploy) on
  * their own port, so the SW update path is tested against this exact build.
  *
  * Each leg runs in a FRESH browser context (fresh OPFS + storage + SW), so no
@@ -37,7 +38,7 @@ import { createStaticServer } from '@azeajr/web-harness/static-server'
 
 const BASE = 'http://127.0.0.1:5175'
 const PORT = 5175
-// Legs I, J and K swap the server under a live context, so they get their own
+// Legs I to L swap the server under a live context, so they get their own
 // origin rather than the one every other leg shares.
 const DEPLOY_PORT = 5176
 const DEPLOY_BASE = `http://127.0.0.1:${DEPLOY_PORT}`
@@ -190,7 +191,7 @@ async function freshContext(browser) {
   return { context, page, swWorker }
 }
 
-// ─── deploy helpers (legs I, J, K) ───────────────────────────────────────────
+// ─── deploy helpers (legs I to L) ────────────────────────────────────────────
 
 /**
  * The next deploy of this same build: every file in assets/ renamed, as new
@@ -342,7 +343,7 @@ async function main() {
       await page.getByText('HISTORY').first().waitFor({ timeout: 10_000 })
     })
 
-    await leg('G: a 502 must not enter the cache-first precache', async () => {
+    await leg('G: neither a 502 nor a home page may enter the cache-first precache', async () => {
       const { context, page } = await freshContext(browser)
       // `/manifest.webmanifest` is precached and carries no content hash, so it
       // is stable across builds. The precache branch is cache-first, so a bad
@@ -364,20 +365,23 @@ async function main() {
       await evict(PATH)
       if ((await cached(PATH)) !== null) throw new Error('setup: entry was not evicted')
 
-      const bad = async (route, request) => {
-        if (new URL(request.url()).pathname === PATH) {
-          await route.fulfill({ status: 502, contentType: 'text/plain', body: 'BAD GATEWAY' })
-        } else {
-          await route.continue()
+      for (const answer of [
+        { status: 502, contentType: 'text/plain', body: 'BAD GATEWAY' },
+        // What Cloudflare sends for a file it has not got.
+        { status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html>' },
+      ]) {
+        const bad = async (route, request) => {
+          if (new URL(request.url()).pathname === PATH) await route.fulfill(answer)
+          else await route.continue()
         }
+        await context.route('**/*', bad)
+        const status = await page.evaluate(async (p) => (await fetch(p)).status, PATH)
+        if (status !== answer.status) throw new Error(`setup: expected a ${answer.status}, got ${status}`)
+        await page.waitForTimeout(500)
+        const poisoned = await cached(PATH)
+        if (poisoned !== null) throw new Error(`a ${answer.contentType} answer was written to the precache (status ${poisoned})`)
+        await context.unroute('**/*', bad)
       }
-      await context.route('**/*', bad)
-      const status = await page.evaluate(async (p) => (await fetch(p)).status, PATH)
-      if (status !== 502) throw new Error(`setup: expected a 502, got ${status}`)
-      await page.waitForTimeout(500)
-      const poisoned = await cached(PATH)
-      if (poisoned !== null) throw new Error(`502 was written to the precache (status ${poisoned})`)
-      await context.unroute('**/*', bad)
 
       // Healthy again: the entry must now cache normally.
       const ok = await page.evaluate(async (p) => (await fetch(p)).status, PATH)
@@ -509,8 +513,8 @@ async function main() {
     })
 
     // A failed install must leave the old version working. The new SW's install
-    // fails part-way: one precache fetch dies, so cache.addAll() rejects (F72
-    // was one way to get there, a dropped connection mid-download is another).
+    // fails part-way: one precache fetch dies, so the install rejects (F72 was
+    // one way to get there, a dropped connection mid-download is another).
     // When navigations were network-first, the launch that found the deploy had
     // already written deploy 2's shell into the cache deploy 1's worker serves
     // offline, and that shell named scripts no cache held.
@@ -521,7 +525,7 @@ async function main() {
         const one = await installDeployOne(browser)
         context = one.context
         // A screen chunk this leg never opens, so the only thing that fetches
-        // it is the install's addAll. Failing something the page also loads
+        // it is the install. Failing something the page also loads
         // (the wasm, say) breaks the online page too, and an SW that proxies
         // misses through its own fetch makes those requests look like the
         // install's.
@@ -609,6 +613,58 @@ async function main() {
         await context.setOffline(true)
         await page.reload()
         await page.getByText('HISTORY').first().waitFor({ timeout: 10_000 })
+      } finally {
+        await context?.close()
+        await server2.close()
+      }
+    })
+
+    // A deploy reaches Cloudflare's servers one by one. For a minute or so, one
+    // can still be on the previous deploy, and it does not say so: a script it
+    // has never heard of comes back as that deploy's home page with status 200,
+    // and so does the home page. Installed like that, the app was stuck until
+    // the next deploy: screens needing the script stayed on Loading…, or the
+    // shell named scripts no cache held.
+    await leg('L: a file from the previous deploy fails the install, and a later try succeeds', async () => {
+      const previousHome = await readFile('dist/index.html', 'utf8')
+      const server2 = await createStaticServer({ dir: 'dist', port: DEPLOY_PORT })
+      let context
+      try {
+        const one = await installDeployOne(browser)
+        context = one.context
+        const page = one.page
+        const offer = page.getByRole('button', { name: /UPDATE READY/ })
+        await server2.swap(next.dir)
+
+        for (const late of [next.renamed(/^HistoryEdit-/), '/index.html']) {
+          let answered = 0
+          const behind = async (route, request) => {
+            if (new URL(request.url()).pathname !== late) return route.continue()
+            answered++
+            await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: previousHome })
+          }
+          await context.route('**/*', behind)
+          const update = await settleUpdate(page)
+          await context.unroute('**/*', behind)
+          if (!answered) throw new Error(`setup: deploy 2's SW never asked for ${late}`)
+          if (update.waiting) throw new Error(`deploy 2 installed with the previous home page as ${late}`)
+
+          // The version in use is untouched, and nobody is offered the other one.
+          await page.goto(`${DEPLOY_BASE}/settings`)
+          await page.getByText('REST NOTIFICATIONS').first().waitFor({ timeout: 10_000 })
+          await page.goto(`${DEPLOY_BASE}/today`)
+          await page.getByText('HISTORY').first().waitFor({ timeout: 10_000 })
+          if (await offer.isVisible()) throw new Error(`the failed install is offered as an update (${late})`)
+        }
+
+        // Every server is on deploy 2 now.
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+        await offer.waitFor({ timeout: 15_000 })
+        await Promise.all([page.waitForEvent('load', { timeout: 15_000 }), offer.click()])
+        await page.getByText('HISTORY').first().waitFor({ timeout: 15_000 })
+        const shell = await cachedShellBundle(page)
+        const expected = next.renamed(/^index-.*\.js$/)
+        if (`/${shell}` !== expected) throw new Error(`the cached shell loads ${shell}, expected ${expected}`)
       } finally {
         await context?.close()
         await server2.close()
