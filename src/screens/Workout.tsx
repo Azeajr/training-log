@@ -978,7 +978,6 @@ export default function Workout() {
   const showJokerButton = () => workout.activeSession ? shouldShowJokerButton({
     week: workout.activeSession.week,
     loggedSets: workout.loggedSets,
-    warmupCount: warmupCount(),
     mainCount: mainCount(),
     jokerCount: jokerCount(),
   }) : false

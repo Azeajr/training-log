@@ -1203,6 +1203,48 @@ describe('Workout screen — joker sets', () => {
     })
   })
 
+  // A skipped warmup shifts every logged set one place, and the button was found by
+  // place: missing after the AMRAP, then offered after the first supplemental set,
+  // where taking it put a set behind the cursor and left the lift with no LOG.
+  it('offers a joker after the AMRAP, and only then, when a warmup was skipped', async () => {
+    startSession(BENCH)
+    renderWorkout()
+    const joker = () => screen.queryByRole('button', { name: /\+ JOKER SET/ })
+
+    await logNSets(2)
+    fireEvent.click(await screen.findByText('SKIP REMAINING WARMUPS'))
+    await waitFor(() => expect(workout.currentSetIndex).toBe(3))
+    for (const next of [4, 5, 6]) {
+      expect(joker()).toBeNull()
+      fireEvent.click(await screen.findByText('LOG'))
+      await waitFor(() => expect(workout.currentSetIndex).toBe(next))
+    }
+    await waitFor(() => expect(joker()).not.toBeNull())
+
+    // Pass it up: the first supplemental set closes the offer.
+    fireEvent.click(await screen.findByText('LOG'))
+    await waitFor(() => expect(workout.currentSetIndex).toBe(7))
+    await drain()
+    expect(joker()).toBeNull()
+  })
+
+  it('gives the joker a LOG of its own when a warmup was skipped', async () => {
+    startSession(BENCH)
+    renderWorkout()
+
+    await logNSets(2)
+    fireEvent.click(await screen.findByText('SKIP REMAINING WARMUPS'))
+    await waitFor(() => expect(workout.currentSetIndex).toBe(3))
+    for (const next of [4, 5, 6]) {
+      fireEvent.click(await screen.findByText('LOG'))
+      await waitFor(() => expect(workout.currentSetIndex).toBe(next))
+    }
+    fireEvent.click(await screen.findByRole('button', { name: /\+ JOKER SET/ }))
+
+    fireEvent.click(await screen.findByText('LOG'))
+    await waitFor(() => expect(workout.loggedSets.at(-1)).toMatchObject({ type: 'joker', setNumber: 1 }))
+  })
+
   it('logging all 11 sets shows + ADD SET button', async () => {
     startSession(BENCH)
     renderWorkout()

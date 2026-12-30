@@ -612,83 +612,85 @@ describe('jokerChainBaseWeight', () => {
 })
 
 describe('shouldShowJokerButton', () => {
-  // layout: 1 warmup, 3 main sets (last is AMRAP), 0+ jokers
-  const base = { warmupCount: 1, mainCount: 3 }
+  // The plan: 1 warmup, 3 main sets (the last is the AMRAP), 0+ jokers.
+  const base = { mainCount: 3 }
 
-  const logged = (reps: number, type = 'main') => ({ reps, type })
+  const set = (type: string, setNumber: number, reps: number) => ({ type, setNumber, reps })
+  /** The warmup and the first two main sets, then the AMRAP at these reps. */
+  const upToAmrap = (reps: number) => [set('warmup', 1, 10), set('main', 1, 5), set('main', 2, 5), set('main', 3, reps)]
 
   it('false when AMRAP not yet logged', () => {
     expect(shouldShowJokerButton({ week: 1, loggedSets: [], jokerCount: 0, ...base })).toBe(false)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: upToAmrap(5).slice(0, -1), jokerCount: 0, ...base })).toBe(false)
   })
 
   it('false on deload week (week 4) regardless of reps', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5)]
-    expect(shouldShowJokerButton({ week: 4, loggedSets: sets, jokerCount: 0, ...base })).toBe(false)
+    expect(shouldShowJokerButton({ week: 4, loggedSets: upToAmrap(5), jokerCount: 0, ...base })).toBe(false)
   })
 
   it('true when AMRAP logged at minimum reps — week 1 (≥5)', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5)]
-    expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 0, ...base })).toBe(true)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: upToAmrap(5), jokerCount: 0, ...base })).toBe(true)
   })
 
   it('true when AMRAP logged above minimum — week 1', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(8)]
-    expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 0, ...base })).toBe(true)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: upToAmrap(8), jokerCount: 0, ...base })).toBe(true)
   })
 
   it('false when AMRAP logged below minimum — week 1 (4 < 5)', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(4)]
-    expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 0, ...base })).toBe(false)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: upToAmrap(4), jokerCount: 0, ...base })).toBe(false)
   })
 
   it('true when AMRAP logged at minimum — week 2 (≥3)', () => {
-    const sets = [logged(10, 'warmup'), logged(3), logged(3), logged(3)]
-    expect(shouldShowJokerButton({ week: 2, loggedSets: sets, jokerCount: 0, ...base })).toBe(true)
+    expect(shouldShowJokerButton({ week: 2, loggedSets: upToAmrap(3), jokerCount: 0, ...base })).toBe(true)
   })
 
   it('false when AMRAP below minimum — week 2 (2 < 3)', () => {
-    const sets = [logged(10, 'warmup'), logged(3), logged(3), logged(2)]
-    expect(shouldShowJokerButton({ week: 2, loggedSets: sets, jokerCount: 0, ...base })).toBe(false)
+    expect(shouldShowJokerButton({ week: 2, loggedSets: upToAmrap(2), jokerCount: 0, ...base })).toBe(false)
   })
 
   it('true when AMRAP logged at minimum — week 3 (≥1)', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(3), logged(1)]
-    expect(shouldShowJokerButton({ week: 3, loggedSets: sets, jokerCount: 0, ...base })).toBe(true)
+    expect(shouldShowJokerButton({ week: 3, loggedSets: upToAmrap(1), jokerCount: 0, ...base })).toBe(true)
   })
 
   it('false while joker set is pending (added but not logged)', () => {
     // jokerCount=1 means a joker was added; loggedSets has only warmup+main
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5)]
-    expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 1, ...base })).toBe(false)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: upToAmrap(5), jokerCount: 1, ...base })).toBe(false)
   })
 
   it('true after joker logged with sufficient reps', () => {
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5), logged(5, 'joker')]
+    const sets = [...upToAmrap(5), set('joker', 1, 5)]
     expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 1, ...base })).toBe(true)
   })
 
   it('false after joker logged below minimum — bug fix: checks joker reps not AMRAP reps', () => {
     // AMRAP had 8 reps (well above min), but joker had 4 reps (below week 1 min of 5)
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(8), logged(4, 'joker')]
+    const sets = [...upToAmrap(8), set('joker', 1, 4)]
     expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 1, ...base })).toBe(false)
   })
 
   it('cascades correctly: second joker pending hides button', () => {
     // two jokers added, only first logged
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5), logged(5, 'joker')]
+    const sets = [...upToAmrap(5), set('joker', 1, 5)]
     expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 2, ...base })).toBe(false)
   })
 
-  it('false once any FSL set has been logged (prevents index corruption)', () => {
-    // warmup(1) + main(3) + jokers(0) = 4; loggedSets has 5 entries → FSL started
-    const sets = [logged(10, 'warmup'), logged(5), logged(5), logged(5), logged(10, 'fsl')]
+  it('false once any supplemental set has been logged', () => {
+    const sets = [...upToAmrap(5), set('fsl', 1, 10)]
     expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 0, ...base })).toBe(false)
+  })
+
+  // A skipped warmup is not logged, so everything after it sits one place earlier
+  // than the plan has it. Reading by position hid the button after the AMRAP and
+  // showed it once a supplemental set stood where the AMRAP was expected.
+  it('goes by the AMRAP and not its position when a warmup was skipped', () => {
+    const sets = upToAmrap(5).slice(1)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: sets, jokerCount: 0, ...base })).toBe(true)
+    expect(shouldShowJokerButton({ week: 1, loggedSets: [...sets, set('fsl+bbb', 1, 10)], jokerCount: 0, ...base })).toBe(false)
   })
 
   it('falls back to 1 rep minimum when week value is not in JOKER_MIN_REPS', () => {
     // week 0 is not in JOKER_MIN_REPS {1,2,3}; ?? 1 fallback applies → min 1 rep
-    const sets = [logged(1)]
-    expect(shouldShowJokerButton({ week: 0 as unknown as 1, loggedSets: sets, jokerCount: 0, warmupCount: 0, mainCount: 1 })).toBe(true)
+    expect(shouldShowJokerButton({ week: 0 as unknown as 1, loggedSets: [set('main', 1, 1)], jokerCount: 0, mainCount: 1 })).toBe(true)
   })
 })
 
