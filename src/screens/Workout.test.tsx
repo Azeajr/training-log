@@ -1622,6 +1622,133 @@ describe('Workout screen — joker sets', () => {
   })
 })
 
+// ─── sets that were added ─────────────────────────────────────────────────────
+// Until it was logged, an added set was only in the list on screen. That list is
+// rebuilt from the logged sets, so the next change to anything dropped it, and LOG
+// went on to the set after.
+
+describe('Workout screen — a set that was added and not logged yet', () => {
+  const set = (type: 'main' | 'fsl+bbb' | 'cross', setNumber: number, weight: number, isAmrap = false) =>
+    ({ sessionId: 1, type, setNumber, weight, reps: 5, isAmrap, liftId: type === 'cross' ? 2 : undefined })
+  const MAIN = [set('main', 1, 130), set('main', 2, 150), set('main', 3, 170, true)]
+  const SUPPLEMENTAL = [1, 2, 3, 4, 5].map(n => set('fsl+bbb', n, 125))
+  const JOKER = { done: MAIN, add: /\+ JOKER SET/, logsAs: { type: 'joker', setNumber: 1, weight: 180 } }
+  const EXTRA = { done: [...MAIN, ...SUPPLEMENTAL], add: /\+ ADD SET/, logsAs: { type: 'fsl+bbb', setNumber: 6, weight: 125 } }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    resetSaveFailures()
+  })
+
+  let screenLeft = () => {}
+  /** The warmups skipped, one cross-lift set logged, the lift done up to the button, and that tapped. */
+  const addSet = async ({ done, add }: { done: Parameters<typeof logSet>[0][]; add: RegExp }) => {
+    await db.lifts.add({ id: 2, name: 'Squat', order: 2, progressionIncrement: 10, baseWeight: 135, liftType: 'lower' })
+    await db.trainingMaxes.add({ liftId: 2, weight: 300, setAt: new Date() })
+    await db.liftSupplementals.add({ liftId: 1, movementLiftId: 2, weightMode: 'fsl', percent: null, sets: 5, reps: 5, order: 1 })
+    startSession(BENCH)
+    skipSets([0, 1, 2])
+    done.forEach(s => logSet(s))
+    logCrossSet(set('cross', 1, 195))
+    moveToSet(3 + done.length)
+    screenLeft = renderWorkout().unmount
+    fireEvent.click(await screen.findByRole('button', { name: add }))
+  }
+  /** The LOG of the lift itself. A cross-lift block has one too, further down. */
+  const log = async () => {
+    const before = workout.loggedSets.length
+    fireEvent.click(screen.getAllByText('LOG')[0])
+    await waitFor(() => expect(workout.loggedSets).toHaveLength(before + 1))
+    await drain()
+    return workout.loggedSets[before]
+  }
+  const block = (name: string) => within(document.querySelector<HTMLElement>(`[data-section^="${name}"]`)!)
+  const undoIn = async (name: string) => {
+    fireEvent.click(block(name).getByText('undo'))
+    fireEvent.click(block(name).getByText('yes'))
+    await drain()
+  }
+  const unfold = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name, expanded: false }))
+
+  const MEANWHILE: Record<string, () => Promise<unknown>> = {
+    'a cross-lift set is logged': async () => {
+      fireEvent.click(block('cross-').getByText('LOG'))
+      await waitFor(() => expect(workout.loggedCrossSets).toHaveLength(2))
+    },
+    'a cross-lift set is edited': async () => {
+      fireEvent.click(block('cross-').getByText('done'))
+      fireEvent.click(await screen.findByText('SAVE'))
+    },
+    'a cross-lift set is undone': async () => {
+      await undoIn('cross-')
+      expect(workout.loggedCrossSets).toHaveLength(0)
+    },
+    'a cross-lift set could not be saved': async () => {
+      vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+      fireEvent.click(block('cross-').getByText('LOG'))
+      await screen.findByText('RETRY')
+    },
+    'a skipped warmup is taken back and logged': async () => {
+      unfold(/^WARM UP/)
+      fireEvent.click(await screen.findByLabelText('Undo skipping warmup set 2'))
+      expect(await log()).toMatchObject({ type: 'warmup', setNumber: 2 })
+    },
+    'the screen is left and opened again': async () => {
+      screenLeft()
+      renderWorkout()
+      await screen.findAllByText('LOG')
+    },
+  }
+
+  it.each(Object.keys(MEANWHILE))('keeps a joker when %s', async meanwhile => {
+    await addSet(JOKER)
+    await MEANWHILE[meanwhile]()
+    await drain()
+    expect(await log()).toMatchObject(JOKER.logsAs)
+  })
+
+  it.each(Object.keys(MEANWHILE))('keeps an extra supplemental set when %s', async meanwhile => {
+    await addSet(EXTRA)
+    await MEANWHILE[meanwhile]()
+    await drain()
+    expect(await log()).toMatchObject(EXTRA.logsAs)
+  })
+
+  it('keeps an extra supplemental set when the one before it is undone', async () => {
+    await addSet(EXTRA)
+    await undoIn('supplemental')
+    expect(await log()).toMatchObject({ type: 'fsl+bbb', setNumber: 5 })
+    expect(await log()).toMatchObject(EXTRA.logsAs)
+  })
+
+  it('keeps it when it could not be saved', async () => {
+    await addSet(JOKER)
+    vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+    fireEvent.click(screen.getAllByText('LOG')[0])
+    fireEvent.click(await screen.findByText('RETRY'))
+    await waitFor(() => expect(workout.loggedSets.at(-1)).toMatchObject(JOKER.logsAs))
+    // One joker, not a second one waiting behind it.
+    expect(await log()).toMatchObject({ type: 'fsl+bbb', setNumber: 1 })
+  })
+
+  it('takes it off the plan when it is undone, and offers it again', async () => {
+    await addSet(JOKER)
+    await log()
+    unfold(/^JOKER SETS/)
+    await undoIn('joker')
+    expect(screen.getByRole('button', { name: JOKER.add })).toBeTruthy()
+    expect(await log()).toMatchObject({ type: 'fsl+bbb', setNumber: 1 })
+  })
+
+  it('takes a joker off the plan with the AMRAP it builds on', async () => {
+    await addSet(JOKER)
+    unfold(/^MAIN/)
+    await undoIn('main')
+    expect(screen.queryByText('JOKER SETS')).toBeNull()
+    expect(await log()).toMatchObject({ type: 'main', setNumber: 3 })
+  })
+})
+
 // ─── FSL / AMRAP / picker branches ───────────────────────────────────────────
 
 describe('Workout screen — FSL and AMRAP weight branches', () => {

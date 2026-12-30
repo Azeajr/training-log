@@ -1,7 +1,7 @@
 import {
-  calcMainSets, calcWarmup, calcAmrapTarget, calcSupplementalSets,
+  calcMainSets, calcWarmup, calcAmrapTarget, calcSupplementalSets, calcJokerSet, calcJokerIncrement,
   amrapTargetReps, est1RMFromTm, applyMainCascadeToSupplemental, applySupplementalOverride,
-  supplementalSourceSetNumber, effectiveSupplementalWeek,
+  supplementalSourceSetNumber, effectiveSupplementalWeek, jokerChainBaseWeight, JOKER_MIN_REPS,
 } from './calc'
 import type { AmrapTarget, MainSet, FslSet, WarmupSet, JokerSet, CrossSet } from './calc'
 import type { Set, SupplementalTemplate, DeloadSupplemental, HighRepDiscount } from '../types/domain'
@@ -18,7 +18,11 @@ export interface CrossBlockPlan {
   computed: CrossSet[]
 }
 
-export type ComposedSet = WarmupSet | MainSet | FslSet | JokerSet
+/** What can be added to a plan: one more joker, or one more supplemental set. */
+export type AddedSet = 'joker' | 'supplemental'
+
+/** `added` marks a set that was added and is still to be logged. */
+export type ComposedSet = (WarmupSet | MainSet | FslSet | JokerSet) & { added?: AddedSet }
 
 export interface ComposeInput {
   tm: number
@@ -29,6 +33,8 @@ export interface ComposeInput {
   deloadSupplemental: DeloadSupplemental
   /** The linear logged sets for this session's own lift. */
   loggedSets: Set[]
+  /** What was added and is still to be logged, so `loggedSets` says nothing about it. */
+  added: readonly AddedSet[]
   crossBlocks: CrossBlockPlan[]
   /** Logged cross sets across all blocks, tagged by movement liftId. */
   loggedCrossSets: Set[]
@@ -84,16 +90,28 @@ export function composeCrossSets(
   return [...planned, ...orphans]
 }
 
+// The joker after the ones already logged: what the button offers, and what an added
+// one is until it is logged.
+export function nextJoker(week: ComposeInput['week'], loggedSets: Set[], plannedAmrapWeight: number): JokerSet {
+  const goal = JOKER_MIN_REPS[week] ?? 5
+  const amrapReps = loggedSets.find(s => s.isAmrap)?.reps ?? 0
+  const logged = loggedSets.filter(s => s.type === 'joker').length
+  return calcJokerSet(
+    jokerChainBaseWeight(loggedSets, plannedAmrapWeight), logged + 1, goal, calcJokerIncrement(amrapReps, goal),
+  )
+}
+
 // The single derivation of the rendered set list. Planned sets come from the TM;
 // everything the user actually did — an overridden source-set weight, a
 // supplemental override, jokers, extra added sets — is restored from loggedSets,
-// so the result is identical after a rebuild or a mid-session reload.
+// and what they added but have not done yet from `added`, so the result is
+// identical after a rebuild or a mid-session reload.
 export function composeAllSets(input: ComposeInput): {
   all: ComposedSet[]
   cross: CrossSet[]
   main: MainSet[]
 } {
-  const { tm, week, template, floor, deloadSupplemental, loggedSets } = input
+  const { tm, week, template, floor, deloadSupplemental, loggedSets, added } = input
   const main = calcMainSets(tm, week, floor)
   const warmup = calcWarmup(tm, main[0].weight, floor)
 
@@ -109,18 +127,25 @@ export function composeAllSets(input: ComposeInput): {
   // this week's main sets. On a remapped deload (eff !== week) the supplemental
   // weight is decoupled from the lighter deload top set, so skip the cascade.
   if (loggedSource && eff === week) fsl = applyMainCascadeToSupplemental(fsl, template, loggedSource.weight)
-  fsl = applySupplementalOverride(fsl, loggedSets, template)
   const extraFsl: FslSet[] = template === 'none' ? [] : loggedSets
     .filter(s => s.type === template)
     .slice(fsl.length)
     .map((s, i) => ({ setNumber: fsl.length + i + 1, weight: s.weight, reps: s.reps, type: template }))
+  const supplemental: (FslSet & { added?: AddedSet })[] = [...fsl, ...extraFsl]
+  const last = supplemental.at(-1)
+  if (last && added.includes('supplemental')) {
+    supplemental.push({ ...last, setNumber: supplemental.length + 1, added: 'supplemental' })
+  }
 
-  const restoredJokers: JokerSet[] = loggedSets
+  const jokers: (JokerSet & { added?: AddedSet })[] = loggedSets
     .filter(s => s.type === 'joker')
     .map((s, i) => ({ type: 'joker' as const, setNumber: i + 1, weight: s.weight, reps: s.reps, isAmrap: false as const }))
+  if (added.includes('joker')) {
+    jokers.push({ ...nextJoker(week, loggedSets, main.find(s => s.isAmrap)?.weight ?? 0), added: 'joker' })
+  }
 
   return {
-    all: [...warmup, ...main, ...restoredJokers, ...fsl, ...extraFsl],
+    all: [...warmup, ...main, ...jokers, ...applySupplementalOverride(supplemental, loggedSets, template)],
     cross: composeCrossSets(input.crossBlocks, input.loggedCrossSets),
     main,
   }

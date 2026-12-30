@@ -22,6 +22,7 @@ const input = (over: Partial<ComposeInput> = {}): ComposeInput => ({
   floor: BAR,
   deloadSupplemental: 'skip',
   loggedSets: [],
+  added: [],
   crossBlocks: [],
   loggedCrossSets: [],
   ...over,
@@ -96,6 +97,30 @@ describe('composeAllSets', () => {
     const fsl = all.filter(s => s.type === 'fsl')
     expect(fsl).toHaveLength(planned + 2)
     expect(fsl.map(s => s.setNumber)).toEqual(extras.map((_, i) => i + 1))
+  })
+
+  it('puts an added joker after the logged ones, at the next weight up', () => {
+    const { all } = composeAllSets(input({
+      loggedSets: [{ ...logged('main', 3, 255, 5), isAmrap: true }, logged('joker', 1, 270, 5)],
+      added: ['joker'],
+    }))
+    expect(all.filter(s => s.type === 'joker').map(s => [s.setNumber, s.weight, s.added]))
+      .toEqual([[1, 270, undefined], [2, 285, 'joker']])
+    expect(all[all.findIndex(s => s.added) + 1].type).toBe('fsl')
+  })
+
+  it('puts an added supplemental set last, at the weight used last', () => {
+    const done = [1, 2, 3, 4, 5].map(n => logged('fsl', n, 185, 5))
+    const { all } = composeAllSets(input({ loggedSets: done, added: ['supplemental'] }))
+    expect(all.at(-1)).toMatchObject({ type: 'fsl', setNumber: 6, weight: 185, reps: 5, added: 'supplemental' })
+
+    // Undoing the fifth leaves the added one where it was: sixth, and still the added one.
+    const undone = composeAllSets(input({ loggedSets: done.slice(0, 4), added: ['supplemental'] })).all
+    expect(undone.filter(s => s.type === 'fsl').map(s => s.added ?? s.setNumber)).toEqual([1, 2, 3, 4, 5, 'supplemental'])
+  })
+
+  it('has nowhere to put an added supplemental set in a plan without any', () => {
+    expect(composeAllSets(input({ template: 'none', added: ['supplemental'] })).all.some(s => s.added)).toBe(false)
   })
 
   it('adds no supplemental for template "none", even with logged rows', () => {

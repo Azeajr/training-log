@@ -5,15 +5,14 @@ import { createSignal, createEffect, For, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, Exercise, Session } from '../types/domain'
-import { workout, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
+import { workout, addSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
 import {
-  getSupplementalLabel, calcJokerSet, calcJokerIncrement, calcNextJokerWeight,
-  shouldShowJokerButton, JOKER_MIN_REPS, isSupplementalType, jokerChainBaseWeight,
+  getSupplementalLabel, shouldShowJokerButton, isSupplementalType,
   applyMainCascadeToSupplemental, supplementalSourceSetNumber,
   getCrossLabel, effectiveSupplementalWeek, restTypeAfterSet,
 } from '../lib/calc'
 import { ACCESSORY_SETS } from '../lib/calc'
-import { composeAllSets, amrapTargetsFor, type ComposedSet } from '../lib/workout-compose'
+import { composeAllSets, amrapTargetsFor, nextJoker, type AddedSet, type ComposedSet } from '../lib/workout-compose'
 import type { AmrapTarget, MainSet, FslSet, WarmupSet, JokerSet, CrossSet } from '../lib/calc'
 import type { SupplementalTemplate } from '../types/domain'
 import { advanceCycleIfComplete, getRecentWorkingSets, applyCycleDoubling } from '../lib/cycle'
@@ -145,7 +144,7 @@ export default function Workout() {
 
   const [lift, setLift] = createSignal<Lift | null>(null)
   const [supplementalTemplate, setSupplementalTemplate] = createSignal<SupplementalTemplate>('fsl')
-  const [allSets, setAllSets] = createSignal<(WarmupSet | MainSet | FslSet | JokerSet)[]>([])
+  const [allSets, setAllSets] = createSignal<ComposedSet[]>([])
   const [crossSets, setCrossSets] = createSignal<CrossSet[]>([])
   const [crossBlocks, setCrossBlocks] = createSignal<LoadedCrossBlock[]>([])
   const [amrapTargets, setAmrapTargets] = createSignal<AmrapTarget[]>([])
@@ -240,6 +239,7 @@ export default function Workout() {
       floor: lift() ? liftWeightFloor(lift()!, settings.barWeight) : 0,
       deloadSupplemental: settings.deloadSupplemental,
       loggedSets: workout.loggedSets,
+      added: workout.addedSets,
       crossBlocks: blocks,
       loggedCrossSets: workout.loggedCrossSets,
     })
@@ -353,6 +353,7 @@ export default function Workout() {
   // One rebuild for every mutation, cross-lift included. The linear unkeyed
   // lists update in place on a fresh-ref rebuild (no remount), so cross-only
   // logging no longer needs a separate narrower rebuild to avoid the scroll yank.
+  // It starts over from the store, so what is only in `allSets` is gone after it.
   const rebuildAllSets = () => {
     const session = workout.activeSession
     if (!session) return
@@ -459,8 +460,7 @@ export default function Workout() {
       bandLoad: bandLoad ?? null,
       isAmrap: (s as MainSet).isAmrap ?? false,
     }
-    const prevAllSets = allSets()
-    logSet(setData)
+    logSet(setData, s.added)
     // Where the row actually landed. `logSet` APPENDS, so this is the end of
     // the array and not the plan index — which agreed only while every set was
     // logged in cursor order, and writes a hole into `loggedSets` the moment a
@@ -475,8 +475,8 @@ export default function Workout() {
       dbId = await db.sets.add(setData)
       editSet(loggedIdx, { id: dbId })
     } catch (err) {
-      deleteLastSet()
-      setAllSets(prevAllSets)
+      deleteLastSet(s.added)
+      rebuildAllSets()
       moveToSet(setIndex)
       // Toast for the glance, banner for the record. Retry replays the same
       // handler, so a success walks the full path (advance, PR check, rest)
@@ -652,25 +652,9 @@ export default function Workout() {
     rebuildAllSets()
   })
 
-  const handleAddJoker = () => {
-    const jokerReps = JOKER_MIN_REPS[workout.activeSession!.week] ?? 5
-    const newJoker = calcJokerSet(jokerBaseWeight(), jokerCount() + 1, jokerReps, jokerIncrement())
-    setAllSets(prev => {
-      const insertAt = prev.findIndex(s => isSupplementalType(s.type))
-      const next = [...prev]
-      next.splice(insertAt === -1 ? next.length : insertAt, 0, newJoker)
-      return next
-    })
-  }
-
-  const handleAddSupplementalSet = () => {
-    const fsl = fslSets()
-    const last = fsl[fsl.length - 1]
-    if (!last) return
-    setAllSets(prev => [
-      ...prev,
-      { type: supplementalTemplate() as Exclude<SupplementalTemplate, 'none'>, setNumber: fsl.length + 1, weight: last.weight, reps: last.reps },
-    ])
+  const handleAddSet = (kind: AddedSet) => {
+    addSet(kind)
+    rebuildAllSets()
   }
 
   const proceedAfterSession = async () => {
@@ -997,11 +981,8 @@ export default function Workout() {
     jokerCount: jokerCount(),
   }) : false
 
-  const amrapSet = () => mainSets().find(s => s.isAmrap)
-  const loggedAmrapReps = () => workout.loggedSets.find(s => s.isAmrap)?.reps ?? 0
-  const jokerIncrement = () => calcJokerIncrement(loggedAmrapReps(), JOKER_MIN_REPS[workout.activeSession?.week ?? 1] ?? 1)
-  const jokerBaseWeight = () => jokerChainBaseWeight(workout.loggedSets, amrapSet()?.weight ?? 0)
-  const nextJokerWeight = () => calcNextJokerWeight(jokerBaseWeight(), jokerIncrement())
+  const nextJokerWeight = () =>
+    nextJoker(workout.activeSession?.week ?? 1, workout.loggedSets, mainSets().find(s => s.isAmrap)?.weight ?? 0).weight
   const liftName = () => lift()?.name ?? '...'
 
   // getSupplementalLabel/getCrossLabel join name and meta with a double space
@@ -1244,7 +1225,7 @@ export default function Workout() {
             </Show>
             <Show when={showJokerButton()}>
               <Button
-                onClick={handleAddJoker}
+                onClick={() => handleAddSet('joker')}
                 class="w-full border border-warn text-warn py-3 font-mono text-xs tracking-widest hover:bg-warn/10 mt-4"
               >
                 + JOKER SET  {nextJokerWeight()}lb
@@ -1277,7 +1258,7 @@ export default function Workout() {
               </CollapsibleSection>
               <Show when={workout.loggedSets.filter(s => isSupplementalType(s.type)).length >= fslSets().length}>
                 <Button
-                  onClick={handleAddSupplementalSet}
+                  onClick={() => handleAddSet('supplemental')}
                   class="w-full border border-border text-muted py-2 font-mono text-xs tracking-widest hover:border-accent hover:text-accent mt-2"
                 >
                   + ADD SET
