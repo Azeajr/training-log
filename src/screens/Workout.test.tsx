@@ -6,7 +6,7 @@ import { createRouter } from '@solidjs/router'
 import Workout from './Workout'
 import { db } from '../db/index'
 import {
-  clearSession, startSession, addAccessory, advanceSet, logAccessorySet, logCrossSet, logSet,
+  clearSession, startSession, addAccessory, moveToSet, skipSets, logAccessorySet, logCrossSet, logSet,
   setNotes, workout,
 } from '../store/workout-store'
 import { loadSettings, updateSettings } from '../store/settings-store'
@@ -83,7 +83,7 @@ const getFinishButton = () => screen.getByText(FINISH_CONTROL)
  */
 function logCompletedWork(sessionId = 1) {
   logSet({ sessionId, type: 'warmup', setNumber: 1, weight: 90, reps: 5, isAmrap: false })
-  for (let i = 0; i < 60; i++) advanceSet()
+  moveToSet(60)
 }
 
 async function findSessionOption(label: string) {
@@ -648,6 +648,120 @@ describe('Workout screen — with active session', () => {
       await waitFor(() => expect(workout.currentSetIndex).toBe(1))
       expect(workout.skippedSets).toEqual([0, 2])
     })
+
+    // The cursor counted: one on after a log, one back after an undo. That is the
+    // next set only while nothing has been skipped. Otherwise it could stop on a set
+    // that was skipped or already done, where no row has a LOG, and a reload kept it.
+    describe('leaves something to log', () => {
+      const plan = () => workout.loggedSets.map(s => `${s.type} ${s.setNumber}`)
+      const log = async () => {
+        const before = workout.loggedSets.length
+        fireEvent.click(await screen.findByText('LOG'))
+        await waitFor(() => expect(workout.loggedSets).toHaveLength(before + 1))
+        await waitFor(() => expect(workout.loggedSets[before].id).toBeDefined())
+      }
+      const takeBack = async (set: number) =>
+        fireEvent.click(await screen.findByLabelText(`Undo skipping warmup set ${set}`))
+
+      it('after a warmup is taken back and logged before the main sets', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await skipWarmups()
+
+        await takeBack(2)
+        await log()
+        await log()
+
+        expect(plan()).toEqual(['warmup 2', 'main 1'])
+      })
+
+      it('after a warmup is taken back and logged between main sets', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await skipWarmups()
+        await log()
+
+        await takeBack(2)
+        await log()
+        await log()
+
+        expect(plan()).toEqual(['main 1', 'warmup 2', 'main 2'])
+      })
+
+      it('goes to a warmup taken back earlier before it goes on', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await skipWarmups()
+
+        await takeBack(1)
+        await takeBack(3)
+        await log()
+        await log()
+        await log()
+
+        expect(plan()).toEqual(['warmup 3', 'warmup 1', 'main 1'])
+      })
+
+      it('after a warmup taken back by mistake is skipped again', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await skipWarmups()
+        await log()
+
+        await takeBack(2)
+        fireEvent.click(await screen.findByText('SKIP REMAINING WARMUPS'))
+        await log()
+
+        expect(plan()).toEqual(['main 1', 'main 2'])
+        expect(workout.skippedSets).toEqual([0, 1, 2])
+      })
+
+      it('after a warmup logged before the skip is undone', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await logNSets(2)
+        await skipWarmups()
+
+        fireEvent.click(screen.getByText('undo'))
+        fireEvent.click(screen.getByText('yes'))
+        await waitFor(() => expect(workout.loggedSets).toHaveLength(1))
+        await log()
+
+        expect(plan()).toEqual(['warmup 1', 'warmup 2'])
+      })
+
+      it('when it opens on a cursor saved with nothing to log', async () => {
+        startSession(BENCH)
+        logSet({ sessionId: 1, type: 'main', setNumber: 1, weight: 130, reps: 5, isAmrap: false })
+        logSet({ sessionId: 1, type: 'warmup', setNumber: 2, weight: 100, reps: 5, isAmrap: false })
+        skipSets([0, 2])
+        moveToSet(2)
+        renderWorkout()
+
+        await log()
+
+        expect(plan()).toEqual(['main 1', 'warmup 2', 'main 2'])
+      })
+
+      it('after the warmup taken back fails to save', async () => {
+        startSession(BENCH)
+        renderWorkout()
+        await skipWarmups()
+        await log()
+        await takeBack(2)
+
+        const add = vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+        fireEvent.click(await screen.findByText('LOG'))
+        await screen.findByText('RETRY')
+        add.mockRestore()
+        expect(workout.currentSetIndex).toBe(1)
+
+        fireEvent.click(screen.getByText('RETRY'))
+        await waitFor(() => expect(plan()).toEqual(['main 1', 'warmup 2']))
+        await log()
+        expect(plan()).toEqual(['main 1', 'warmup 2', 'main 2'])
+      })
+    })
   })
 
   // ── C5 ────────────────────────────────────────────────────────────────────
@@ -704,7 +818,7 @@ describe('Workout screen — with active session', () => {
    */
   describe('FINISH branches on what is actually logged', () => {
     /** Run the linear cursor off the end, so no segment reports work still owed. */
-    const finishEverySet = () => { for (let i = 0; i < 60; i++) advanceSet() }
+    const finishEverySet = () => moveToSet(60)
 
     const completedSessions = async () =>
       (await db.sessions.toArray()).filter(s => s.status === 'completed')
@@ -791,7 +905,7 @@ describe('Workout screen — with active session', () => {
     it('names what is still outstanding on a partly logged session', async () => {
       startSession(BENCH)
       logSet({ sessionId: 1, type: 'warmup', setNumber: 1, weight: 90, reps: 5, isAmrap: false })
-      advanceSet()
+      moveToSet(1)
 
       renderWorkout()
       // `segments()` reports nothing until the plan lands, and the section
@@ -1970,7 +2084,7 @@ describe('Workout screen — DB error handling', () => {
 
   it('db.sets.add failure shows toast and rolls back logged set state', async () => {
     // Covers the catch block at Workout.tsx ~lines 187-191.
-    // logSet + advanceSet run before the await; on failure deleteLastSet reverts both.
+    // The set is logged and the cursor moved on before the await; a failure reverts both.
     startSession(BENCH)
     renderWorkout()
     await screen.findByText('LOG')

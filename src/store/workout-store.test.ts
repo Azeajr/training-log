@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { createRoot } from 'solid-js'
 import {
-  workout, startSession, logSet, editSet, advanceSet, deleteLastSet,
+  workout, startSession, logSet, editSet, moveToSet, deleteLastSet,
   logCrossSet, editCrossSet, deleteLastCrossSetFor,
   startRest, stopRest,
   addAccessory, logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory,
@@ -44,7 +44,7 @@ describe('startSession', () => {
   })
 })
 
-// ─── logSet / editSet / advanceSet / deleteLastSet ───────────────────────────
+// ─── logSet / editSet / moveToSet / deleteLastSet ────────────────────────────
 
 describe('logSet', () => {
   it('appends set to loggedSets', () => {
@@ -73,40 +73,32 @@ describe('editSet', () => {
   })
 })
 
-describe('advanceSet', () => {
-  it('increments currentSetIndex by 1', () => {
+describe('moveToSet', () => {
+  it('puts the cursor where it is told, forwards or back', () => {
     startSession(SESSION)
     expect(workout.currentSetIndex).toBe(0)
-    advanceSet()
+    moveToSet(4)
+    expect(workout.currentSetIndex).toBe(4)
+    moveToSet(1)
     expect(workout.currentSetIndex).toBe(1)
-    advanceSet()
-    expect(workout.currentSetIndex).toBe(2)
   })
 })
 
 describe('deleteLastSet', () => {
-  it('removes the last logged set', () => {
+  it('removes the last logged set, and leaves the cursor to whoever has the plan', () => {
     startSession(SESSION)
     logSet({ sessionId: 42, type: 'warmup', setNumber: 1, weight: 45, reps: 5, isAmrap: false })
     logSet({ sessionId: 42, type: 'main',   setNumber: 1, weight: 100, reps: 5, isAmrap: false })
-    advanceSet()
-    advanceSet()
+    moveToSet(2)
     deleteLastSet()
-    expect(workout.loggedSets).toHaveLength(1)
-    expect(workout.currentSetIndex).toBe(1)
+    expect(workout.loggedSets.map(s => s.type)).toEqual(['warmup'])
+    expect(workout.currentSetIndex).toBe(2)
   })
 
   it('does nothing when no sets logged', () => {
     startSession(SESSION)
     deleteLastSet()
     expect(workout.loggedSets).toHaveLength(0)
-    expect(workout.currentSetIndex).toBe(0)
-  })
-
-  it('does not let currentSetIndex go below 0', () => {
-    startSession(SESSION)
-    logSet({ sessionId: 42, type: 'warmup', setNumber: 1, weight: 45, reps: 5, isAmrap: false })
-    deleteLastSet()
     expect(workout.currentSetIndex).toBe(0)
   })
 })
@@ -406,7 +398,7 @@ describe('clearSession', () => {
     startSession(SESSION)
     logSet({ sessionId: 42, type: 'warmup', setNumber: 1, weight: 45, reps: 5, isAmrap: false })
     logCrossSet(crossSet(2, 1))
-    advanceSet()
+    moveToSet(1)
     startRest('fail')
     addAccessory(makeAcc())
     setNotes('some note')
@@ -460,7 +452,8 @@ describe('loadFromStorage', () => {
     const store = await import('./workout-store')
     const dispose = createRoot(d => { store.setupWorkoutPersistence(); return d })
     try {
-      store.skipSetsThrough([0, 1, 2], 3)
+      store.skipSets([0, 1, 2])
+      store.moveToSet(3)
       await new Promise(r => setTimeout(r, 0))
       const written = JSON.parse(localStorage.getItem('workout-store')!)
       expect(written.state.skippedSets).toEqual([0, 1, 2])
