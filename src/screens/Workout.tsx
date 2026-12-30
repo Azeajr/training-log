@@ -5,7 +5,7 @@ import { createSignal, createEffect, For, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, Exercise, Session } from '../types/domain'
-import { workout, logSet, editSet, advanceSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSetsThrough, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
+import { workout, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
 import {
   getSupplementalLabel, calcJokerSet, calcJokerIncrement, calcNextJokerWeight,
   shouldShowJokerButton, JOKER_MIN_REPS, isSupplementalType, jokerChainBaseWeight,
@@ -13,7 +13,7 @@ import {
   getCrossLabel, effectiveSupplementalWeek, restTypeAfterSet,
 } from '../lib/calc'
 import { ACCESSORY_SETS } from '../lib/calc'
-import { composeAllSets, amrapTargetsFor } from '../lib/workout-compose'
+import { composeAllSets, amrapTargetsFor, type ComposedSet } from '../lib/workout-compose'
 import type { AmrapTarget, MainSet, FslSet, WarmupSet, JokerSet, CrossSet } from '../lib/calc'
 import type { SupplementalTemplate } from '../types/domain'
 import { advanceCycleIfComplete, getRecentWorkingSets, applyCycleDoubling } from '../lib/cycle'
@@ -206,6 +206,20 @@ export default function Workout() {
     if (el?.isConnected) revealSet(el)
   }))
 
+  /** Whether a set of the plan has nothing left to log: it is done, or was skipped. */
+  const isSettled = (planned: ComposedSet, index: number) =>
+    workout.skippedSets.includes(index) || loggedIndexOf(planned) !== -1
+
+  // The current set is the first one still to do. The cursor used to count on after a
+  // log and back after an undo, which is the same set only while nothing was skipped.
+  // With a warmup skipped it could stop on that one, or on a set already done, where no
+  // row has a LOG — and the lift could not go on. A plan that has just been set is
+  // passed in, because `allSets()` still reads the one before it (COMMON_MISTAKES #14).
+  const goToNextSet = (plan: ComposedSet[] = allSets()) => {
+    const next = plan.findIndex((planned, i) => !isSettled(planned, i))
+    moveToSet(next === -1 ? plan.length : next)
+  }
+
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {
     const l = lift()
@@ -321,6 +335,9 @@ export default function Workout() {
     const { all, cross, main } = composeSets(tm, session.week, template, loaded)
     setAllSets(all)
     setCrossSets(cross)
+    // A cursor saved while it still counted can be on a set with no LOG.
+    const current = all[workout.currentSetIndex]
+    if (current && isSettled(current, workout.currentSetIndex)) goToNextSet(all)
 
     if (session.week !== 4) {
       const amrapSet = main.find(s => s.isAmrap)
@@ -342,6 +359,7 @@ export default function Workout() {
     const { all, cross } = composeSets(tmWeight(), session.week, supplementalTemplate())
     setAllSets(all)
     setCrossSets(cross)
+    return all
   }
 
   const targetsFor = (weight: number, recent = recentWorkingSets()): AmrapTarget[] =>
@@ -394,7 +412,7 @@ export default function Workout() {
     if (!lastSet) return
     if (lastSet.id) await db.sets.delete(lastSet.id)
     deleteLastSet()
-    rebuildAllSets()
+    goToNextSet(rebuildAllSets())
   })
 
   const isPrCandidate = (type: string, weight: number, reps: number): boolean =>
@@ -448,10 +466,9 @@ export default function Workout() {
     // logged in cursor order, and writes a hole into `loggedSets` the moment a
     // warmup is skipped.
     const loggedIdx = workout.loggedSets.length - 1
-    advanceSet()
     // Re-derive the planned tail from the new logged state — this is what
     // cascades an overridden weight into the not-yet-logged sets after it.
-    rebuildAllSets()
+    goToNextSet(rebuildAllSets())
 
     let dbId: number
     try {
@@ -460,6 +477,7 @@ export default function Workout() {
     } catch (err) {
       deleteLastSet()
       setAllSets(prevAllSets)
+      moveToSet(setIndex)
       // Toast for the glance, banner for the record. Retry replays the same
       // handler, so a success walks the full path (advance, PR check, rest)
       // exactly as if the first attempt had worked.
@@ -941,7 +959,7 @@ export default function Workout() {
     let settled = 0
     for (let i = offset; i < offset + count; i++) {
       const planned = allSets()[i]
-      if (workout.skippedSets.includes(i) || (planned && loggedIndexOf(planned) !== -1)) settled++
+      if (planned && isSettled(planned, i)) settled++
     }
     return settled
   }
@@ -952,17 +970,14 @@ export default function Workout() {
   const loggedIn = (offset: number, count: number) => settledIn(offset, count) - skippedIn(offset, count)
 
   /**
-   * Take the warmups from the cursor onwards as not done, and move to the main
-   * work. Warmups only, deliberately: this is not a general reordering of the
-   * cursor, it is the one block people routinely do their own way.
+   * Take the warmups still to do as not done, and move to the main work. Warmups
+   * only, deliberately: this is not a general reordering of the cursor, it is the
+   * one block people routinely do their own way.
    */
   const skipRemainingWarmups = () => {
-    const skipped: number[] = []
-    for (let i = workout.currentSetIndex; i < warmupCount(); i++) {
-      if (loggedIndexOf(allSets()[i]) === -1) skipped.push(i)
-    }
-    if (skipped.length === 0) return
-    skipSetsThrough(skipped, warmupCount())
+    // The warmups open the plan, so a warmup's place among them is its place in it.
+    skipSets(warmupSets().flatMap((set, i) => isSettled(set, i) ? [] : [i]))
+    goToNextSet()
   }
 
   // A linear section is finished when every slot in it has been settled —

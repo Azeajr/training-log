@@ -222,22 +222,22 @@ export function editSet(index: number, updates: Partial<Set>) {
   mutate((s) => { if (s.loggedSets[index]) Object.assign(s.loggedSets[index], updates) })
 }
 
-export function advanceSet() {
-  mutate((s) => { s.currentSetIndex += 1 })
+/**
+ * Put the cursor on a set of the plan. The caller has the plan, so it says which:
+ * counting on or back from here is only right while no set has been skipped.
+ */
+export function moveToSet(index: number) {
+  mutate((s) => { s.currentSetIndex = index })
 }
 
 /**
- * Record that these planned sets were not performed, and move past them.
- *
- * `cursor` is where the cursor lands afterwards — the caller knows where the
- * skipped block ends. Idempotent, and never marks a set that is already logged:
- * skipping is about work that did not happen.
+ * Record that these planned sets were not performed. Idempotent. The caller never
+ * passes one that is already logged: skipping is about work that did not happen.
  */
-export function skipSetsThrough(indices: number[], cursor: number) {
+export function skipSets(indices: number[]) {
   mutate((s) => {
     for (const i of indices) if (!s.skippedSets.includes(i)) s.skippedSets.push(i)
     s.skippedSets.sort((a, b) => a - b)
-    s.currentSetIndex = cursor
   })
 }
 
@@ -250,11 +250,7 @@ export function unskipSet(index: number) {
 }
 
 export function deleteLastSet() {
-  if (workout.loggedSets.length === 0) return
-  mutate((s) => {
-    s.loggedSets.pop()
-    s.currentSetIndex = Math.max(0, s.currentSetIndex - 1)
-  })
+  mutate((s) => { s.loggedSets.pop() })
 }
 
 // Cross-lift supplemental sets are tracked separately from the linear loggedSets
