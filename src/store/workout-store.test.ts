@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { createRoot } from 'solid-js'
 import {
-  workout, startSession, logSet, editSet, moveToSet, deleteLastSet,
+  workout, startSession, addSet, logSet, editSet, moveToSet, deleteLastSet,
   logCrossSet, editCrossSet, deleteLastCrossSetFor,
   startRest, stopRest,
   addAccessory, logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory,
@@ -100,6 +100,53 @@ describe('deleteLastSet', () => {
     deleteLastSet()
     expect(workout.loggedSets).toHaveLength(0)
     expect(workout.currentSetIndex).toBe(0)
+  })
+})
+
+describe('added sets', () => {
+  const set = (type: import('../types/domain').Set['type']) =>
+    ({ sessionId: 42, type, setNumber: 1, weight: 100, reps: 5, isAmrap: false })
+
+  it('waits until it is logged, and again if it could not be saved', () => {
+    startSession(SESSION)
+    addSet('joker')
+    addSet('joker')
+    expect(workout.addedSets).toEqual(['joker'])
+
+    logSet(set('joker'), 'joker')
+    expect(workout.addedSets).toEqual([])
+
+    deleteLastSet('joker')
+    expect(workout.addedSets).toEqual(['joker'])
+    expect(workout.loggedSets).toHaveLength(0)
+  })
+
+  it('leaves the plan when it is undone', () => {
+    startSession(SESSION)
+    addSet('supplemental')
+    logSet(set('fsl'), 'supplemental')
+    deleteLastSet()
+    expect(workout.addedSets).toEqual([])
+  })
+
+  it('goes with the set a joker builds on, and with no other', () => {
+    startSession(SESSION)
+    logSet(set('main'))
+    logSet(set('warmup')) // one that was skipped, and taken back after the main sets
+    addSet('joker')
+    addSet('supplemental')
+
+    deleteLastSet()
+    expect(workout.addedSets).toEqual(['joker', 'supplemental'])
+    deleteLastSet()
+    expect(workout.addedSets).toEqual(['supplemental'])
+  })
+
+  it('is not handed on to the next session', () => {
+    startSession(SESSION)
+    addSet('joker')
+    startSession(SESSION)
+    expect(workout.addedSets).toEqual([])
   })
 })
 
@@ -448,15 +495,17 @@ describe('loadFromStorage', () => {
    * validated on read and never written. The skip would survive until the first
    * reload and then silently vanish, and the warmups would come back.
    */
-  it('writes skipped sets as well as reading them back', async () => {
+  it('writes skipped and added sets as well as reading them back', async () => {
     const store = await import('./workout-store')
     const dispose = createRoot(d => { store.setupWorkoutPersistence(); return d })
     try {
       store.skipSets([0, 1, 2])
+      store.addSet('joker')
       store.moveToSet(3)
       await new Promise(r => setTimeout(r, 0))
       const written = JSON.parse(localStorage.getItem('workout-store')!)
       expect(written.state.skippedSets).toEqual([0, 1, 2])
+      expect(written.state.addedSets).toEqual(['joker'])
     } finally {
       dispose()
     }
@@ -464,6 +513,7 @@ describe('loadFromStorage', () => {
     vi.resetModules()
     const restored = await import('./workout-store')
     expect(restored.workout.skippedSets).toEqual([0, 1, 2])
+    expect(restored.workout.addedSets).toEqual(['joker'])
     expect(restored.workout.currentSetIndex).toBe(3)
   })
 
@@ -473,6 +523,15 @@ describe('loadFromStorage', () => {
       vi.resetModules()
       const { workout: w } = await import('./workout-store')
       expect(w.skippedSets, JSON.stringify(skippedSets)).toEqual([])
+    }
+  })
+
+  it('drops a malformed added-set list rather than storing it', async () => {
+    for (const addedSets of ['joker', ['warmup'], ['joker', 1], null]) {
+      localStorage.setItem('workout-store', JSON.stringify({ v: 1, state: { addedSets } }))
+      vi.resetModules()
+      const { workout: w } = await import('./workout-store')
+      expect(w.addedSets, JSON.stringify(addedSets)).toEqual([])
     }
   })
 

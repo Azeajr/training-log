@@ -1,6 +1,7 @@
 import { createEffect, createSignal, createStore, flush } from 'solid-js'
 import type { Session, Set, AccessorySet } from '../types/domain'
 import type { AssistanceSlot } from '../lib/assistance'
+import type { AddedSet } from '../lib/workout-compose'
 
 export type RestType = 'normal' | 'fail'
 
@@ -41,6 +42,14 @@ interface WorkoutState {
    * bar and the early-finish prompt. Skipping is its own fact, so it says so.
    */
   skippedSets: number[]
+  /**
+   * Sets added to the plan and still to be logged, at most one of each kind.
+   *
+   * They used to be only in the list on screen, which is rebuilt from the logged sets.
+   * A cross-lift set, a warmup taken back or a look at another screen dropped them, and
+   * LOG went on to the set after.
+   */
+  addedSets: AddedSet[]
 }
 
 const STORAGE_KEY = 'workout-store'
@@ -60,6 +69,7 @@ const PERSISTED_KEYS = [
   'activeAccessories',
   'notes',
   'skippedSets',
+  'addedSets',
 ] as const satisfies readonly (keyof WorkoutState)[]
 
 const isPlainObject = (v: unknown): boolean =>
@@ -81,6 +91,7 @@ const PERSISTED_VALIDATORS: Record<(typeof PERSISTED_KEYS)[number], (v: unknown)
   activeAccessories: Array.isArray,
   notes: v => typeof v === 'string',
   skippedSets: v => Array.isArray(v) && v.every(i => Number.isInteger(i) && (i as number) >= 0),
+  addedSets: v => Array.isArray(v) && v.every(kind => kind === 'joker' || kind === 'supplemental'),
 }
 
 function loadFromStorage(): Partial<WorkoutState> {
@@ -115,6 +126,7 @@ const emptyState = (): WorkoutState => ({
   activeAccessories: [],
   notes: '',
   skippedSets: [],
+  addedSets: [],
 })
 
 const [workout, setWorkout] = createStore<WorkoutState>({
@@ -180,6 +192,7 @@ function serializeSnapshot(): string {
       // and never written — a skip would survive until the first reload and
       // then silently vanish. Same trap as `pendingSeed` in pt-store.
       skippedSets:       workout.skippedSets,
+      addedSets:         workout.addedSets,
     },
   })
 }
@@ -214,8 +227,21 @@ export function resumeSession(
   })
 }
 
-export function logSet(set: Set) {
-  mutate((s) => { s.loggedSets.push(set) })
+const addTo = (s: WorkoutState, kind: AddedSet) => {
+  if (!s.addedSets.includes(kind)) s.addedSets.push(kind)
+}
+
+/** Add a set to the plan. It waits there until it is logged. */
+export function addSet(kind: AddedSet) {
+  mutate((s) => { addTo(s, kind) })
+}
+
+/** Log a set. `added` says that it is the one that was added, so that no longer waits. */
+export function logSet(set: Set, added?: AddedSet) {
+  mutate((s) => {
+    s.loggedSets.push(set)
+    if (added) s.addedSets = s.addedSets.filter(kind => kind !== added)
+  })
 }
 
 export function editSet(index: number, updates: Partial<Set>) {
@@ -249,8 +275,18 @@ export function unskipSet(index: number) {
   })
 }
 
-export function deleteLastSet() {
-  mutate((s) => { s.loggedSets.pop() })
+/**
+ * Take back the set logged last. `added` says that it was an added one that could not be
+ * saved, so it waits again. An undo leaves it out, and the set leaves the plan.
+ *
+ * An added joker goes with the AMRAP or the joker it builds on.
+ */
+export function deleteLastSet(added?: AddedSet) {
+  mutate((s) => {
+    const last = s.loggedSets.pop()
+    if (last?.type === 'main' || last?.type === 'joker') s.addedSets = s.addedSets.filter(kind => kind !== 'joker')
+    if (added) addTo(s, added)
+  })
 }
 
 // Cross-lift supplemental sets are tracked separately from the linear loggedSets

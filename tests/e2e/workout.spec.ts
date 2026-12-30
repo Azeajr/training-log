@@ -207,6 +207,11 @@ test.describe('joker sets', () => {
     await logSet(page, 5)
     await page.getByRole('button', { name: '+ JOKER SET' }).click()
     await expect(page.getByRole('button', { name: '+ JOKER SET' })).not.toBeVisible()
+
+    // Still pending after a reload. It is in no table yet, only in the saved session.
+    await page.reload()
+    await expect(page.getByText('JOKER SETS')).toBeVisible()
+    await expect(page.getByRole('button', { name: '+ JOKER SET' })).not.toBeVisible()
   })
 
   test('joker button reappears after joker logged at minimum reps', async ({ page }) => {
