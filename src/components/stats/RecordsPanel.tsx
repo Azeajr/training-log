@@ -23,6 +23,28 @@ interface TmRow {
   sequence: number[]  // distinct-consecutive training maxes, oldest → newest
 }
 
+/**
+ * The training max as a row of bars, oldest to newest, the current one lit. The
+ * shortest still stands a fifth of the height: this shows the climb, and the
+ * numbers under it give the size.
+ */
+function TmSteps(props: { sequence: number[] }) {
+  const low = () => Math.min(...props.sequence)
+  const span = () => Math.max(...props.sequence) - low() || 1
+  return (
+    <div aria-hidden="true" class="flex items-end gap-0.5 h-10 mb-2">
+      <For each={props.sequence}>
+        {(weight, i) => (
+          <div
+            class={`flex-1 max-w-8 forced-color-adjust-none ${i() === props.sequence.length - 1 ? 'bg-accent' : 'bg-accent/30'}`}
+            style={{ height: `${20 + 80 * (weight - low()) / span()}%` }}
+          />
+        )}
+      </For>
+    </div>
+  )
+}
+
 interface Props {
   /** Limit to one lift. Omit for the whole active roster. */
   liftId?: number
@@ -117,7 +139,7 @@ export default function RecordsPanel(props: Props) {
     setTms(tmRows)
   }
 
-  const lb = () => <span class="text-xs text-muted ml-1 tracking-widest">LB</span>
+  const lb = () => <span class="text-xs font-normal text-muted ml-1 tracking-widest [text-shadow:none]">LB</span>
 
   const recordRows = () => (
     <table class={`w-full ${props.compact ? '' : 'mb-10'}`}>
@@ -129,12 +151,12 @@ export default function RecordsPanel(props: Props) {
         {r => (
           <tbody>
             <tr class="align-baseline">
-              <th scope="row" class={`text-left font-normal text-text uppercase tracking-wider break-words ${props.compact ? 'pt-1' : 'pt-2'}`}>{r.name}</th>
+              <th scope="row" class={`text-left font-normal text-text uppercase tracking-wider break-words ${props.compact ? 'pt-1' : 'pt-4'}`}>{r.name}</th>
               <Show
                 when={r.maxWeight !== null}
                 fallback={<td colspan={2} class="text-right text-faint text-xs tracking-widest">NO SETS YET</td>}
               >
-                <td class={`text-right whitespace-nowrap text-accent ${props.compact ? 'text-xl' : 'text-2xl'}`}>{r.maxWeight}{lb()}</td>
+                <td class={`text-right whitespace-nowrap text-accent font-semibold tracking-tight ${props.compact ? 'text-3xl lit' : 'text-4xl'}`}>{r.maxWeight}{lb()}</td>
                 <td class="text-muted text-sm w-24 text-right">×{r.maxWeightReps}</td>
               </Show>
             </tr>
@@ -195,6 +217,7 @@ export default function RecordsPanel(props: Props) {
                     </div>
                   }
                 >
+                  <TmSteps sequence={t.sequence} />
                   <ol class="text-muted text-xs tracking-wider pl-2 flex flex-wrap gap-x-2 gap-y-1">
                     <For each={t.sequence}>
                       {(w, i) => (

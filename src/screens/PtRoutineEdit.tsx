@@ -554,7 +554,7 @@ export default function PtRoutineEdit() {
           <Button
             onClick={() => void handleSave()}
             disabled={saving()}
-            class="flex-1 border border-accent text-accent px-4 py-3 text-xs tracking-widest uppercase disabled:opacity-40 disabled:cursor-not-allowed"
+            class="flex-1 action px-4 py-3 text-xs tracking-widest uppercase"
           >
             SAVE ROUTINE
           </Button>

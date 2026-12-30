@@ -197,6 +197,14 @@ export default function Workout() {
   const [activeRowEl, setActiveRowEl] = createSignal<HTMLDivElement>()
   createEffect(activeRowEl, el => reveal(el))
 
+  // Once more after a rest starts. That waits for the set to be saved, so by
+  // then the row above is already centered over a bar that is about to grow and
+  // cover LOG. `--bar-h` follows the bar a frame after it is laid out.
+  const revealAboveRest = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = untrack(activeRowEl)
+    if (el?.isConnected) reveal(el)
+  }))
+
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {
     const l = lift()
@@ -480,6 +488,7 @@ export default function Workout() {
     }
 
     startRest(restTypeAfterSet(reps, s.reps))
+    revealAboveRest()
   }
 
   const handleEdit = (setIndex: number, reps: number, weight: number, bandLoad?: BandLoad | null) =>
@@ -1087,7 +1096,7 @@ export default function Workout() {
               "tappable" everywhere else in the app; make it true here. */}
           <Button
             onClick={() => navigate('/today')}
-            class="border border-accent text-accent px-5 py-3 text-xs tracking-widest"
+            class="action px-5 py-3 text-xs tracking-widest"
           >
             GO TO TODAY
           </Button>

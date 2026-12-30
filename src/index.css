@@ -108,15 +108,108 @@ label,
   }
 }
 
+/* ── The instrument look ──────────────────────────────────────────────────────
+   Everything here is mixed from the theme's own tokens, so every theme gets it
+   and none needs a color of its own. docs/ui-rewrite.md says where each goes. */
+
+/* A readout panel: corner brackets and a faint tint of the accent. The tint is
+   held to 5% because `muted` and `warn` text stay readable on it in every theme
+   (settings-store.test.ts); `faint` does not, so inside a panel it is `muted`. */
+@utility panel {
+  --panel-tone: var(--color-accent);
+  --panel-arm: 0.875rem;
+  --color-faint: var(--color-muted);
+  border: 1px solid var(--color-border-dim);
+  background-color: color-mix(in oklab, var(--panel-tone) 5%, transparent);
+  background-image:
+    linear-gradient(var(--panel-tone) 0 0), linear-gradient(var(--panel-tone) 0 0),
+    linear-gradient(var(--panel-tone) 0 0), linear-gradient(var(--panel-tone) 0 0),
+    linear-gradient(var(--panel-tone) 0 0), linear-gradient(var(--panel-tone) 0 0),
+    linear-gradient(var(--panel-tone) 0 0), linear-gradient(var(--panel-tone) 0 0);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-size:
+    var(--panel-arm) 2px, 2px var(--panel-arm), var(--panel-arm) 2px, 2px var(--panel-arm),
+    var(--panel-arm) 2px, 2px var(--panel-arm), var(--panel-arm) 2px, 2px var(--panel-arm);
+}
+
+/* The one action a screen is for. Everything else stays an outline. */
+@utility action {
+  border: 1px solid var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+  box-shadow: 0 0 1.5rem -0.25rem light-dark(transparent, color-mix(in oklab, var(--color-accent) 45%, transparent));
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: transparent;
+    color: var(--color-accent);
+    box-shadow: none;
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+/* Lit digits on a dark theme; plain ones on a light theme, where a glow is a smudge. */
+@utility lit {
+  text-shadow: 0 0 1.25rem light-dark(transparent, color-mix(in oklab, currentColor 45%, transparent));
+}
+
+/* Cuts a meter's track into cells, one per unit: set --cells to how many. */
+@utility cells {
+  mask-image: repeating-linear-gradient(to right,
+    #000 0 calc(100% / var(--cells, 1) - 2px),
+    transparent 0 calc(100% / var(--cells, 1)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The set that just became the current one. */
+  @keyframes arrive {
+    from { opacity: 0; translate: 0 0.375rem; }
+  }
+
+  @keyframes draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes appear {
+    from { opacity: 0; }
+  }
+
+  .motion-arrive { animation: arrive 0.2s ease-out; }
+  .motion-draw { stroke-dasharray: 1; animation: draw 0.7s ease-out; }
+  .motion-appear { animation: appear 0.4s ease-out 0.3s backwards; }
+  [data-slot="meter-indicator"] { transition: width 0.25s ease-out; }
+}
+
 /* Forced colors drop backgrounds and box shadows, which is all that marks a
    chosen chip, tab or day besides its color. */
 @media (forced-colors: active) {
   [data-checked],
   [data-pressed],
-  [data-selected],
+  [data-selected]:not([role="tabpanel"]),
   a[data-active] {
     outline: 2px solid Highlight;
     outline-offset: -4px;
+  }
+
+  /* A drawing keeps its own colors, which were chosen for the theme's ground
+     and not the system's. */
+  svg {
+    --color-accent: CanvasText;
+    --color-warn: LinkText;
+    --color-muted: CanvasText;
+    --color-border: CanvasText;
+    --color-border-dim: GrayText;
+  }
+
+  /* Its fill is gone, so its border has to say it is the main one. */
+  .action {
+    border: 3px double ButtonText;
   }
 
   [data-slot="progress-indicator"],

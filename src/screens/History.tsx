@@ -4,7 +4,7 @@ import {
 } from '@ui-sdk/solid/calendar'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
-import { createSignal, createMemo, createEffect, onSettled, For, Show, untrack } from 'solid-js'
+import { createSignal, createMemo, createEffect, createUniqueId, onSettled, For, Show, untrack } from 'solid-js'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Session, Lift, Set as TrainingSet, AccessorySet } from '../types/domain'
@@ -115,8 +115,10 @@ function smoothPath(points: PlotPoint[]): string {
 }
 
 function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
-  const W = 400, H = 140
-  const PAD_LEFT = 34, PAD_RIGHT = 8, PAD_TOP = 10, PAD_BOTTOM = 22
+  // Close to a phone's width, so the labels draw near their nominal size.
+  const W = 360, H = 190
+  const PAD_LEFT = 30, PAD_RIGHT = 8, PAD_TOP = 22, PAD_BOTTOM = 24
+  const fillId = createUniqueId()
   const plotW = W - PAD_LEFT - PAD_RIGHT
   const plotH = H - PAD_TOP - PAD_BOTTOM
   const X_TICK_COUNT = 4
@@ -158,6 +160,13 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
     const ext = extendedPrimaryPts()
     const tail = ext.length > pts.length ? ` L ${ext[ext.length - 1].x.toFixed(1)},${ext[ext.length - 1].y.toFixed(1)}` : ''
     return smoothPath(pts) + tail
+  })
+  /** The ground under the training max, down to the axis. */
+  const areaPath = createMemo(() => {
+    const pts = extendedPrimaryPts()
+    if (!primaryPath() || pts.length < 2) return ''
+    const base = PAD_TOP + plotH
+    return `${primaryPath()} L ${pts[pts.length - 1].x.toFixed(1)},${base} L ${pts[0].x.toFixed(1)},${base} Z`
   })
   const secondaryPath = createMemo(() => secondaryPts().length >= 2 ? smoothPath(secondaryPts()) : '')
 
@@ -201,15 +210,21 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
 
   return (
     <>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary()} class="w-full h-40 select-none">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary()} class="w-full h-auto max-h-72 select-none">
+      <defs>
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--color-accent)" stop-opacity="0.3" />
+          <stop offset="1" stop-color="var(--color-accent)" stop-opacity="0" />
+        </linearGradient>
+      </defs>
       <line x1={PAD_LEFT} y1={PAD_TOP} x2={PAD_LEFT} y2={PAD_TOP + plotH} stroke="var(--color-border-dim)" stroke-width="0.5" />
       <line x1={PAD_LEFT} y1={PAD_TOP + plotH} x2={W - PAD_RIGHT} y2={PAD_TOP + plotH} stroke="var(--color-border-dim)" stroke-width="0.5" />
 
       <For each={yTicks()}>
         {w => (
           <>
-            <line x1={PAD_LEFT - 3} y1={yTickY(w)} x2={PAD_LEFT} y2={yTickY(w)} stroke="var(--color-border-dim)" stroke-width="0.5" />
-            <text x={PAD_LEFT - 5} y={yTickY(w) + 2.5} text-anchor="end" font-size="7" fill="var(--color-muted)">{Math.round(w)}</text>
+            <line x1={PAD_LEFT} y1={yTickY(w)} x2={W - PAD_RIGHT} y2={yTickY(w)} stroke="var(--color-border-dim)" stroke-width="0.75" stroke-dasharray="2 4" />
+            <text x={PAD_LEFT - 6} y={yTickY(w) + 3.5} text-anchor="end" font-size="10.5" fill="var(--color-muted)">{Math.round(w)}</text>
           </>
         )}
       </For>
@@ -220,18 +235,30 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
           return (
             <>
               <line x1={xTickX(t)} y1={PAD_TOP + plotH} x2={xTickX(t)} y2={PAD_TOP + plotH + 3} stroke="var(--color-border-dim)" stroke-width="0.5" />
-              <text x={xTickX(t)} y={H - 6} text-anchor={anchor()} font-size="7" fill="var(--color-muted)">{dateLabel(t)}</text>
+              <text x={xTickX(t)} y={H - 6} text-anchor={anchor()} font-size="10.5" fill="var(--color-muted)">{dateLabel(t)}</text>
             </>
           )
         }}
       </For>
 
       <Show when={primaryPath()}>
-        <path d={primaryPath()} fill="none" stroke="var(--color-accent)" stroke-width="1.5" />
+        <path d={areaPath()} fill={`url(#${fillId})`} class="motion-appear" />
+        <path d={primaryPath()} fill="none" stroke="var(--color-accent)" stroke-width="2" pathLength="1" class="motion-draw" />
       </Show>
       <Show when={secondaryPath()}>
-        <path d={secondaryPath()} fill="none" stroke="var(--color-warn)" stroke-width="1.5" stroke-dasharray="4 3" />
+        <path d={secondaryPath()} fill="none" stroke="var(--color-warn)" stroke-width="1.5" stroke-dasharray="4 3" class="motion-appear" />
       </Show>
+      {/* Where each line stands now. */}
+      <For each={[
+        { point: extendedPrimaryPts().at(-1), color: 'var(--color-accent)' },
+        { point: secondaryPts().at(-1), color: 'var(--color-warn)' },
+      ]} keyed={false}>
+        {end => (
+          <Show when={end().point}>
+            {p => <rect x={p().x - 3} y={p().y - 3} width="6" height="6" fill={end().color} class="motion-appear" />}
+          </Show>
+        )}
+      </For>
 
       <For each={primaryPts()}>
         {p => <circle cx={p.x} cy={p.y} r="6" fill="transparent" class="cursor-pointer" onClick={() => togglePoint(p, 'var(--color-accent)')} />}
@@ -242,15 +269,15 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
 
       <Show when={active()}>
         {a => {
-          const w = a().label.length * 3.7 + 6
+          const w = a().label.length * 6.1 + 10
           const tx = Math.min(Math.max(a().x, PAD_LEFT + w / 2), W - PAD_RIGHT - w / 2)
-          const ty = a().y < PAD_TOP + 16 ? a().y + 15 : a().y - 8
+          const ty = a().y < PAD_TOP + 8 ? a().y + 20 : a().y - 11
           return (
             <g pointer-events="none">
               <line x1={a().x} y1={PAD_TOP} x2={a().x} y2={PAD_TOP + plotH} stroke="var(--color-border)" stroke-width="0.5" stroke-dasharray="2 2" />
               <circle cx={a().x} cy={a().y} r="3" fill={a().color} />
-              <rect x={tx - w / 2} y={ty - 9} width={w} height="12" fill="var(--color-surface-high)" stroke="var(--color-border)" stroke-width="0.5" />
-              <text x={tx} y={ty} text-anchor="middle" font-size="6.5" fill={a().color}>{a().label}</text>
+              <rect x={tx - w / 2} y={ty - 12} width={w} height="17" fill="var(--color-surface-high)" stroke="var(--color-border)" stroke-width="0.5" />
+              <text x={tx} y={ty} text-anchor="middle" font-size="10" fill={a().color}>{a().label}</text>
             </g>
           )
         }}
@@ -308,28 +335,33 @@ function HistorySessionRow(props: {
 
   return (
     <Collapsible open={props.expanded} onOpenChange={() => props.onExpand(sid())} class="mb-1">
-      <CollapsibleTrigger class="w-full text-left border border-border px-3 py-2 min-h-11 text-sm flex items-center justify-between hover:border-muted">
+      <CollapsibleTrigger class={`w-full text-left border border-border px-3 py-2 min-h-11 text-sm grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 transition-colors hover:border-muted ${props.expanded ? 'bg-surface-high' : ''}`}>
         {/* Date carries the header weight (text-text semibold) and the week
             badge the accent, mirroring LiftHistoryModal's date header. The
             ▸/▾ fold glyph is the house fold/unfold idiom (see atlas below). */}
-        <span class="text-text font-semibold">
+        <span class="min-w-0">
+        <span class="block text-text font-semibold">
           <FoldGlyph expanded={props.expanded} class="text-muted font-normal mr-1" />
           {dateStr()}
-        </span>
-        <span class="text-text">
+        </span>{' '}
+        <span class="block pl-4 text-xs tracking-wide text-text-dim wrap-break-word">
           {props.row.liftName}
           <WeekBadge week={props.row.session.week} short />
           <Show when={gaps().length > 0}>
             <span class="text-danger ml-2"><span aria-hidden="true">!</span><span class="sr-only">, some sets failed to save</span></span>
           </Show>
         </span>
-        <span class="text-muted">
+        </span>{' '}
+        <span class="text-right">
           {/* A PR was previously a 5s toast and nothing else — the log kept no
               trace of the best moments in it. */}
           <Show when={props.isPr}>
-            <span class="text-warn mr-2 tracking-widest"><span aria-hidden="true">PR</span><span class="sr-only">personal record when logged,</span></span>
+            <span class="inline-block border border-warn text-warn text-xs font-semibold px-1 mr-2 tracking-widest"><span aria-hidden="true">PR</span><span class="sr-only">personal record when logged,</span></span>
           </Show>
-          {props.row.amrapWeight && props.row.amrapReps ? `${props.row.amrapWeight}×${props.row.amrapReps} ~ ${e1rm()}lb` : ''}
+          <Show when={props.row.amrapWeight && props.row.amrapReps}>
+            <span class="text-text">{props.row.amrapWeight}×{props.row.amrapReps}</span>{' '}
+            <span class="block text-xs text-muted">~ {e1rm()}lb</span>
+          </Show>
         </span>
       </CollapsibleTrigger>
       <CollapsiblePanel>
@@ -659,7 +691,7 @@ export default function History() {
   )
 
   return (
-    <div class="p-4 font-mono">
+    <div class="p-4 md:p-8 font-mono max-w-3xl mx-auto">
       {/* Manual: each view reads the database, so arrowing past one on the way
           to another must not open it. */}
       <Tabs value={mode()} onValueChange={m => { if (m) setMode(m) }} activation="manual">

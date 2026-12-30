@@ -28,7 +28,7 @@ export default function BottomBar(props: { children: JSX.Element }) {
   })
 
   return (
-    <div ref={el => { bar = el }} data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 bg-bg border-t-2 border-border">
+    <div ref={el => { bar = el }} data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 bg-bg border-t border-border">
       <div class="max-w-3xl mx-auto px-4">{props.children}</div>
     </div>
   )

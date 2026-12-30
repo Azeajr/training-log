@@ -202,6 +202,15 @@ describe.each(Object.entries(THEMES))('%s is readable', (_, { vars }) => {
   it.each(['text', 'text-dim', 'muted', 'faint', 'accent', 'warn', 'danger', 'info'] as const)('%s text', tone => {
     for (const ground of on) expect(contrast(vars[`--color-${tone}`], vars[ground])).toBeGreaterThanOrEqual(4.5)
   })
+  // The `panel` utility in index.css: 5% of the accent over the page. `faint` is
+  // not in the list because the panel swaps it for `muted`.
+  it.each(['text', 'text-dim', 'muted', 'accent', 'warn'] as const)('%s text on a panel', tone => {
+    const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+    const accent = channels(vars['--color-accent'])
+    const tinted = '#' + channels(vars['--color-bg'])
+      .map((c, i) => Math.round(c + (accent[i] - c) * 0.05).toString(16).padStart(2, '0')).join('')
+    expect(contrast(vars[`--color-${tone}`], tinted)).toBeGreaterThanOrEqual(4.5)
+  })
   it('text on the accent, and control borders', () => {
     expect(contrast(vars['--color-on-accent'], vars['--color-accent'])).toBeGreaterThanOrEqual(4.5)
     for (const ground of on) expect(contrast(vars['--color-border'], vars[ground])).toBeGreaterThanOrEqual(3)

@@ -48,7 +48,7 @@ export default function SessionBar(props: Props) {
   const logged = () => props.segments.reduce((sum, s) => sum + Math.min(s.done, s.total), 0)
 
   return (
-    <div class="pb-2">
+    <div class="pt-2 pb-2">
       <Meter
         class="mb-2"
         aria-label="Session progress"
@@ -56,7 +56,8 @@ export default function SessionBar(props: Props) {
         max={Math.max(1, planned())}
         getValueLabel={() => `${logged()} of ${planned()} sets logged`}
       >
-        <MeterTrack class="block h-0.5 bg-border-dim">
+        {/* A cell per set, so what is left can be counted at a glance. */}
+        <MeterTrack class="cells block h-1.5 bg-border-dim" style={{ '--cells': Math.max(1, planned()) }}>
           <MeterIndicator class="block h-full bg-accent" />
         </MeterTrack>
       </Meter>
@@ -107,7 +108,7 @@ export default function SessionBar(props: Props) {
           <Button
             onClick={props.onComplete}
             disabled={props.disabled}
-            class="border border-accent text-accent px-5 py-3 font-mono text-xs tracking-widest disabled:opacity-40"
+            class="action px-5 py-3 font-mono text-xs tracking-widest"
           >
             COMPLETE SESSION
           </Button>

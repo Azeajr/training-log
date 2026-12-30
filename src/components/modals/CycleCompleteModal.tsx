@@ -81,7 +81,7 @@ export default function CycleCompleteModal(props: Props) {
                 <Button
                   onClick={() => { void guard(props.onDismiss)() }}
                   disabled={busy()}
-                  class="w-full border border-accent text-accent py-3 text-xs tracking-widest font-mono mb-2 disabled:opacity-40"
+                  class="w-full action py-3 text-xs tracking-widest font-mono mb-2"
                 >
                   CONTINUE
                 </Button>

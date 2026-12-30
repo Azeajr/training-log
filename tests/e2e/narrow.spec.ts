@@ -123,6 +123,27 @@ test('screens scroll inside main, never the document, and open at the top', asyn
   expect(await scroll()).toEqual({ doc: 0, room: 0, main: 0 })
 })
 
+// The rest starts once the set is saved, after the next row was centered, and
+// the bar it adds covered that row's LOG.
+test('the next set can be logged without scrolling while a rest runs', async ({ page }) => {
+  await completeSetupWizard(page)
+  await startWorkout(page)
+  await logSet(page, 5)
+  await expect(page.getByRole('button', { name: 'SKIP REST' })).toBeVisible()
+  await expect.poll(async () => {
+    const log = await page.getByRole('button', { name: 'LOG', exact: true }).first().boundingBox()
+    const bar = await page.locator('[data-layout-anchor="session-bar"]').boundingBox()
+    return log && bar ? log.y >= 0 && log.y + log.height <= bar.y : false
+  }).toBe(true)
+})
+
+test('START WORKOUT is on the first screen of Today', async ({ page }) => {
+  await completeSetupWizard(page)
+  const start = await box(page.getByRole('button', { name: 'START WORKOUT' }))
+  const nav = await box(page.locator('[data-layout-anchor="bottom-nav"]'))
+  expect(start.y + start.height).toBeLessThanOrEqual(nav.y)
+})
+
 test('a message during a rest stays clear of the bottom bar', async ({ page }) => {
   await completeSetupWizard(page)
   await startWorkout(page)

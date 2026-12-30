@@ -161,6 +161,14 @@ export default defineHarness({
       covers: [{ file: 'tests/e2e/narrow.spec.ts', test: 'long lift names keep workout headers whole on a 375px phone' }],
     },
     {
+      id: 'main-action-in-view',
+      title: 'START WORKOUT, and LOG during a rest, are on screen without scrolling',
+      covers: [
+        { file: 'tests/e2e/narrow.spec.ts', test: 'START WORKOUT is on the first screen of Today' },
+        { file: 'tests/e2e/narrow.spec.ts', test: 'the next set can be logged without scrolling while a rest runs' },
+      ],
+    },
+    {
       id: 'offline-install',
       title: 'The shipped build installs, persists and reloads offline',
       covers: [

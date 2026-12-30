@@ -323,7 +323,7 @@ export default function LiftSetupModal(props: Props) {
           <Button
             onClick={() => void handleCommit()}
             disabled={saving()}
-            class="flex-1 border border-accent text-accent py-3 text-xs tracking-widest font-mono disabled:opacity-40"
+            class="flex-1 action py-3 text-xs tracking-widest font-mono"
           >
             {saving() ? 'SAVING…' : 'DONE'}
           </Button>

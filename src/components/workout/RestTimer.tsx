@@ -214,25 +214,23 @@ export default function RestTimer() {
       {/* A row inside `BottomBar`, not a bar of its own. It used to draw the
           whole strip and so replaced the session bar underneath it, taking
           FINISH and section navigation off screen for the length of a rest. */}
-      <div class="py-3">
-        <div class="flex items-end justify-between gap-4">
-          <div class="min-w-0">
-            {/* The countdown targets the first completed-set bell or the
-                single failed-set bell; the label makes that distinction. */}
-            <div class="text-muted text-xs uppercase tracking-widest mb-1">
-              {REST_TYPE_LABEL[workout.restType]}
-            </div>
-            <div class="flex items-baseline gap-2">
-              <div
-                class={`font-mono text-4xl leading-none ${overrun() ? 'text-danger' : 'text-warn'}`}
-                data-testid="rest-timer-display"
-              >
-                {overrun() ? `+${formatDuration(-remaining())}` : formatDuration(remaining())}
-              </div>
-              <div class="text-faint text-xs tracking-widest whitespace-nowrap">
-                {overrun() ? 'OVER' : `LEFT OF ${formatDuration(target())}`}
-              </div>
-            </div>
+      <div class="pt-2.5 pb-1">
+        <div class="flex items-baseline justify-between gap-4 mb-1 text-xs tracking-widest">
+          {/* The countdown targets the first completed-set bell or the
+              single failed-set bell; the label makes that distinction. */}
+          <div class="text-muted uppercase min-w-0">
+            {REST_TYPE_LABEL[workout.restType]}
+          </div>
+          <div class="text-faint whitespace-nowrap">
+            {overrun() ? 'OVER' : `LEFT OF ${formatDuration(target())}`}
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div
+            class={`font-mono text-5xl leading-none font-semibold tracking-tighter lit ${overrun() ? 'text-danger' : 'text-warn'}`}
+            data-testid="rest-timer-display"
+          >
+            {overrun() ? `+${formatDuration(-remaining())}` : formatDuration(remaining())}
           </div>
           <div class="flex gap-2 shrink-0">
             <Button
@@ -261,9 +259,9 @@ export default function RestTimer() {
           value={Math.min(elapsed(), target())}
           max={Math.max(1, target())}
           getValueLabel={() => overrun() ? `${formatDuration(-remaining())} over` : `${formatDuration(remaining())} left of ${formatDuration(target())}`}
-          class="mt-3"
+          class="mt-2"
         >
-          <ProgressTrack data-layout-volatile class="block h-0.5 bg-border-dim">
+          <ProgressTrack data-layout-volatile class="cells block h-1.5 bg-border-dim [--cells:30]">
             <ProgressIndicator class={`block h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`} />
           </ProgressTrack>
         </Progress>

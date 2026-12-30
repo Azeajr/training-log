@@ -60,7 +60,7 @@ export default function AccessoryTmModal(props: Props) {
             void guard(() => props.onAccept(props.recommendations.filter(r => isPicked(r.exerciseId))))()
           }}
           disabled={picked().length === 0 || busy()}
-          class="w-full border border-accent text-accent py-3 text-xs tracking-widest font-mono mb-2 disabled:opacity-40"
+          class="w-full action py-3 text-xs tracking-widest font-mono mb-2"
         >
           UPDATE {picked().length === 1 ? 'TM' : `${picked().length} TMS`}
         </Button>

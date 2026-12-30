@@ -116,11 +116,30 @@ export default function SetRow(props: Props) {
     setEditWeight(props.loggedWeight ?? props.set.weight)
   }
 
+  const activeReadout = () => (
+    <SetReadout
+      size="lg"
+      weight={weight()}
+      value={`${reps()}${isAmrap() ? '+' : ''}`}
+      weightTestId="active-weight"
+      badges={
+        <>
+          <Show when={isAmrap()}>
+            <span class="text-warn text-xs tracking-widest">AMRAP</span>
+          </Show>
+          <Show when={props.set.type === 'joker'}>
+            <span class="text-warn text-xs tracking-widest">JOKER</span>
+          </Show>
+        </>
+      }
+    />
+  )
+
   return (
     <Switch>
       {/* Skipped — a row that says so, and the way back to it. */}
       <Match when={props.isSkipped && !props.isCompleted}>
-        <div class="flex items-center gap-3 py-3 pl-3 border-l-4 border-transparent">
+        <div class="flex items-center gap-3 py-2 pl-3 border-l-2 border-border-dim">
           <SetReadout
             weight={props.set.weight}
             value={`${props.set.reps}`}
@@ -141,37 +160,22 @@ export default function SetRow(props: Props) {
 
       {/* Active set — input form */}
       <Match when={!props.isCompleted && props.isActive}>
-        <div ref={props.activeRef} class="border-l-4 border-accent pl-3 py-3 mb-1">
-          <SetReadout
-            size="lg"
-            weight={weight()}
-            value={`${reps()}${isAmrap() ? '+' : ''}`}
-            weightTestId="active-weight"
-            badges={
-              <>
-                <Show when={isAmrap()}>
-                  <span class="text-warn text-xs tracking-widest">AMRAP</span>
-                </Show>
-                <Show when={props.set.type === 'joker'}>
-                  <span class="text-warn text-xs tracking-widest">JOKER</span>
-                </Show>
-              </>
-            }
-          />
-          <Show when={props.loading && !props.bandProfile}>
-            <PlateDisplay weight={weight()} loading={props.loading!} />
+        <div ref={props.activeRef} class="panel p-3 my-2 motion-arrive">
+          <Show when={props.bandProfile ? null : props.loading} fallback={activeReadout()}>
+            {loading => <PlateDisplay weight={weight()} loading={loading()} beside={activeReadout()} />}
           </Show>
           <Show when={isAmrap() && props.amrapTargets && props.amrapTargets.length > 0}>
             <AmrapTargets targets={props.amrapTargets!} onPick={setReps} />
           </Show>
           <SetLogControls
+            primary={!!props.activeRef}
             weight={weight()}
             weightControls={bandLoad() ? <BandLoadControls target={props.set.weight} profile={props.bandProfile} value={bandLoad()!} onChange={changeBandLoad} onSuggest={suggest} loading={props.loading ?? undefined} /> : undefined}
             onWeightChange={v => { setOwnWeight(v); props.onWeightChange?.(v) }}
             onLog={() => { props.onLog(reps(), weight(), bandLoad()); setReps(props.set.reps); setOwnWeight(null); setBandTouched(false) }}
           >
             <FieldRow label="reps">
-              <Stepper value={reps()} onChange={setReps} step={1} min={0} label="reps" fieldLabel="reps" emphasized={isAmrap()} />
+              <Stepper value={reps()} onChange={setReps} step={1} min={0} label="reps" fieldLabel="reps" emphasized={isAmrap()} fill />
             </FieldRow>
           </SetLogControls>
         </div>
@@ -183,7 +187,7 @@ export default function SetRow(props: Props) {
           weight={props.set.weight}
           value={`${props.set.reps}${isAmrap() ? '+' : ''}`}
           alignWeight
-          class="py-2.5 pl-3 border-l-4 border-transparent"
+          class="py-2 pl-3 border-l-2 border-border-dim"
           badges={
             <>
               <Show when={isAmrap()}>
@@ -204,7 +208,7 @@ export default function SetRow(props: Props) {
 
       {/* Completed — inline edit form */}
       <Match when={editing()}>
-        <div class="flex items-center gap-3 py-3 pl-3 border-l-4 border-accent flex-wrap">
+        <div class="flex items-center gap-3 py-3 pl-3 border-l-2 border-accent flex-wrap">
           <Show when={editBandLoad()} fallback={<Stepper value={editWeight()} onChange={setEditWeight} step={2.5} min={0} label="edit-weight" fieldLabel="weight" />}>
             {/* The set carries its own prescription, so the edit row can name
                 it — unlike history, which only has today's. */}
@@ -237,13 +241,14 @@ export default function SetRow(props: Props) {
           value={`${props.loggedReps ?? ''}`}
           alignWeight
           onClick={startEdit}
-          class="py-3 pl-3 border-l-4 border-transparent"
+          tone="text-text-dim"
+          class="py-1 pl-3 border-l-2 border-accent"
           badges={
             <>
               <Show when={isAmrap()}>
                 <span class="text-xs tracking-widest">AMRAP</span>
               </Show>
-              <span class="text-accent text-xs tracking-widest">done</span>
+              <span class="text-accent text-xs tracking-widest"><span aria-hidden="true">✓ </span><span>done</span></span>
             </>
           }
           trailing={
