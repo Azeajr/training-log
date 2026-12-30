@@ -17,13 +17,14 @@ export interface PrecacheEntry {
 /**
  * The URLs to precache, with duplicates removed.
  *
- * `cache.addAll()` rejects outright with `InvalidStateError` when its request
- * list contains the same URL twice, and the injected manifest can contain
- * duplicates through no fault of its own: vite-plugin-pwa adds the web app
- * manifest's icons to the precache list, so an icon that ALSO matches
- * `globPatterns` is listed once from each source.
+ * The injected manifest can contain duplicates through no fault of its own:
+ * vite-plugin-pwa adds the web app manifest's icons to the precache list, so an
+ * icon that ALSO matches `globPatterns` is listed once from each source, and
+ * the install would download it twice.
  *
- * The cost of not handling it is out of all proportion to the cause. Adding
+ * It has cost far more than that. `cache.addAll()`, which did the storing until
+ * `isFromThisDeploy` had to look at each file first, rejects outright with
+ * `InvalidStateError` when its request list contains the same URL twice. Adding
  * `svg` to `globPatterns` so favicon.svg would be available offline (F72) put
  * three icons in the list twice, `addAll` rejected, and the service worker
  * failed to install — so no page was controlled, the offline shell stopped
@@ -70,4 +71,30 @@ export const precacheVersion = (entries: readonly PrecacheEntry[]): string => {
     hash = Math.imul(hash, 0x01000193)
   }
   return (hash >>> 0).toString(36)
+}
+
+/**
+ * Whether the host answered `path` with this deploy's file.
+ *
+ * A deploy does not reach all of Cloudflare's servers at once. One that is
+ * still on the previous deploy answers a script it has never heard of with that
+ * deploy's home page and status 200, and `/index.html` with the same page.
+ * Measured on 2026-12-30: 5 of 43 new scripts, up to a minute after the upload.
+ * Only the status used to be checked, so an update that landed in that minute
+ * stored them, and what is stored is never fetched again: every screen that
+ * needed the script stayed on Loading… through reloads and relaunches, until
+ * the next deploy.
+ *
+ * A file under its hashed name is either that file or a home page, so for
+ * everything but the shell the type settles it. The shell is HTML either way.
+ * What gives an old one away is that it loads scripts this deploy has not got.
+ */
+export const isFromThisDeploy = async (
+  path: string,
+  response: Response,
+  precachePaths: readonly string[],
+): Promise<boolean> => {
+  if (path !== '/index.html') return !response.headers.get('content-type')?.includes('text/html')
+  const assets = (await response.clone().text()).match(/\/assets\/[\w.-]+/g) ?? []
+  return assets.length > 0 && assets.every(asset => precachePaths.includes(asset))
 }

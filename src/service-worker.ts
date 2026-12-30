@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import { createNotifyTimers } from './lib/notify-timers'
-import { dedupePrecacheUrls, precacheVersion, toPrecachePaths, type PrecacheEntry } from './lib/precache'
+import {
+  dedupePrecacheUrls, isFromThisDeploy, precacheVersion, toPrecachePaths, type PrecacheEntry,
+} from './lib/precache'
 // Custom SW for rest-timer notifications. vite-plugin-pwa runs injectManifest:
 // it rewrites `sw.__WB_MANIFEST` into the precache list built from globPatterns
 // in vite.config.ts. Precaching + wasm caching are handled inline via the native
@@ -30,18 +32,31 @@ import { dedupePrecacheUrls, precacheVersion, toPrecachePaths, type PrecacheEntr
 const sw = (self as any) as ServiceWorkerGlobalScope
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const PRECACHE_MANIFEST = ((self as any).__WB_MANIFEST ?? []) as PrecacheEntry[]
-// Deduplicated: `cache.addAll()` rejects with InvalidStateError on a repeated
-// URL, and the injected manifest can repeat one — see lib/precache.ts for what
-// that cost when it happened.
+// Deduplicated: the injected manifest can repeat a URL — see lib/precache.ts for
+// what that cost when it happened.
 const PRECACHE_URLS = dedupePrecacheUrls(PRECACHE_MANIFEST)
 // Per deploy (lib/precache.ts says what the constant `precache-v1` cost).
 const CACHE_NAME = `precache-${precacheVersion(PRECACHE_MANIFEST)}`
 
 const PRECACHE_PATHS = toPrecachePaths(PRECACHE_URLS)
 
+// Not `cache.addAll()`: it stores anything with a good status, and a good status
+// does not mean the right file (isFromThisDeploy). One wrong file fails the
+// install. The deploy in use then stays in use, and the next update check
+// (lib/sw-update.ts) tries again.
+const precache = async (cache: Cache, path: string) => {
+  const response = await fetch(path)
+  if (!response.ok || !(await isFromThisDeploy(path, response, PRECACHE_PATHS))) {
+    throw new Error(`${path} is not this deploy's file (status ${response.status})`)
+  }
+  await cache.put(path, response)
+}
+
 sw.addEventListener('install', (event: ExtendableEvent) => {
   if (!PRECACHE_URLS.length) return
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)))
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE_PATHS.map((path) => precache(cache, path)))),
+  )
 })
 
 sw.addEventListener('activate', (event: ExtendableEvent) => {
@@ -110,7 +125,9 @@ sw.addEventListener('fetch', (event: FetchEvent) => {
       // Only a good response is stored. `fetch` rejects only on a network
       // failure, so a 502 or a host's error page resolves here, and this branch
       // is cache-first: anything stored is never re-fetched (hardening leg G).
-      if (response.ok && response.type === 'basic') await cache.put(event.request, response.clone())
+      if (response.ok && response.type === 'basic' && await isFromThisDeploy(path, response, PRECACHE_PATHS)) {
+        await cache.put(event.request, response.clone())
+      }
       return response
     }),
   )

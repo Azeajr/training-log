@@ -194,6 +194,22 @@ signal by hand. Vitest hides `STRICT_READ_UNTRACKED` warnings; the browser conso
 
 ---
 
+### 15. For a minute after a deploy, some servers are still on the last one
+
+**Symptom**: After an update, one phone shows Loading… on most screens, through reloads and relaunches,
+until the next deploy. The live files are all correct. Or a comparison of the live files with the build,
+made right after a deploy, finds wrong ones.
+**Check**: Is a script in the phone's `precache-` cache stored as `text/html`? Cloudflare Pages moves its
+servers to a new deploy one by one (2026-12-30: up to a minute after the upload). One that has not moved
+answers a script it has never heard of with the previous home page and status 200, and `/index.html` with
+the same page. `cache.addAll()` only looks at the status, and what it stored was never fetched again.
+**Fix**: Nothing is stored before `isFromThisDeploy` (`src/lib/precache.ts`) has looked at it. One wrong
+file fails the install: the version in use stays, and the next update check tries again. Never tell anyone
+to clear site data to get unstuck, which deletes the training log; ship a deploy. Guarded by hardening legs G
+and L.
+
+---
+
 **Update when**: a bug took >1h, could cause data loss, or recurred across sessions.
 
-**Last Updated**: 2026-12-23
+**Last Updated**: 2026-12-30
