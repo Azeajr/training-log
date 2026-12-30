@@ -10,7 +10,8 @@ interface Props {
   // Pre-formatted value: reps ("5"), AMRAP ("5+"), time ("30s"), distance
   // ("100ft"), or "" to omit the "× value" entirely.
   value: string
-  size?: 'lg' | 'sm'
+  /** xl: a screen's headline set. lg: the set being logged. sm: a row in a list. */
+  size?: 'xl' | 'lg' | 'sm'
   leading?: JSX.Element // e.g. "Set 1:"
   badges?: JSX.Element // AMRAP / JOKER tags — tone owned by the caller
   trailing?: JSX.Element // e1RM, "done", undo — pushed right with ml-auto by caller
@@ -29,7 +30,8 @@ interface Props {
 // absorb the per-state differences. Weight and "lb" stay adjacent in the text
 // (margin is CSS-only) so substring assertions like "135lb" keep working.
 export default function SetReadout(props: Props) {
-  const lg = () => props.size === 'lg'
+  const xl = () => props.size === 'xl'
+  const lg = () => props.size === 'lg' || xl()
   const hover = () => (props.onClick ? 'hover:text-text-dim' : '')
   const rowClass = () =>
     `flex flex-wrap gap-3 ${lg() ? 'items-baseline' : 'items-center text-sm'} ${props.tone ?? (lg() ? 'text-text' : 'text-muted')} ${props.class ?? ''}`
@@ -44,13 +46,13 @@ export default function SetReadout(props: Props) {
       <Show when={props.weight != null}>
         <span
           data-testid={props.weightTestId}
-          class={`font-mono ${lg() ? 'text-2xl text-text' : ''} ${props.alignWeight ? 'w-16 text-right' : ''} ${hover()}`}
+          class={`font-mono ${xl() ? 'text-6xl leading-none font-semibold tracking-tighter text-text lit' : lg() ? 'text-4xl leading-none font-semibold tracking-tight text-text' : ''} ${props.alignWeight ? 'w-16 text-right' : ''} ${hover()}`}
         >
-          {props.weight}<span class={lg() ? 'text-base ml-1' : ''}>lb</span>
+          {props.weight}<span class={lg() ? 'text-base font-normal tracking-normal text-muted ml-1' : ''}>lb</span>
         </span>
       </Show>
       <Show when={props.value !== ''}>
-        <span class={`${lg() ? 'text-xl text-text' : ''} ${hover()}`}>× {props.value}</span>
+        <span class={`${xl() ? 'text-3xl text-text' : lg() ? 'text-2xl text-text' : ''} ${hover()}`}>× {props.value}</span>
       </Show>
       <Show when={props.bandLoad}>
         <span class="text-faint text-xs">{bandsLabel(props.bandLoad!.bands) || 'Unassisted'} · raw {props.bandLoad!.rawLoad}lb · +{props.bandLoad!.addedWeight}lb</span>

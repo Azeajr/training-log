@@ -3,9 +3,10 @@ import { workout } from '../../store/workout-store'
 
 // The router marks the tab whose path the location is at or under with
 // `data-active`; there is no link component to hand the two states to.
-const TAB = 'flex-1 inline-flex items-center justify-center text-xs tracking-wider transition-colors '
+const TAB = 'flex-1 inline-flex items-center justify-center text-[min(0.75rem,4vw)] tracking-wider transition-colors '
   + 'not-data-active:text-muted not-data-active:hover:text-text '
-  + 'data-active:text-accent data-active:border-t-2 data-active:border-accent data-active:-mt-px'
+  + 'data-active:text-accent data-active:font-semibold data-active:border-t-2 data-active:border-accent data-active:-mt-px '
+  + 'data-active:bg-linear-to-b data-active:from-accent/12 data-active:to-transparent'
 
 export default function BottomNav() {
   return (

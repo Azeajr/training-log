@@ -571,7 +571,7 @@ export default function HistoryEdit() {
           <Button
             onClick={handleSave}
             disabled={isSaving()}
-            class="w-full border border-accent text-accent py-4 font-mono text-sm tracking-widest disabled:opacity-50"
+            class="w-full action py-4 font-mono text-sm tracking-widest"
           >
             {isSaving() ? 'SAVING...' : 'SAVE CHANGES'}
           </Button>

@@ -268,6 +268,9 @@ export function applyTheme(key: string) {
     document.documentElement.style.setProperty(prop, value)
   }
   document.documentElement.style.colorScheme = theme.colorScheme
+  // Light on a dark ground, a smudge on a light one. Not `light-dark()` in the CSS: the build
+  // rewrites that into variables which only a `color-scheme` written in the CSS would set.
+  document.documentElement.style.setProperty('--glow', theme.colorScheme === 'dark' ? '45%' : '0%')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.vars['--color-bg'])
 }
 

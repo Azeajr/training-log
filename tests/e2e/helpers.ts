@@ -55,6 +55,28 @@ export async function logSet(page: Page, reps: number) {
   await expect(page.getByRole('button', { name: 'SKIP REST' })).toBeVisible()
 }
 
+/**
+ * How far the next set's LOG clears the rest bar; negative if any of it is hidden.
+ *
+ * Read once the page has stopped moving. LOG passes through plain sight on its way
+ * to wherever it ends up, so a check that settles for the first good frame passes
+ * on a page that goes on to cover it.
+ */
+export async function roomUnderLog(page: Page) {
+  await expect(page.getByRole('button', { name: 'SKIP REST' })).toBeVisible()
+  const log = page.getByRole('button', { name: 'LOG', exact: true }).first()
+  const bar = page.locator('[data-layout-anchor="session-bar"]')
+  let room = NaN
+  await expect.poll(async () => {
+    const [l, b] = [await log.boundingBox(), await bar.boundingBox()]
+    if (!l || !b) return false
+    const before = room
+    room = Math.min(l.y, b.y - (l.y + l.height))
+    return room === before
+  }, { intervals: [300], message: 'the page stops moving' }).toBe(true)
+  return room
+}
+
 export async function getWorkoutState(page: Page) {
   return page.evaluate(() => {
     const stored = localStorage.getItem('workout-store')

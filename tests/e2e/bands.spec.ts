@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Page } from 'playwright/test'
-import { completeSetupWizard, startWorkout, getWorkoutState } from './helpers'
+import { completeSetupWizard, startWorkout, getWorkoutState, roomUnderLog } from './helpers'
 
 // Swap to exactly these bands, with nothing on the belt: the suggestion a set
 // opens on may carry plates, and a swap keeps them.
@@ -21,9 +21,9 @@ const fitsWidth = (page: Page) => page.evaluate(() => {
 })
 
 test('main-lift bands survive reload and raw-load recalibration on mobile', async ({ page }) => {
-  // An iPhone 13 mini, the narrowest phone this is used on: five chips have to
-  // wrap inside it rather than push the page sideways.
-  await page.setViewportSize({ width: 375, height: 812 })
+  // An iPhone 13 mini under Safari's bars, the narrowest phone this is used on:
+  // five chips have to wrap inside it rather than push the page sideways.
+  await page.setViewportSize({ width: 375, height: 629 })
   await completeSetupWizard(page)
   await page.goto('/settings')
   await page.getByRole('button', { name: 'rename OHP', exact: true }).click()
@@ -64,6 +64,9 @@ test('main-lift bands survive reload and raw-load recalibration on mobile', asyn
   ])
   // Rest starts after the SQLite write succeeds; wait before testing reload.
   await expect(page.getByRole('button', { name: 'SKIP REST', exact: true })).toBeVisible()
+  // A set with a band picker is taller than the room a rest leaves. Centered, it
+  // had its LOG under the bar.
+  expect(await roomUnderLog(page), 'room under LOG').toBeGreaterThanOrEqual(0)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }).click()

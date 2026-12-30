@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Locator, Page } from 'playwright/test'
-import { advanceToAmrap, completeSetupWizard, logSet, startWorkout } from './helpers'
+import { advanceToAmrap, completeSetupWizard, logSet, roomUnderLog, startWorkout } from './helpers'
 
 // An iPhone 13 mini, the narrowest phone this is used on. Layout is the one
 // thing jsdom cannot check, so these read real boxes from a real build.
@@ -121,6 +121,48 @@ test('screens scroll inside main, never the document, and open at the top', asyn
   await page.getByRole('link', { name: 'SETTINGS' }).click()
   await expect(page.getByRole('button', { name: 'Start recording' })).toBeAttached()
   expect(await scroll()).toEqual({ doc: 0, room: 0, main: 0 })
+})
+
+// The rest starts once the set is saved, after the next row was put in place, and
+// the bar it adds covered that row's LOG. The smallest phone has the least to spare.
+test('the next set can be logged without scrolling while a rest runs', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await completeSetupWizard(page)
+  await startWorkout(page)
+  await logSet(page, 5)
+  expect(await roomUnderLog(page)).toBeGreaterThanOrEqual(0)
+})
+
+// Two things could make it: a line for what the bell says, and "+0:01" being a digit
+// wider than "0:01", which wraps the buttons. Either puts the bar over LOG at the
+// moment the next set is due.
+test('the rest bar grows no taller when a bell rings', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await completeSetupWizard(page)
+  await startWorkout(page)
+  await logSet(page, 5)
+  const bar = page.locator('[data-layout-anchor="session-bar"]')
+  const resting = await box(bar)
+
+  // The first bell is 90 seconds in. Come back 88 seconds later.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('workout-store')!)
+    saved.state.restStartedAt -= 88_000
+    localStorage.setItem('workout-store', JSON.stringify(saved))
+  })
+  await page.reload()
+  await expect(bar.getByText('FIRST BELL — GO IF READY')).toBeVisible()
+  await expect(page.getByTestId('rest-timer-display')).toHaveText(/^\+/)
+  expect((await box(bar)).height).toBeLessThanOrEqual(resting.height)
+})
+
+// Safari's own bars leave 629px of this phone's 812.
+test('START WORKOUT is on the first screen of Today', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 629 })
+  await completeSetupWizard(page)
+  const start = await box(page.getByRole('button', { name: 'START WORKOUT' }))
+  const nav = await box(page.locator('[data-layout-anchor="bottom-nav"]'))
+  expect(start.y + start.height).toBeLessThanOrEqual(nav.y)
 })
 
 test('a message during a rest stays clear of the bottom bar', async ({ page }) => {

@@ -112,6 +112,20 @@ describe('History — estimated 1RM chart', () => {
     await waitFor(() => expect(screen.getByText('- - est. 1RM')).toBeInTheDocument())
   })
 
+  it('marks where a line ends, and nothing for a lone reading with no line', async () => {
+    const liftId = await seedLift()
+    await seedTm(liftId, 200, 3_000_000)
+    const cycleId = await db.cycles.add({ number: 1, startDate: new Date(), endDate: null })
+    await seedSession(liftId, cycleId, 2_000_000, { weight: 185, reps: 5 })
+    await seedSession(liftId, cycleId, 1_000_000, { weight: 190, reps: 6 })
+
+    renderHistory()
+
+    const chart = await screen.findByRole('img', { name: /estimated 1RM/ })
+    const marks = [...chart.querySelectorAll('rect')].map(mark => mark.getAttribute('fill'))
+    expect(marks).toEqual(['var(--color-warn)'])
+  })
+
   it('hides TM legend when lift has fewer than 2 training maxes', async () => {
     const liftId = await seedLift()
     await seedTm(liftId, 200, 1_000_000)

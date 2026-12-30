@@ -1,0 +1,68 @@
+# The look, and why each screen is laid out as it is
+
+Training Log looks like an instrument: monospace, square corners, one-pixel outlines,
+`--- LABEL ---` rules and a theme the user picks. The December 2026 pass kept all of that. What it
+added is emphasis. Every control used to have the same outline, so nothing on a screen said where to
+look first.
+
+Before and after pictures, with made-up training data, are in [images/ui-rewrite](images/ui-rewrite).
+The repository is public, so never add a screenshot of a real log.
+
+## Shared pieces
+
+Four utilities in [index.css](../src/index.css) are mixed from the theme's own tokens, so a new theme
+needs nothing extra.
+
+- **`panel`**: corner brackets and a 5% tint of the accent, for Today's top set and for a set you can log
+  now. At 5% `muted` and `warn` text keep 4.5:1 in every theme. `faint` does not, so a panel swaps it for
+  `muted`. `settings-store.test.ts` reads the 5% from the CSS and checks it.
+- **`action`**: a filled button, for the one thing a screen is for. In the workout only the current
+  main-lift set has it. Cross-lift and assistance blocks log with an outline, because they can be done
+  in any order.
+- **`lit`**: a glow on headline digits.
+- **`cells`**: cuts a meter into countable cells.
+
+Both glows, `lit` and the one around `action`, are for dark themes: on a light one they are a smudge.
+`applyTheme` sets their strength in `--glow`. `light-dark()` would be shorter and shows in development,
+but the production build rewrites it into variables that only a `color-scheme` in the CSS would set, and
+this app sets that from the theme.
+
+`surface-high` is for `text`, `text-dim`, `muted` and `accent` only. `faint`, `warn`, `danger` and `info`
+each fall under 4.5:1 on it in some themes, so an opened row or a chart's tooltip stands on `surface`.
+
+Plates are a line of text, `each side: 45 · 10`, and not a picture. A drawing of the loaded bar was
+tried and dropped: the app knows how plates go on, not what they go on, so it drew a barbell for
+dumbbells and nothing for a lift without plates.
+
+## Screens
+
+- **Today.** The top set and START WORKOUT come first and fit a phone's first screen. The rest of the
+  plan and the assistance picks follow. Each lift shows its status under its name, and the week heading
+  counts the lifts settled.
+- **Workout.** The main lift's LOG stays on screen during a rest. The rest starts only after the set is
+  saved, so the page brings the next set back into view once the timer has taken its space: centered, or
+  with its end showing when a band picker makes it too tall. What a bell says replaces the timer's label,
+  so the bar is no taller at the moment the next set is due. The session meter has one cell per planned
+  set.
+- **History.** Rows have two lines in two columns, so dates and loads align down the list. The chart's
+  viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6).
+- **Records.** Training max history has a bar per change above the numbers. The shortest bar is a fifth
+  of the height, so read the numbers for size.
+
+## Motion, contrast and large text
+
+Motion is opt-in through `prefers-reduced-motion: no-preference`: a new current set arrives, the chart
+draws once, meters fill. In forced colors the main action has a double border, and the chart switches
+to system colors. Steppers and the rest controls wrap at large text sizes, and the bottom bar always
+leaves room for LOG: past that it scrolls. LOG stays in view through a rest up to 200% text.
+
+Google's Modern Web Guidance informed the color mixing, motion and forced-color rules. Controls are
+still UI SDK components behind `components/ui`. No dependencies were added. The build grew by about
+3 kB gzipped.
+
+## Checking a change
+
+Run `pnpm check:ci` and `pnpm test:e2e`. `narrow.spec.ts` holds the layout promises above: START WORKOUT
+on the first screen, LOG clear of the rest timer, and a bar that a bell does not grow. `bands.spec.ts`
+checks LOG for a lift with bands, and `app.spec.ts` the glow, which only a production build can lose. Look
+at a dark theme, OLED Light, 320px and enlarged text, and take pictures from a production build.

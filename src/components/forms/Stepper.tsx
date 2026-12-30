@@ -19,6 +19,8 @@ interface Props {
   // Marks the value as directly editable. Set this where the jump is large and
   // routine (an AMRAP's reps) and typing beats stepping.
   emphasized?: boolean
+  /** Take the width of the row, for bigger targets between sets. */
+  fill?: boolean
 }
 
 const fmt = (v: number) => v % 1 === 0 ? String(v) : v.toFixed(1)
@@ -67,11 +69,11 @@ export default function Stepper(props: Props) {
           announce(`${props.fieldLabel ? `${props.fieldLabel} ` : ''}${fmt(props.value)}`)
         }
       }}
-      class="font-mono w-fit"
+      class={`font-mono ${props.fill ? 'flex-1 min-w-36' : 'w-fit'}`}
       data-testid={props.label ? `stepper-${props.label}` : 'stepper'}
     >
       <NumberInputGroup class="flex items-stretch">
-        <NumberInputDecrement aria-label={props.fieldLabel ? `Decrease ${props.fieldLabel}` : 'Decrease'} class={BUTTON}>
+        <NumberInputDecrement aria-label={props.fieldLabel ? `Decrease ${props.fieldLabel}` : 'Decrease'} class={`${BUTTON} ${props.fill ? 'flex-1 max-w-20 text-lg' : ''}`}>
           −
         </NumberInputDecrement>
         <NumberInputControl
@@ -79,13 +81,13 @@ export default function Stepper(props: Props) {
           aria-label={props.fieldLabel ?? 'Value'}
           enterkeyhint="done"
           onFocus={e => e.currentTarget.select()}
-          class={`bg-surface border-y text-text text-base font-mono px-1 py-2 w-14 text-center focus:border-accent focus:outline-2 focus:-outline-offset-2 focus:outline-accent disabled:opacity-60 ${
+          class={`bg-surface border-y text-text font-mono px-1 py-2 ${props.fill ? 'flex-1 min-w-14 text-xl' : 'w-14 text-base'} text-center focus:border-accent focus:outline-2 focus:-outline-offset-2 focus:outline-accent disabled:opacity-60 ${
             props.emphasized
               ? 'border-accent underline decoration-dotted decoration-faint underline-offset-4'
               : 'border-border'
           }`}
         />
-        <NumberInputIncrement aria-label={props.fieldLabel ? `Increase ${props.fieldLabel}` : 'Increase'} class={BUTTON}>
+        <NumberInputIncrement aria-label={props.fieldLabel ? `Increase ${props.fieldLabel}` : 'Increase'} class={`${BUTTON} ${props.fill ? 'flex-1 max-w-20 text-lg' : ''}`}>
           +
         </NumberInputIncrement>
       </NumberInputGroup>

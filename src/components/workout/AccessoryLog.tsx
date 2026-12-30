@@ -336,7 +336,7 @@ export default function AccessoryLog(props: Props) {
             >
               <Show when={type() === 'reps'}>
                 <FieldRow label="reps">
-                  <Stepper value={reps()} onChange={setReps} step={1} min={0} fieldLabel="reps" />
+                  <Stepper value={reps()} onChange={setReps} step={1} min={0} fieldLabel="reps" fill />
                 </FieldRow>
                 <DropRoundsEditor profile={profile()} loading={loading() ?? undefined} bandLoad={bandLoad()} rounds={dropRounds()} onChange={setDropRounds} weight={weight()} reps={reps()} />
                 <Show when={previousDrops().length > 0}>
@@ -366,7 +366,7 @@ export default function AccessoryLog(props: Props) {
               </Show>
               <Show when={type() === 'distance'}>
                 <FieldRow label="dist">
-                  <Stepper value={distance()} onChange={setDistance} step={1} min={0} fieldLabel="distance" />
+                  <Stepper value={distance()} onChange={setDistance} step={1} min={0} fieldLabel="distance" fill />
                 </FieldRow>
               </Show>
             </SetLogControls>

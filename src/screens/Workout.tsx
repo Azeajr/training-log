@@ -34,7 +34,7 @@ import AccessoryLog from '../components/workout/AccessoryLog'
 import CrossBlockLog from '../components/workout/CrossBlockLog'
 import { liftWeightFloor, resolveLiftLoading, type PlateLoading } from '../lib/plate-loading'
 import RestTimer from '../components/workout/RestTimer'
-import { reveal } from '../lib/scroll'
+import { revealSet } from '../lib/scroll'
 import SessionBar, { isOutstanding, scrollToSection, type SessionSegment } from '../components/workout/SessionBar'
 import BottomBar from '../components/layout/BottomBar'
 import NotesField from '../components/forms/NotesField'
@@ -131,6 +131,7 @@ function SetSection(props: {
             onDelete={loggedIdx() !== -1 && loggedIdx() === workout.loggedSets.length - 1 ? props.onDelete : undefined}
             loading={props.loading}
             activeRef={props.onActiveRef}
+            primary
           />
         )
       }}
@@ -191,11 +192,19 @@ export default function Workout() {
   let finishRunning = false
 
   // The page owns scroll-to-active: there is one current set on the page (the
-  // linear cursor), and the active SetRow reports its element here. Centering it
-  // whenever it changes follows the cursor as you log. Independent sections
-  // (cross, accessories) don't report, so they never pull focus.
+  // linear cursor), and the active SetRow reports its element here. Bringing it
+  // into view whenever it changes follows the cursor as you log. Independent
+  // sections (cross, accessories) don't report, so they never pull focus.
   const [activeRowEl, setActiveRowEl] = createSignal<HTMLDivElement>()
-  createEffect(activeRowEl, el => reveal(el))
+  createEffect(activeRowEl, el => revealSet(el))
+
+  // Once more after a rest starts. That waits for the set to be saved, so by
+  // then the row above is already in place over a bar that is about to grow and
+  // cover LOG. `--bar-h` follows the bar a frame after it is laid out.
+  const revealAboveRest = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = untrack(activeRowEl)
+    if (el?.isConnected) revealSet(el)
+  }))
 
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
   const ownLoading = (): PlateLoading | null => {
@@ -480,6 +489,7 @@ export default function Workout() {
     }
 
     startRest(restTypeAfterSet(reps, s.reps))
+    revealAboveRest()
   }
 
   const handleEdit = (setIndex: number, reps: number, weight: number, bandLoad?: BandLoad | null) =>
@@ -1087,20 +1097,22 @@ export default function Workout() {
               "tappable" everywhere else in the app; make it true here. */}
           <Button
             onClick={() => navigate('/today')}
-            class="border border-accent text-accent px-5 py-3 text-xs tracking-widest"
+            class="action px-5 py-3 text-xs tracking-widest"
           >
             GO TO TODAY
           </Button>
         </div>
       }
     >
-      {/* px/pt, never the `p-8` shorthand: `md:p-8` is emitted after `pb-48`
+      {/* px/pt, never the `p-8` shorthand: `md:p-8` is emitted after `pb-*`
           in the stylesheet and at equal specificity, so the shorthand quietly
           reset padding-bottom from 12rem to 2rem at >=48rem. SessionBar is
           `fixed` at `bottom-[var(--nav-h)]`, so the last ~100px of the page
           went under it on desktop and "session options" — the only route to
-          SKIP LIFT and EXIT WITHOUT SAVING — could not be tapped at all. */}
-      <div class="p-4 md:px-8 md:pt-8 font-mono pb-48 max-w-3xl mx-auto">
+          SKIP LIFT and EXIT WITHOUT SAVING — could not be tapped at all.
+          The bar is taller during a rest, and taller again with large text, so
+          the padding follows it past 12rem. */}
+      <div class="p-4 md:px-8 md:pt-8 font-mono pb-[max(12rem,calc(var(--bar-h,0px)+1.5rem))] max-w-3xl mx-auto">
         <h2 class="mb-6"><Button
           onClick={() => setLiftHistoryId(workout.activeSession!.liftId)}
           class="w-full text-left pointer-coarse:min-h-11"

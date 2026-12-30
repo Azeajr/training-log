@@ -7,8 +7,9 @@ import Button from '../ui/Button'
 // across the main, cross-lift, and accessory loggers.
 export function FieldRow(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="flex items-center gap-2">
-      <span class="text-xs text-faint uppercase tracking-widest w-12 shrink-0">{props.label}</span>
+    // Wraps when large text or a narrow column leaves the field no room beside it.
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs text-muted uppercase tracking-widest w-12 shrink-0">{props.label}</span>
       {props.children}
     </div>
   )
@@ -24,6 +25,8 @@ interface Props {
   children: JSX.Element
   onLog: () => void
   logLabel?: string
+  /** The page's current set. Independent blocks log beside it with an outline. */
+  primary?: boolean
 }
 
 // The active-set input cluster: an always-visible weight stepper, the value
@@ -32,7 +35,7 @@ interface Props {
 // caller; only the input act is unified here.
 export default function SetLogControls(props: Props) {
   return (
-    <div class="mt-3 flex flex-col gap-2">
+    <div class="mt-2.5 flex flex-col gap-2">
       {props.weightControls ?? <FieldRow label="wt">
         <Stepper
           value={props.weight}
@@ -41,12 +44,13 @@ export default function SetLogControls(props: Props) {
           min={props.weightMin ?? 0}
           label="weight"
           fieldLabel="weight"
+          fill
         />
       </FieldRow>}
       {props.children}
       <Button
         onClick={props.onLog}
-        class="w-full border border-accent text-accent py-3 font-mono text-sm tracking-widest"
+        class={`w-full py-3 font-mono text-sm tracking-widest ${props.primary ? 'action' : 'border border-accent text-accent'}`}
       >
         {props.logLabel ?? 'LOG'}
       </Button>

@@ -6,7 +6,8 @@ import type { Lift, PtRoutine } from '../types/domain'
 import { workout, startSession, resumeSession, clearSession, addAccessory, toActiveAccessory } from '../store/workout-store'
 import { calcMainSets, calcWarmup, calcSupplementalSets, getSupplementalLabel, getCrossLabel, effectiveSupplementalWeek } from '../lib/calc'
 import type { FslSet } from '../lib/calc'
-import { liftWeightFloor } from '../lib/plate-loading'
+import { liftWeightFloor, resolveLiftLoading } from '../lib/plate-loading'
+import { bandProfileFor } from '../lib/band-loading'
 import { getNextSessionAdvancingIfDone } from '../lib/cycle'
 import {
   discardPendingSession, hydrateSessionState, reconcileActiveSession, startOrResumePendingSession,
@@ -25,6 +26,7 @@ import Rule from '../components/layout/Rule'
 import AsyncErrorBox from '../components/ui/AsyncErrorBox'
 import SectionLabel from '../components/layout/SectionLabel'
 import SetReadout from '../components/forms/SetReadout'
+import PlateDisplay from '../components/forms/PlateDisplay'
 import AccessoryPicker from '../components/workout/AccessoryPicker'
 import UpdateBanner from '../components/layout/UpdateBanner'
 import { appUpdate } from '../store/update-store'
@@ -301,6 +303,12 @@ export default function Today() {
 
   const selectedLift = () => lifts().find(l => l.id === selectedLiftId())
   const floor = () => { const l = selectedLift(); return l ? liftWeightFloor(l, settings.barWeight) : 0 }
+  // Null for a lift with no plates to list, and for a banded one, whose plates
+  // depend on the band chosen in the session.
+  const plateLoading = () => {
+    const l = selectedLift()
+    return l && !bandProfileFor(l) ? resolveLiftLoading(l, settings.barWeight) : null
+  }
   const main = () => selectedLift() ? calcMainSets(tm(), currentWeek(), floor()) : []
   // The day's defining lift: the heaviest (last) main set — the AMRAP on weeks
   // 1-3, the top deload set on week 4. Promoted to the hero readout.
@@ -351,17 +359,19 @@ export default function Today() {
 
   // Status owns the colour, permanently — selecting a finished lift must not
   // hide that it's already done, that being the cue against an accidental redo.
-  // Selection is a separate channel: a filled ground plus the ▸ the glyph atlas
-  // already assigns to "current", so both facts read at once.
+  // Selection is a separate channel: a second line inside the border plus the ▸
+  // the glyph atlas already assigns to "current", so both facts read at once.
   const statusLabel = (ws: WeekStatus) => {
     if (ws.status === 'completed') return 'done'
     if (ws.status === 'skipped') return 'skip'
     return ''
   }
 
+  const settledCount = () => weekStatuses().filter(ws => ws.status !== 'pending').length
+
   const chipClass = (ws: WeekStatus) => {
     const selected = ws.liftId === selectedLiftId()
-    const fill = selected ? 'bg-surface-high ' : ''
+    const fill = selected ? 'bg-surface inset-ring inset-ring-current ' : ''
     if (ws.status === 'completed') return `${fill}border-accent text-accent`
     if (ws.status === 'skipped') return `${fill}border-danger text-danger`
     return fill + (selected
@@ -405,24 +415,28 @@ export default function Today() {
           <div>
             <Rule
               label={`WEEK ${currentWeek()}${currentWeek() === 4 ? ' . DELOAD' : ''}`}
-              class={`mb-4 ${currentWeek() === 4 ? 'text-info' : 'text-muted'}`}
+              labelSuffix={`. ${settledCount()}/${weekStatuses().length}`}
+              class={`mb-3 ${currentWeek() === 4 ? 'text-info' : 'text-muted'}`}
             />
             <RadioGroup
               aria-label="Lift"
               value={String(selectedLiftId() ?? '')}
               onValueChange={id => { if (id) void handleSelectLift(Number(id)) }}
-              class="flex gap-2 mb-6 flex-wrap"
+              class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1.5 mb-6"
             >
               <For each={weekStatuses()} keyed={ws => ws.liftId}>
                 {ws => (
                   <Radio
                     value={String(ws().liftId)}
-                    class={`border px-3 py-2 min-h-8 pointer-coarse:min-h-11 text-xs tracking-widest ${chipClass(ws())}`}
+                    class={`border px-2 py-2 min-h-8 pointer-coarse:min-h-11 text-left text-xs tracking-wide wrap-break-word transition-colors ${chipClass(ws())}`}
                   >
                     <Show when={ws().liftId === selectedLiftId()}>
-                      <span aria-hidden="true">▸ </span>
+                      <span aria-hidden="true">▸&nbsp;</span>
                     </Show>
-                    {ws().name} {statusLabel(ws())}
+                    {ws().name}{' '}
+                    <span class="block text-[0.625rem] tracking-widest">
+                      {statusLabel(ws()) || <span aria-hidden="true">to do</span>}
+                    </span>
                   </Radio>
                 )}
               </For>
@@ -448,22 +462,35 @@ export default function Today() {
               <Show when={liftDetail() === 'ready' && tm() > 0}>
                 <Show when={topMain()}>
                   {top => (
-                    <div class="mb-6">
-                      <SectionLabel class="mb-1">TOP SET</SectionLabel>
+                    <div class="panel p-4">
+                      <SectionLabel class="mb-3">TOP SET</SectionLabel>
                       <SetReadout
-                        size="lg"
+                        size="xl"
                         weight={top().weight}
                         value={`${top().reps}${top().isAmrap ? '+' : ''}`}
                         badges={
                           <Show when={top().isAmrap}>
-                            <span class="text-warn text-xs tracking-widest self-center">AMRAP</span>
+                            <span class="text-warn text-xs tracking-widest">AMRAP</span>
                           </Show>
                         }
                       />
+                      <Show when={plateLoading()}>
+                        {plates => <PlateDisplay weight={top().weight} loading={plates()} />}
+                      </Show>
                     </div>
                   )}
                 </Show>
-
+              </Show>
+              {/* Straight after the set it leads to, so it is on the first screen
+                  of a phone. The rest of the plan is reading, not a step. */}
+              <Button
+                onClick={() => void handleStart()}
+                disabled={liftDetail() === 'loading' || tm() === 0 || starting()}
+                class="action mt-3 mb-6 px-6 py-4 font-mono w-full tracking-widest text-sm"
+              >
+                START WORKOUT
+              </Button>
+              <Show when={liftDetail() === 'ready' && tm() > 0}>
                 <div class="space-y-4 font-mono text-sm">
                   <Fold
                     open={showFullSession()}
@@ -534,13 +561,6 @@ export default function Today() {
                   </For>
                 </div>
               </Show>
-              <Button
-                onClick={() => void handleStart()}
-                disabled={liftDetail() === 'loading' || tm() === 0 || starting()}
-                class="mt-6 border border-accent text-accent px-6 py-4 font-mono w-full tracking-widest text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                START WORKOUT
-              </Button>
             </Show>
           </div>
         </div>

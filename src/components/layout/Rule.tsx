@@ -29,13 +29,13 @@ export default function Rule(props: Props) {
     >
       <Dynamic component={props.level === 0 ? 'div' : `h${props.level ?? 2}`} aria-hidden={props['aria-hidden']} class={look()}>
         {/* The dashes are the look; they are not the name (F64). */}
-        <span aria-hidden="true" class="shrink-0">--- </span>
+        <span aria-hidden="true" class="shrink-0 text-accent">--- </span>
         {/* The label gives way before anything after it: a long name must not
             clip a lift's ". WEEK 4 . DELOAD" or a PT run's "1/3" off a phone
             with nothing to say anything was missing. */}
         <span class={`truncate ${props.labelClass ?? ''}`}>{props.label}</span>
         <Show when={props.labelSuffix}><span class="shrink-0">{` ${props.labelSuffix}`}</span></Show>
-        <span aria-hidden="true" class="flex-1 min-w-0 overflow-hidden"> {FILL}</span>
+        <span aria-hidden="true" class="flex-1 min-w-0 overflow-hidden opacity-50 mask-r-from-20%"> {FILL}</span>
       </Dynamic>
     </Show>
   )
