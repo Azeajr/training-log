@@ -303,7 +303,7 @@ export default function Today() {
 
   const selectedLift = () => lifts().find(l => l.id === selectedLiftId())
   const floor = () => { const l = selectedLift(); return l ? liftWeightFloor(l, settings.barWeight) : 0 }
-  // Null for a lift with no plates to draw, and for a banded one, whose plates
+  // Null for a lift with no plates to list, and for a banded one, whose plates
   // depend on the band chosen in the session.
   const plateLoading = () => {
     const l = selectedLift()
@@ -475,7 +475,7 @@ export default function Today() {
                         }
                       />
                       <Show when={plateLoading()}>
-                        {plates => <PlateDisplay weight={top().weight} loading={plates()} diagram />}
+                        {plates => <PlateDisplay weight={top().weight} loading={plates()} />}
                       </Show>
                     </div>
                   )}

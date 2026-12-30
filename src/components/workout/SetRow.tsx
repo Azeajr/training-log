@@ -116,25 +116,6 @@ export default function SetRow(props: Props) {
     setEditWeight(props.loggedWeight ?? props.set.weight)
   }
 
-  const activeReadout = () => (
-    <SetReadout
-      size="lg"
-      weight={weight()}
-      value={`${reps()}${isAmrap() ? '+' : ''}`}
-      weightTestId="active-weight"
-      badges={
-        <>
-          <Show when={isAmrap()}>
-            <span class="text-warn text-xs tracking-widest">AMRAP</span>
-          </Show>
-          <Show when={props.set.type === 'joker'}>
-            <span class="text-warn text-xs tracking-widest">JOKER</span>
-          </Show>
-        </>
-      }
-    />
-  )
-
   return (
     <Switch>
       {/* Skipped — a row that says so, and the way back to it. */}
@@ -161,8 +142,24 @@ export default function SetRow(props: Props) {
       {/* Active set — input form */}
       <Match when={!props.isCompleted && props.isActive}>
         <div ref={props.activeRef} class="panel p-3 my-2 motion-arrive">
-          <Show when={props.bandProfile ? null : props.loading} fallback={activeReadout()}>
-            {loading => <PlateDisplay weight={weight()} loading={loading()} beside={activeReadout()} />}
+          <SetReadout
+            size="lg"
+            weight={weight()}
+            value={`${reps()}${isAmrap() ? '+' : ''}`}
+            weightTestId="active-weight"
+            badges={
+              <>
+                <Show when={isAmrap()}>
+                  <span class="text-warn text-xs tracking-widest">AMRAP</span>
+                </Show>
+                <Show when={props.set.type === 'joker'}>
+                  <span class="text-warn text-xs tracking-widest">JOKER</span>
+                </Show>
+              </>
+            }
+          />
+          <Show when={props.loading && !props.bandProfile}>
+            <PlateDisplay weight={weight()} loading={props.loading!} />
           </Show>
           <Show when={isAmrap() && props.amrapTargets && props.amrapTargets.length > 0}>
             <AmrapTargets targets={props.amrapTargets!} onPick={setReps} />

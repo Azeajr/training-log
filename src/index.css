@@ -197,7 +197,7 @@ label,
     outline-offset: -4px;
   }
 
-  /* A drawing keeps its own colors, which were chosen for the theme's ground
+  /* The chart keeps its own colors, which were chosen for the theme's ground
      and not the system's. */
   svg {
     --color-accent: CanvasText;

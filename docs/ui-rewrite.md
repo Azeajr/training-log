@@ -22,17 +22,17 @@ needs nothing extra.
 - **`lit`**: a glow on headline digits, on dark themes only.
 - **`cells`**: cuts a meter into countable cells.
 
-[LoadedBar](../src/components/forms/LoadedBar.tsx) draws the plates for a set at relative size. It uses
-the same plate calculation as the line of text under it, and that text is what a screen reader gets.
+Plates are a line of text, `each side: 45 · 10`, and not a picture. A drawing of the loaded bar was
+tried and dropped: the app knows how plates go on, not what they go on, so it drew a barbell for
+dumbbells and nothing for a lift without plates.
 
 ## Screens
 
 - **Today.** The top set and START WORKOUT come first and fit a phone's first screen. The rest of the
   plan and the assistance picks follow. Each lift shows its status under its name, and the week heading
   counts the lifts settled.
-- **Workout.** The bar stands beside the weight, not under it: the height it saves keeps LOG on screen
-  during a rest. The rest starts only after the set is saved, so the page centers the next set again
-  once the timer has taken its space. The session meter has one cell per planned set.
+- **Workout.** LOG stays on screen during a rest. The rest starts only after the set is saved, so the
+  page centers the next set again once the timer has taken its space. The session meter has one cell per planned set.
 - **History.** Rows have two lines in two columns, so dates and loads align down the list. The chart's
   viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6).
 - **Records.** Training max history has a bar per change above the numbers. The shortest bar is a fifth
@@ -41,8 +41,8 @@ the same plate calculation as the line of text under it, and that text is what a
 ## Motion, contrast and large text
 
 Motion is opt-in through `prefers-reduced-motion: no-preference`: a new current set arrives, the chart
-draws once, meters fill. In forced colors the main action has a double border, and drawings switch to
-system colors. Steppers and the rest controls wrap at large text sizes.
+draws once, meters fill. In forced colors the main action has a double border, and the chart switches
+to system colors. Steppers and the rest controls wrap at large text sizes.
 
 Google's Modern Web Guidance informed the color mixing, motion and forced-color rules. Controls are
 still UI SDK components behind `components/ui`. No dependencies were added. The build grew by about
