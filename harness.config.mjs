@@ -166,6 +166,7 @@ export default defineHarness({
       covers: [
         { file: 'tests/e2e/narrow.spec.ts', test: 'START WORKOUT is on the first screen of Today' },
         { file: 'tests/e2e/narrow.spec.ts', test: 'the next set can be logged without scrolling while a rest runs' },
+        { file: 'tests/e2e/narrow.spec.ts', test: 'the rest bar grows no taller when a bell rings' },
       ],
     },
     {

@@ -12,6 +12,9 @@ import { onSettled } from 'solid-js'
  *
  * It sits above the nav bar rather than at the very bottom, and anything it
  * covers has to be paid for in the page's own bottom padding.
+ *
+ * It leaves 4.75rem of the screen, room for a LOG button, and scrolls instead: with
+ * text at 200% a rest would fill the phone and leave nothing to log with.
  */
 export default function BottomBar(props: { children: JSX.Element }) {
   let bar: HTMLElement | undefined
@@ -28,7 +31,7 @@ export default function BottomBar(props: { children: JSX.Element }) {
   })
 
   return (
-    <div ref={el => { bar = el }} data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 bg-bg border-t border-border">
+    <div ref={el => { bar = el }} data-layout-anchor="session-bar" class="fixed bottom-[var(--nav-h)] left-0 right-0 max-h-[calc(100%-env(safe-area-inset-top,0px)-var(--nav-h)-4.75rem)] overflow-y-auto bg-bg border-t border-border">
       <div class="max-w-3xl mx-auto px-4">{props.children}</div>
     </div>
   )

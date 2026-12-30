@@ -21,7 +21,7 @@ export default function DurationInput(props: Props) {
   const prefix = () => props.fieldLabel ? `${props.fieldLabel} ` : ''
 
   return (
-    <div class="flex items-center gap-1 font-mono">
+    <div class="flex flex-wrap items-center gap-1 font-mono">
       <Stepper
         value={mm()}
         onChange={v => { setMm(v); props.onChange(toSeconds(v, ss())) }}
@@ -29,7 +29,7 @@ export default function DurationInput(props: Props) {
         min={0}
         fieldLabel={`${prefix()}minutes`}
       />
-      <span class="text-muted px-1">:</span>
+      <span class="text-muted">:</span>
       <Stepper
         value={ss()}
         onChange={v => { setSs(v); props.onChange(toSeconds(mm(), v)) }}

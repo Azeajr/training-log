@@ -192,6 +192,21 @@ describe('Workout screen — with active session', () => {
     expect(workout.loggedSets).toHaveLength(0)
   })
 
+  it('fills LOG for the current set only, and outlines it on a cross-lift block', async () => {
+    await db.lifts.add({ id: 2, name: 'Squat', order: 2, progressionIncrement: 10, baseWeight: 135, liftType: 'lower' })
+    await db.trainingMaxes.add({ liftId: 2, weight: 300, setAt: new Date() })
+    await db.liftSupplementals.add({
+      liftId: 1, movementLiftId: 2, weightMode: 'fsl', percent: null, sets: 5, reps: 5, order: 1,
+    })
+    startSession(BENCH)
+    renderWorkout()
+
+    await screen.findAllByText('SQUAT')
+    const [current, cross] = await screen.findAllByRole('button', { name: 'LOG' })
+    expect(current).toHaveClass('action')
+    expect(cross).not.toHaveClass('action')
+  })
+
   it('undo removes the last logged cross-lift set from the store and DB', async () => {
     await db.lifts.add({ id: 2, name: 'Squat', order: 2, progressionIncrement: 10, baseWeight: 135, liftType: 'lower' })
     await db.trainingMaxes.add({ liftId: 2, weight: 300, setAt: new Date() })

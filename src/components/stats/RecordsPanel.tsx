@@ -151,13 +151,13 @@ export default function RecordsPanel(props: Props) {
         {r => (
           <tbody>
             <tr class="align-baseline">
-              <th scope="row" class={`text-left font-normal text-text uppercase tracking-wider break-words ${props.compact ? 'pt-1' : 'pt-4'}`}>{r.name}</th>
+              <th scope="row" class={`text-left font-normal text-text uppercase tracking-wider wrap-anywhere ${props.compact ? 'pt-1' : 'pt-4'}`}>{r.name}</th>
               <Show
                 when={r.maxWeight !== null}
                 fallback={<td colspan={2} class="text-right text-faint text-xs tracking-widest">NO SETS YET</td>}
               >
-                <td class={`text-right whitespace-nowrap text-accent font-semibold tracking-tight ${props.compact ? 'text-3xl lit' : 'text-4xl'}`}>{r.maxWeight}{lb()}</td>
-                <td class="text-muted text-sm w-24 text-right">×{r.maxWeightReps}</td>
+                <td class={`pl-1.5 text-right whitespace-nowrap text-accent font-semibold tracking-tight ${props.compact ? 'text-3xl lit' : 'text-[clamp(1.25rem,1rem+5.5vw,2.25rem)] leading-10'}`}>{r.maxWeight}{lb()}</td>
+                <td class="text-muted text-sm pl-3 whitespace-nowrap text-right">×{r.maxWeightReps}</td>
               </Show>
             </tr>
             <Show when={r.e1rm !== null}>
@@ -166,7 +166,7 @@ export default function RecordsPanel(props: Props) {
                   <span class="sr-only">{r.name} </span>EST. 1RM
                 </th>
                 <td class="text-right whitespace-nowrap text-text text-sm">{r.e1rm}{lb()}</td>
-                <td class="text-muted text-sm w-24 text-right">{r.weight}×{r.reps}</td>
+                <td class="text-muted text-sm pl-3 whitespace-nowrap text-right">{r.weight}×{r.reps}</td>
               </tr>
             </Show>
           </tbody>

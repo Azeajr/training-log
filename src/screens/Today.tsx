@@ -359,8 +359,8 @@ export default function Today() {
 
   // Status owns the colour, permanently — selecting a finished lift must not
   // hide that it's already done, that being the cue against an accidental redo.
-  // Selection is a separate channel: a filled ground plus the ▸ the glyph atlas
-  // already assigns to "current", so both facts read at once.
+  // Selection is a separate channel: a second line inside the border plus the ▸
+  // the glyph atlas already assigns to "current", so both facts read at once.
   const statusLabel = (ws: WeekStatus) => {
     if (ws.status === 'completed') return 'done'
     if (ws.status === 'skipped') return 'skip'
@@ -371,7 +371,7 @@ export default function Today() {
 
   const chipClass = (ws: WeekStatus) => {
     const selected = ws.liftId === selectedLiftId()
-    const fill = selected ? 'bg-surface-high inset-ring inset-ring-current ' : ''
+    const fill = selected ? 'bg-surface inset-ring inset-ring-current ' : ''
     if (ws.status === 'completed') return `${fill}border-accent text-accent`
     if (ws.status === 'skipped') return `${fill}border-danger text-danger`
     return fill + (selected
@@ -428,10 +428,10 @@ export default function Today() {
                 {ws => (
                   <Radio
                     value={String(ws().liftId)}
-                    class={`border px-2 py-2 min-h-8 pointer-coarse:min-h-11 text-left text-xs tracking-wide transition-colors ${chipClass(ws())}`}
+                    class={`border px-2 py-2 min-h-8 pointer-coarse:min-h-11 text-left text-xs tracking-wide wrap-break-word transition-colors ${chipClass(ws())}`}
                   >
                     <Show when={ws().liftId === selectedLiftId()}>
-                      <span aria-hidden="true">▸ </span>
+                      <span aria-hidden="true">▸&nbsp;</span>
                     </Show>
                     {ws().name}{' '}
                     <span class="block text-[0.625rem] tracking-widest">

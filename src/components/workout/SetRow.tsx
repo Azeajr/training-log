@@ -46,6 +46,10 @@ interface Props {
   // never grab focus. Opt-in by default means a new section can't reintroduce
   // the multi-active-row scroll fight.
   activeRef?: (el: HTMLDivElement) => void
+  // The page's current set, so its LOG is the filled one. Said outright and not
+  // read off `activeRef`: with no callback passed, `ref={props.activeRef}` stores
+  // the element there instead, so it is never empty.
+  primary?: boolean
 }
 
 export default function SetRow(props: Props) {
@@ -165,7 +169,7 @@ export default function SetRow(props: Props) {
             <AmrapTargets targets={props.amrapTargets!} onPick={setReps} />
           </Show>
           <SetLogControls
-            primary={!!props.activeRef}
+            primary={props.primary}
             weight={weight()}
             weightControls={bandLoad() ? <BandLoadControls target={props.set.weight} profile={props.bandProfile} value={bandLoad()!} onChange={changeBandLoad} onSuggest={suggest} loading={props.loading ?? undefined} /> : undefined}
             onWeightChange={v => { setOwnWeight(v); props.onWeightChange?.(v) }}

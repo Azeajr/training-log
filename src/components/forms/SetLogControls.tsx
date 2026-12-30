@@ -9,7 +9,7 @@ export function FieldRow(props: { label: string; children: JSX.Element }) {
   return (
     // Wraps when large text or a narrow column leaves the field no room beside it.
     <div class="flex flex-wrap items-center gap-2">
-      <span class="text-xs text-muted uppercase tracking-widest w-10 shrink-0">{props.label}</span>
+      <span class="text-xs text-muted uppercase tracking-widest w-12 shrink-0">{props.label}</span>
       {props.children}
     </div>
   )

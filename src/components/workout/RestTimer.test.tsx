@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen } from '@solidjs/testing-library'
+import { render, screen, within } from '@solidjs/testing-library'
 import RestTimer from './RestTimer'
 import { startRest, stopRest, startSession, clearSession } from '../../store/workout-store'
 import { updateSettings } from '../../store/settings-store'
@@ -150,6 +150,33 @@ describe('RestTimer — audio/vibration cues', () => {
     startRest('normal')
     await vi.advanceTimersByTimeAsync(89_000)
     expect(vibrateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('RestTimer — what a bell says', () => {
+  beforeEach(() => {
+    clearSession()
+    noopWakeLock()
+    vi.useFakeTimers()
+  })
+
+  afterEach(async () => {
+    stopRest()
+    clearSession()
+    vi.useRealTimers()
+    await drainMicro()
+  })
+
+  // On a line of its own it made the bar taller, over the LOG of the next set.
+  it('takes the place of the rest label', async () => {
+    // Within the bar: the same words are announced, in a region outside it.
+    const bar = within(render(() => <RestTimer />).container)
+    startRest('normal')
+    await vi.advanceTimersByTimeAsync(89_000)
+    expect(bar.getByText('AFTER A COMPLETED SET')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(bar.getByText('FIRST BELL — GO IF READY')).toBeInTheDocument()
+    expect(bar.queryByText('AFTER A COMPLETED SET')).not.toBeInTheDocument()
   })
 })
 

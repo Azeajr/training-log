@@ -36,6 +36,25 @@ test.describe('first run', () => {
   })
 })
 
+// On the production build, which is the point: the build rewrites `light-dark()` into
+// variables that nothing here sets, so a glow written that way shows in development only.
+test.describe('the build keeps the look', () => {
+  test('the main action glows on a dark theme and not on a light one', async ({ page }) => {
+    await completeSetupWizard(page)
+    const main = page.getByRole('navigation', { name: 'Main' })
+    const start = page.getByRole('button', { name: 'START WORKOUT' })
+    /** Opacity of its shadow, 0 when it has none. */
+    const glow = () => start.evaluate(el => Number(/\/ ([\d.]+)\)/.exec(getComputedStyle(el).boxShadow)?.[1] ?? 0))
+    expect(await glow()).toBeGreaterThan(0)
+
+    await main.getByRole('link', { name: 'SETTINGS' }).click()
+    await page.getByRole('radio', { name: 'OLED Light', exact: true }).click()
+    await main.getByRole('link', { name: 'TODAY' }).click()
+    await expect(start).toBeVisible()
+    expect(await glow()).toBe(0)
+  })
+})
+
 test.describe('screens', () => {
   test('each has its own title and heading, and a new one takes focus', async ({ page }) => {
     await completeSetupWizard(page)

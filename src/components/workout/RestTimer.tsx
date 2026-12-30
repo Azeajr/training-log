@@ -215,19 +215,23 @@ export default function RestTimer() {
           whole strip and so replaced the session bar underneath it, taking
           FINISH and section navigation off screen for the length of a rest. */}
       <div class="pt-2.5 pb-1">
-        <div class="flex items-baseline justify-between gap-4 mb-1 text-xs tracking-widest">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-2 mb-1 text-xs tracking-widest">
           {/* The countdown targets the first completed-set bell or the
-              single failed-set bell; the label makes that distinction. */}
-          <div class="text-muted uppercase min-w-0">
-            {REST_TYPE_LABEL[workout.restType]}
+              single failed-set bell; the label makes that distinction. A bell
+              that has rung takes the label's place: on a line of its own it made
+              the bar grow over LOG just as the next set was due. */}
+          <div class={`uppercase min-w-0 ${status().message ? 'text-warn' : 'text-muted'}`}>
+            {status().message || REST_TYPE_LABEL[workout.restType]}
           </div>
           <div class="text-faint whitespace-nowrap">
             {overrun() ? 'OVER' : `LEFT OF ${formatDuration(target())}`}
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {/* As wide as "+0:00" from the start, and small enough on a narrow
+              phone to keep the buttons beside it, for the same reason. */}
           <div
-            class={`font-mono text-5xl leading-none font-semibold tracking-tighter lit ${overrun() ? 'text-danger' : 'text-warn'}`}
+            class={`font-mono text-[clamp(1.5rem,1rem+8vw,3rem)] min-w-[5ch] leading-none font-semibold tracking-tighter lit ${overrun() ? 'text-danger' : 'text-warn'}`}
             data-testid="rest-timer-display"
           >
             {overrun() ? `+${formatDuration(-remaining())}` : formatDuration(remaining())}
@@ -246,7 +250,7 @@ export default function RestTimer() {
             <Button
               onClick={() => { trace('rest.skip', { elapsed: elapsed() }); stopRest() }}
               aria-label="SKIP REST"
-              class="border border-border px-5 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
+              class="border border-border px-4 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               SKIP
             </Button>
@@ -265,9 +269,6 @@ export default function RestTimer() {
             <ProgressIndicator class={`block h-full ${overrun() ? 'bg-danger' : 'bg-warn'}`} />
           </ProgressTrack>
         </Progress>
-        <Show when={status().message}>
-          <div class="text-warn text-xs uppercase tracking-widest mt-2">{status().message}</div>
-        </Show>
       </div>
     </Show>
   )

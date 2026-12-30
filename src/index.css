@@ -23,6 +23,8 @@
 
 :root {
   --nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  /* How much of its own color a glow keeps. `applyTheme` makes it 0% on a light theme. */
+  --glow: 45%;
 }
 
 /* The document has nothing to scroll: AppShell is a fixed box and <main>
@@ -141,7 +143,7 @@ label,
   background-color: var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 600;
-  box-shadow: 0 0 1.5rem -0.25rem light-dark(transparent, color-mix(in oklab, var(--color-accent) 45%, transparent));
+  box-shadow: 0 0 1.5rem -0.25rem color-mix(in oklab, var(--color-accent) var(--glow), transparent);
 
   &:disabled,
   &[aria-disabled="true"] {
@@ -155,7 +157,7 @@ label,
 
 /* Lit digits on a dark theme; plain ones on a light theme, where a glow is a smudge. */
 @utility lit {
-  text-shadow: 0 0 1.25rem light-dark(transparent, color-mix(in oklab, currentColor 45%, transparent));
+  text-shadow: 0 0 1.25rem color-mix(in oklab, currentColor var(--glow), transparent);
 }
 
 /* Cuts a meter's track into cells, one per unit: set --cells to how many. */
@@ -200,6 +202,7 @@ label,
   /* The chart keeps its own colors, which were chosen for the theme's ground
      and not the system's. */
   svg {
+    --color-surface: Canvas;
     --color-accent: CanvasText;
     --color-warn: LinkText;
     --color-muted: CanvasText;

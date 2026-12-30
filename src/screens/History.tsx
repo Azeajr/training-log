@@ -248,10 +248,10 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
       <Show when={secondaryPath()}>
         <path d={secondaryPath()} fill="none" stroke="var(--color-warn)" stroke-width="1.5" stroke-dasharray="4 3" class="motion-appear" />
       </Show>
-      {/* Where each line stands now. */}
+      {/* Where each line stands now. One reading draws no line, so it gets no mark. */}
       <For each={[
-        { point: extendedPrimaryPts().at(-1), color: 'var(--color-accent)' },
-        { point: secondaryPts().at(-1), color: 'var(--color-warn)' },
+        { point: primaryPath() ? extendedPrimaryPts().at(-1) : undefined, color: 'var(--color-accent)' },
+        { point: secondaryPath() ? secondaryPts().at(-1) : undefined, color: 'var(--color-warn)' },
       ]} keyed={false}>
         {end => (
           <Show when={end().point}>
@@ -276,7 +276,7 @@ function TmChart(props: { primary: ChartPoint[]; secondary?: ChartPoint[] }) {
             <g pointer-events="none">
               <line x1={a().x} y1={PAD_TOP} x2={a().x} y2={PAD_TOP + plotH} stroke="var(--color-border)" stroke-width="0.5" stroke-dasharray="2 2" />
               <circle cx={a().x} cy={a().y} r="3" fill={a().color} />
-              <rect x={tx - w / 2} y={ty - 12} width={w} height="17" fill="var(--color-surface-high)" stroke="var(--color-border)" stroke-width="0.5" />
+              <rect x={tx - w / 2} y={ty - 12} width={w} height="17" fill="var(--color-surface)" stroke="var(--color-border)" stroke-width="0.5" />
               <text x={tx} y={ty} text-anchor="middle" font-size="10" fill={a().color}>{a().label}</text>
             </g>
           )
@@ -335,7 +335,7 @@ function HistorySessionRow(props: {
 
   return (
     <Collapsible open={props.expanded} onOpenChange={() => props.onExpand(sid())} class="mb-1">
-      <CollapsibleTrigger class={`w-full text-left border border-border px-3 py-2 min-h-11 text-sm grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 transition-colors hover:border-muted ${props.expanded ? 'bg-surface-high' : ''}`}>
+      <CollapsibleTrigger class={`w-full text-left border border-border px-3 py-2 min-h-11 text-sm grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 transition-colors hover:border-muted ${props.expanded ? 'bg-surface' : ''}`}>
         {/* Date carries the header weight (text-text semibold) and the week
             badge the accent, mirroring LiftHistoryModal's date header. The
             ▸/▾ fold glyph is the house fold/unfold idiom (see atlas below). */}
@@ -649,7 +649,7 @@ export default function History() {
     <ul>
       <For each={rows()} keyed={row => row.session.id}>
         {row => (
-          <li class="[content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
+          <li class="[content-visibility:auto] [contain-intrinsic-size:auto_3.625rem]">
             <HistorySessionRow
               row={row()}
               onExpand={id => void handleExpand(id)}
