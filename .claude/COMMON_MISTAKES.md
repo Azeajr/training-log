@@ -210,6 +210,21 @@ and L.
 
 ---
 
+### 16. On the workout screen, any tap can follow any other
+
+**Symptom**: A weight, an added set or an undo button is wrong, but only after a certain order of taps:
+change a logged set, then look at the next one; swap an exercise after dialling its weight; undo while a
+save is running. Every test is green, because each does one thing after a clean start. Counted on
+2026-12-30, they made 61 of the 569 ways one action can follow another.
+**Check**: Is something kept twice: a list copied into a signal that each handler has to renew, or a
+card that keeps its numbers when another exercise moves in? Does a handler that waits in the queue say
+"the last set" or "the set at this place", when that can be another one by the time it runs?
+**Fix**: Derive what follows from the store (`composed` in `Workout.tsx`) instead of renewing a copy. Key a
+card by its exercise. Let a tap name its set when it is made (`isSameSet`), and do nothing if that is gone.
+Then run `pnpm test:walk`, which tries every order; the rules it goes by are in `src/test/workout-rules.ts`.
+
+---
+
 **Update when**: a bug took >1h, could cause data loss, or recurred across sessions.
 
 **Last Updated**: 2026-12-30
