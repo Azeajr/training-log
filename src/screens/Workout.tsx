@@ -486,9 +486,13 @@ export default function Workout() {
       // the cursor back to `setIndex`, so while it is still there the slot is
       // the same one. Once the user exits into another session, or logs that
       // set by hand, replaying the positional handler would duplicate the slot,
-      // advance the cursor wrongly and misassign the row's id (F15).
-      const applies = () =>
-        workout.activeSession?.id === sessionId && workout.currentSetIndex === setIndex
+      // advance the cursor wrongly and misassign the row's id (F15). And the
+      // cursor can stay while the set under it changes: a joker goes in before it.
+      const applies = () => {
+        const there = allSets()[setIndex]
+        return workout.activeSession?.id === sessionId && workout.currentSetIndex === setIndex
+          && there?.type === s.type && there.setNumber === s.setNumber
+      }
       reportSaveFailure(err, 'set', `${setLabel(s.type)} set ${s.setNumber} · ${weight}lb × ${reps}`,
         // Guarded inside the closure as well as outside it: the banner hides an
         // inapplicable retry, but the callback is held by whoever recorded it
