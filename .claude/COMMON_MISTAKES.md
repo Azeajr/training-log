@@ -222,9 +222,10 @@ card that keeps its numbers when another exercise moves in? Does a handler that 
 **Fix**: Derive what follows from the store (`composed` in `Workout.tsx`) instead of renewing a copy. Key a
 card by its exercise. Let a tap name its set when it is made (`isSameSet`), and do nothing if that is gone.
 Then run `pnpm test:walk`, which tries every order; the rules it goes by are in `src/test/workout-rules.ts`.
+PT, History's editor and a workout's start and end have walks of their own (see `README.md`).
 
 ---
 
 **Update when**: a bug took >1h, could cause data loss, or recurred across sessions.
 
-**Last Updated**: 2026-12-30
+**Last Updated**: 2026-12-31

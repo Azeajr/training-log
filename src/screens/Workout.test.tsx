@@ -441,6 +441,23 @@ describe('Workout screen — with active session', () => {
     })
   })
 
+  // The tap seemed to do nothing. FINISH and SKIP LIFT end it the same way.
+  it('says so when the database refuses to end the session, and goes on with it', async () => {
+    await db.sets.add({ sessionId: 1, type: 'warmup', setNumber: 1, weight: 45, reps: 5, isAmrap: false })
+    startSession(BENCH)
+    renderWorkout()
+    fireEvent.click(await findSessionOption('EXIT WITHOUT SAVING'))
+    await screen.findByText('Discard this attempt?')
+    vi.spyOn(db.sessions, 'delete').mockRejectedValueOnce(new Error('disk full'))
+    fireEvent.click(screen.getByText('EXIT'))
+
+    await waitFor(() => expect(toast()).toBe('Could not end the session: disk full'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(workout.activeSession?.id).toBe(1)
+    expect(await db.sets.count()).toBe(1)
+    expect(screen.getByRole('button', { name: 'EXIT WITHOUT SAVING' })).toBeEnabled()
+  })
+
   it('EXIT confirmed deletes the pending session row itself', async () => {
     // A leftover empty pending row would hold the week open (weekComplete)
     // and show the lift as not done on Today.
@@ -2698,7 +2715,8 @@ describe('Workout screen — overlapping set mutations', () => {
 
     await assertStoreMatchesDb()
     expect(await db.sets.toArray()).toHaveLength(1)
-    expect(gaps()).toHaveLength(1)
+    // The second tap saved the set the first one lost, so nothing is missing.
+    expect(gaps()).toHaveLength(0)
   })
 
   it('an undo before the insert settles deletes the row it wrote', async () => {
@@ -2917,7 +2935,7 @@ it('persists effective main-lift load and the exact band setup across raw-load e
   // bands keeps the plate: 191 raw − 50 assistance + 2.5 = 143.5, exactly, not
   // a 5lb-grid value.
   expect((await db.sets.toArray())[0]).toMatchObject({ weight: 143.5, bandLoad: { bands: ['Green'], rawLoad: 191, assistance: 50, addedWeight: 2.5 } })
-  fireEvent.click(screen.getByRole('button', { name: 'Band settings for Chin-ups' }))
+  fireEvent.click(screen.getByRole('button', { name: /BANDS for Chin-ups$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -2938,7 +2956,7 @@ it('a band profile edited from an accessory reaches the exercise list', async ()
   addAccessory({ exerciseId: 10, exerciseName: 'Chinup', tm: 50, calculatedWeight: 150, loggedSets: [] })
   renderWorkout()
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Band settings for Chinup' }))
+  fireEvent.click(await screen.findByRole('button', { name: /BANDS for Chinup$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -2962,7 +2980,7 @@ describe('band shortcuts appear only where bands are used', () => {
     await screen.findByText('WARM UP')
     await drain()
 
-    expect(screen.queryByRole('button', { name: /^Band settings for/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /BANDS for/ })).toBeNull()
   })
 
   it('renders one for a band-assisted lift, below the save-failure banner', async () => {
@@ -2970,7 +2988,7 @@ describe('band shortcuts appear only where bands are used', () => {
     startSession(BENCH)
     renderWorkout()
 
-    const shortcut = await screen.findByRole('button', { name: 'Band settings for Bench' })
+    const shortcut = await screen.findByRole('button', { name: /BANDS for Bench$/ })
     const banner = document.querySelector('[data-testid="save-failure-banner"]')
     // Order matters even with no failure to show: the banner's slot is above.
     if (banner) {
@@ -2983,11 +3001,11 @@ describe('band shortcuts appear only where bands are used', () => {
     startSession(BENCH)
     renderWorkout()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Band settings for Bench' }))
+    fireEvent.click(await screen.findByRole('button', { name: /BANDS for Bench$/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Use raw load and bands/ }))
     fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Band settings for Bench' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /BANDS for Bench$/ })).toBeNull())
     expect((await db.lifts.get(1))?.bandProfile).toMatchObject({ enabled: false })
   })
 })

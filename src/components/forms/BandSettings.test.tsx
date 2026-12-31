@@ -23,13 +23,13 @@ it('saves raw-load changes with fixed assistance and keeps each exercise indepen
   const other = await db.exercises.add({ name: 'Chin-ups', type: 'reps', bandProfile })
   const [entity, setEntity] = createSignal<Exercise>({ id, name: 'Pull-ups', type: 'reps', bandProfile })
   render(() => <BandSettings entity={entity()} kind="exercise" onSaved={profile => setEntity(e => ({ ...e, bandProfile: profile }))} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Band settings for Pull-ups' }))
+  fireEvent.click(screen.getByRole('button', { name: /BANDS for Pull-ups$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect((await db.exercises.get(id))?.bandProfile).toMatchObject({ rawLoad: 192, bands: bandProfile.bands })
   expect((await db.exercises.get(other))?.bandProfile?.rawLoad).toBe(191)
-  fireEvent.click(screen.getByRole('button', { name: 'Band settings for Pull-ups' }))
+  fireEvent.click(screen.getByRole('button', { name: /BANDS for Pull-ups$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase Green measured load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -88,7 +88,7 @@ describe('band settings state', () => {
   it('starts unticked for a name-matched entity that has never opted in', async () => {
     const id = await db.exercises.add({ name: 'Nordic curls', type: 'reps' })
     render(() => <BandSettings entity={{ id, name: 'Nordic curls', type: 'reps' }} kind="exercise" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Band settings for Nordic curls' }))
+    fireEvent.click(screen.getByRole('button', { name: /BANDS for Nordic curls$/ }))
     const box = screen.getByRole('checkbox', { name: /Use raw load and bands/ })
     expect(box).not.toBeChecked()
     // The measured calibration still prefills the numbers — it just doesn't
@@ -111,7 +111,7 @@ describe('band settings state', () => {
     // Its own name: this file shares one database and exercise names are unique.
     const id = await db.exercises.add({ name: 'Nordic curl', type: 'reps' })
     render(() => <BandSettings entity={{ id, name: 'Nordic curl', type: 'reps' }} kind="exercise" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Band settings for Nordic curl' }))
+    fireEvent.click(screen.getByRole('button', { name: /BANDS for Nordic curl$/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Limit suggested added weight/ }))
 
     const fields = ['raw load', 'Orange measured load', 'Green measured load',
@@ -126,7 +126,7 @@ describe('band settings state', () => {
   it('still moves one pound at a time, and still clamps to the raw load', async () => {
     const id = await db.exercises.add({ name: 'Pullup', type: 'reps' })
     render(() => <BandSettings entity={{ id, name: 'Pullup', type: 'reps' }} kind="exercise" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Band settings for Pullup' }))
+    fireEvent.click(screen.getByRole('button', { name: /BANDS for Pullup$/ }))
 
     // 191 is the pulling calibration's raw load. One tap is still one pound.
     fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
@@ -152,7 +152,7 @@ describe('band settings state', () => {
     const id = await db.exercises.add({ name: 'Nordic', type: 'reps', bandProfile })
     const [entity, setEntity] = createSignal<Exercise>({ id, name: 'Nordic', type: 'reps', bandProfile })
     render(() => <BandSettings entity={entity()} kind="exercise" onSaved={p => setEntity(e => ({ ...e, bandProfile: p }))} />)
-    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Band settings for Nordic' }))
+    const open = () => fireEvent.click(screen.getByRole('button', { name: /BANDS for Nordic$/ }))
     const orange = async () => (await db.exercises.get(id))!.bandProfile!.bands.find(b => b.name === 'Orange')!.assistance
     const save = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
@@ -176,7 +176,7 @@ describe('band settings state', () => {
     // An entity with no id has no row to write to. Silently returning left the
     // button looking broken.
     render(() => <BandSettings entity={{ name: 'Ring rows', type: 'reps' }} kind="exercise" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Band settings for Ring rows' }))
+    fireEvent.click(screen.getByRole('button', { name: /BANDS for Ring rows$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/incomplete/i)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -246,7 +246,7 @@ describe('editing a set recorded under a superseded calibration', () => {
 it('an opt-in survives the boot-time seed undo', async () => {
   const id = await db.exercises.add({ name: 'Chinups', type: 'reps' })
   render(() => <BandSettings entity={{ id, name: 'Chinups', type: 'reps' }} kind="exercise" />)
-  fireEvent.click(screen.getByRole('button', { name: 'Band settings for Chinups' }))
+  fireEvent.click(screen.getByRole('button', { name: /BANDS for Chinups$/ }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Use raw load and bands/ }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -275,7 +275,7 @@ describe('bands come from the equipment', () => {
   const openFor = async (name: string, bandProfile?: BandProfile) => {
     const id = await db.exercises.add({ name, type: 'reps', bandProfile })
     render(() => <BandSettings entity={{ id, name, type: 'reps', bandProfile }} kind="exercise" />)
-    fireEvent.click(screen.getByRole('button', { name: `Band settings for ${name}` }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`BANDS for ${name}$`) }))
     return id
   }
   const saveSettings = async () => {

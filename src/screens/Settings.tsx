@@ -6,6 +6,7 @@ import type { Lift, Exercise, SupplementalTemplate, ExerciseCategory, PlateMode,
 import { settings, updateSettings, loadSettings, THEMES, DEFAULT_PLATES } from '../store/settings-store'
 import { clearSession } from '../store/workout-store'
 import { clearAllPtRuns } from '../store/pt-store'
+import { resetSaveFailures } from '../store/save-failure-store'
 import { exportJson, importJson, exportCsv, exportPtCsv } from '../lib/export-import'
 import { advanceCycleIfComplete, syncClosedThroughWeek, applyCycleDoubling, retireWeeksPastFinalWeek } from '../lib/cycle'
 import { buildCleanupPlan } from '../lib/cleanup'
@@ -479,6 +480,8 @@ export default function Settings() {
       // exercise ids, and a backup's routines reuse those ids for whatever they
       // were when it was taken.
       clearAllPtRuns()
+      // And for the sets that failed to save: they say which session they are missing from.
+      resetSaveFailures()
       await loadSettings()
       await load()
       showToast('Import complete')

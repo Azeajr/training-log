@@ -1,8 +1,9 @@
 import { fireEvent } from '@solidjs/testing-library'
 import { db } from '../db/index'
 import { workout } from '../store/workout-store'
+import { answer, buttonsIn, tap, tapNamed } from './page'
 import { settle, type Page, type Rules } from './walk'
-import { buttonsIn, leaveAndComeBack, nextTap, openWorkout, restOnPage, skipRest, tap } from './workout-page'
+import { leaveAndComeBack, nextTap, openWorkout, restOnPage, skipRest } from './workout-page'
 import type { Plan } from './workout-rules'
 
 /**
@@ -154,7 +155,6 @@ const cardOf = (exercise: string) => {
   if (!found) throw new Error(`there is no card for ${exercise}`)
   return found
 }
-const dialog = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].at(-1)
 const nextIn = (card: HTMLElement) => buttonsIn(card, 'LOG')[0]?.parentElement?.parentElement
 const formIn = (card: HTMLElement) => buttonsIn(card, 'SAVE')[0]?.parentElement
 const dialUp = (root: () => HTMLElement | null | undefined) => {
@@ -167,10 +167,8 @@ async function perform(action: string): Promise<void> {
   if (what === 'leave') return leaveAndComeBack(DAY)
   if (what === 'choose' || what === 'swap for') {
     tap(document.querySelector('[data-section="assist-push"]'), what === 'choose' ? '+ CHOOSE PUSH' : 'swap')
-    await settle()
-    tap(dialog(), new RegExp(`^${exercise}`, 'i'))
-    await settle()
-    if (more) tap(dialog(), more === 'and keep' ? 'KEEP' : 'DISCARD')
+    await answer(new RegExp(`^${exercise}`, 'i'))
+    if (more) await answer(more === 'and keep' ? 'KEEP' : 'DISCARD')
     return
   }
   const card = () => cardOf(exercise)
@@ -184,7 +182,7 @@ async function perform(action: string): Promise<void> {
     tap(card(), new RegExp(`^Set ${more}:`))
     dialUp(() => formIn(card()))
   } else if (what === 'take away') {
-    fireEvent.click(card().querySelector(`[aria-label="Remove ${exercise}"]`)!)
+    tapNamed(card(), `Remove ${exercise}`)
     tap(card(), 'yes')
   } else tap(card(), what)
 }

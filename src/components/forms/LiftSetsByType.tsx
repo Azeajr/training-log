@@ -28,11 +28,12 @@ interface SetGroup { label: string; sets: Set[] }
 
 // One group per set type, in display order — except `cross`, which splits into
 // one group per movement lift so two blocks in the same session stay legible
-// as the different work they are.
+// as the different work they are. By number within a group: the database has them
+// as they were saved, and a set can be added long after the ones that follow it.
 function groups(props: Props): SetGroup[] {
   const out: SetGroup[] = []
   for (const type of SET_TYPE_DISPLAY_ORDER) {
-    const sets = props.sets.filter(s => s.type === type)
+    const sets = props.sets.filter(s => s.type === type).sort((a, b) => a.setNumber - b.setNumber)
     if (sets.length === 0) continue
     const title = type.charAt(0).toUpperCase() + type.slice(1)
     if (type !== 'cross') {

@@ -221,8 +221,10 @@ export function workoutRules(plan: Plan): Rules<State> & { make: Rules<State>['s
   function singles(state: State): string[] {
     const banner = !state.failure ? [] : offersRetry(plan, state) ? ['RETRY', 'dismiss'] : ['dismiss']
     const out = !state.failure || state.failure.since < (upTo.afterFailure ?? 1) ? [...banner, ...onThePage(state)] : banner
-    // One thing goes wrong at a time: while a banner is up, only its own RETRY can.
-    const canFail = (action: string) => SAVES.test(action) && (!state.failure || action === 'RETRY')
+    // One thing goes wrong at a time: while a banner is up, only the set it is about can fail again.
+    // With another scheme chosen since, the one in its place is another set.
+    const isItsSet = state.failure?.name === state.current && (!state.failure?.scheme || state.failure.scheme === state.scheme)
+    const canFail = (action: string) => SAVES.test(action) && (!state.failure || action === 'RETRY' || (action === 'LOG' && isItsSet))
     return also('fail') ? [...out, ...out.filter(canFail).map(action => `${action}, not saved`)] : out
   }
 
@@ -291,11 +293,14 @@ export function workoutRules(plan: Plan): Rules<State> & { make: Rules<State>['s
       state.dialled[state.current!] = { weight: weight + 5, reps: reps + 1 }
     } else if (action === 'undo') {
       const last = state.logged.pop()!
+      settle(nameOf(last), last.scheme)
       // A joker goes with the set it builds on.
       if (last.kind === 'main' || last.kind === 'joker') state.jokerWaits = false
       goOn()
     } else if (action.startsWith('change ')) {
-      change(find(state, action.slice('change '.length))!)
+      const set = find(state, action.slice('change '.length))!
+      settle(nameOf(set), set.scheme)
+      change(set)
     } else if (action === 'SKIP REMAINING WARMUPS') {
       const left = layOut(plan, state).filter(set => set.kind === 'warmup' && set.is === 'to do')
       state.skipped = [...state.skipped, ...left.map(set => set.number)].sort()
@@ -345,8 +350,11 @@ export function workoutRules(plan: Plan): Rules<State> & { make: Rules<State>['s
       } else if (action.startsWith('cross dial')) {
         const { weight, reps } = numbersOn(plan, state, name)
         state.dialled[name] = { weight: weight + 5, reps: reps + 1 }
-      } else if (action.startsWith('cross undo')) done.pop()
-      else change(done.at(-1)!)
+      } else {
+        settle(`${block.liftId}:${done.length}`)
+        if (action.startsWith('cross undo')) done.pop()
+        else change(done.at(-1)!)
+      }
     } else throw new Error(`The rules know no "${action}"`)
 
     // What was dialled for a set goes when the set does.
@@ -358,15 +366,22 @@ export function workoutRules(plan: Plan): Rules<State> & { make: Rules<State>['s
       const { kind, number, added, scheme, reps: asked } = layOut(plan, state).find(set => nameOf(set) === state.current)!
       if (added && kind === 'joker') state.jokerWaits = false
       else if (added) state.extraWaits = false
+      settle(state.current!, scheme)
       state.logged.push({ kind, number, scheme, weight, reps, row: state.rows++, tap: state.taps, missed: reps < asked })
       goOn()
     }
     function logCross(to: Block, { weight, reps }: { weight: number; reps: number }) {
+      settle(nameInBlock(to, state))
       state.cross[to.liftId].push({ weight, reps, row: state.rows++, tap: state.taps, missed: reps < to.reps })
     }
     function change(set: Logged) {
       set.weight += 5
       set.reps += 1
+    }
+    /** Saved after all, changed or taken back: what failed for the set before is not missing any more. */
+    function settle(name: string, scheme?: Scheme) {
+      const { failure } = state
+      if (failure?.name === name && (!failure.scheme || failure.scheme === scheme)) state.failure = null
     }
   }
 

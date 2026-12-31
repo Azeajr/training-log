@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
-  failures, gaps, recordSaveFailure, clearSaveFailure,
-  gapsForSession, resetSaveFailures,
+  failures, gaps, recordSaveFailure, clearSaveFailure, dropGap,
+  gapsForSession, resetSaveFailures, settleSet, type LostSet,
 } from './save-failure-store'
 
 const record = (sessionId: number, describe = 'Main set 3 · 255lb × 8') =>
@@ -66,5 +66,61 @@ describe('save-failure-store', () => {
     clearSaveFailure(id)
     const parsed = JSON.parse(localStorage.getItem('session-gaps')!) as { gaps: unknown[] }
     expect(parsed.gaps).toEqual([])
+  })
+
+  describe('with the set in it', () => {
+    const main3: LostSet = { type: 'main', setNumber: 3, weight: 255, reps: 8, isAmrap: true, bandLoad: null }
+    const cross = (liftId: number): LostSet => ({ type: 'cross', setNumber: 1, weight: 95, reps: 10, isAmrap: false, bandLoad: null, liftId })
+    const lose = (sessionId: number, set: LostSet, what = 'set') =>
+      recordSaveFailure({ sessionId, set, describe: `${what} · ${set.weight}lb × ${set.reps}`, message: 'quota exceeded' })
+    const stored = () => (JSON.parse(localStorage.getItem('session-gaps')!) as { gaps: { set?: LostSet }[] }).gaps
+
+    it('has one record a set, with the numbers it was last given', () => {
+      lose(7, main3)
+      lose(7, { ...main3, weight: 260 })
+      expect(failures().map(f => f.set?.weight)).toEqual([260])
+      expect(stored().map(g => g.set)).toEqual([{ ...main3, weight: 260 }])
+    })
+
+    it('is settled for that set alone: not another session, number, kind or movement', () => {
+      lose(7, main3)
+      lose(7, cross(2))
+      for (const set of [{ ...main3, setNumber: 2 }, { ...main3, type: 'joker' as const }, cross(3)]) settleSet(7, set)
+      settleSet(8, main3)
+      expect(gaps()).toHaveLength(2)
+
+      settleSet(7, { type: 'cross', setNumber: 1, liftId: 2 })
+      expect(gaps().map(g => g.set)).toEqual([main3])
+      // The database gives a lift's own set a null there.
+      settleSet(7, { type: 'main', setNumber: 3, liftId: null })
+      expect(failures()).toEqual([])
+      expect(stored()).toEqual([])
+    })
+
+    it('leaves a record from before the set was kept with it, which dropGap takes', () => {
+      record(7)
+      record(7, 'another')
+      settleSet(7, main3)
+      expect(gaps()).toHaveLength(2)
+      dropGap(gaps()[0])
+      expect(gaps().map(g => g.describe)).toEqual(['another'])
+      expect(stored()).toHaveLength(1)
+    })
+
+    it.each<[string, unknown, boolean]>([
+      ['a whole set', main3, true],
+      ['a cross set', cross(2), true],
+      ['a kind there is not', { ...main3, type: 'superset' }, false],
+      ['no number', { ...main3, setNumber: 0 }, false],
+      ['a weight that is none', { ...main3, weight: '255' }, false],
+      ['a broken band load', { ...main3, bandLoad: { bands: 'Green' } }, false],
+      ['a movement that is no number', { ...cross(2), liftId: 'Squat' }, false],
+    ])('after a reload keeps %s only if it could be saved', async (_, set, kept) => {
+      const gap = { sessionId: 7, describe: 'Main set 3 · 255lb × 8', at: 1 }
+      localStorage.setItem('session-gaps', JSON.stringify({ v: 1, gaps: [{ ...gap, set }] }))
+      vi.resetModules()
+      const reloaded = await import('./save-failure-store')
+      expect(reloaded.gaps()).toEqual([kept ? { ...gap, set } : gap])
+    })
   })
 })

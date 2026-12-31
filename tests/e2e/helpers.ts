@@ -30,8 +30,8 @@ async function fillStepper(locator: Locator, value: number) {
 const TM_LIFT_NAMES = ['ohp', 'deadlift', 'bench', 'squat']
 
 export async function completeSetupWizard(page: Page, tms = [95, 95, 135, 135]) {
-  // Step 1: lift roster — just advance
-  await expect(page.getByRole('heading', { name: /STEP 1/ })).toBeVisible()
+  // Step 1: lift roster — just advance. The first start on a busy machine can take a while.
+  await expect(page.getByRole('heading', { name: /STEP 1/ })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'NEXT' }).click()
 
   // Step 2: training maxes
@@ -47,6 +47,10 @@ export async function completeSetupWizard(page: Page, tms = [95, 95, 135, 135]) 
 export async function startWorkout(page: Page) {
   await page.getByRole('button', { name: 'START WORKOUT' }).click()
   await expect(page.getByRole('button', { name: /^(FINISH|COMPLETE SESSION)$/ })).toBeVisible()
+  // The rest timer's worker starts a moment after the screen. A test that leaves in that
+  // moment cancels its download, which counts as a failed request.
+  await expect.poll(() => page.workers().some(worker => worker.url().includes('timer.worker')),
+    { message: 'the rest timer has its worker' }).toBe(true)
 }
 
 export async function logSet(page: Page, reps: number) {
@@ -57,14 +61,15 @@ export async function logSet(page: Page, reps: number) {
 
 /**
  * How far the next set's LOG clears the rest bar; negative if any of it is hidden.
+ * The first one on the page, or in `block`.
  *
  * Read once the page has stopped moving. LOG passes through plain sight on its way
  * to wherever it ends up, so a check that settles for the first good frame passes
  * on a page that goes on to cover it.
  */
-export async function roomUnderLog(page: Page) {
+export async function roomUnderLog(page: Page, block: Page | Locator = page) {
   await expect(page.getByRole('button', { name: 'SKIP REST' })).toBeVisible()
-  const log = page.getByRole('button', { name: 'LOG', exact: true }).first()
+  const log = block.getByRole('button', { name: 'LOG', exact: true }).first()
   const bar = page.locator('[data-layout-anchor="session-bar"]')
   let room = NaN
   await expect.poll(async () => {

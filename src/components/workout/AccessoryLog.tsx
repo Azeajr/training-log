@@ -14,6 +14,7 @@ import NotesField from '../forms/NotesField'
 import PlateDisplay from '../forms/PlateDisplay'
 import { settings } from '../../store/settings-store'
 import { resolveExerciseLoading } from '../../lib/plate-loading'
+import { afterRestBar, revealLog } from '../../lib/scroll'
 import { accessorySetValue } from '../../lib/format'
 
 import DropRoundsEditor from '../forms/DropRoundsEditor'
@@ -144,6 +145,9 @@ export default function AccessoryLog(props: Props) {
     setDistance(0)
   }
 
+  /** The set this exercise is on. A finished one has none. */
+  let form: HTMLElement | undefined
+
   // Logging changes no program state. A weight the user dialled in stands as
   // what they lifted; whether it should become the new training max is asked
   // once, at the end of the session (see lib/accessory-tm.ts) — the same way
@@ -161,6 +165,7 @@ export default function AccessoryLog(props: Props) {
     }
     logAccessorySet(props.accessory.exerciseId, set)
     startRest(type() === 'reps' ? restTypeAfterSet(reps(), ACCESSORY_REPS) : 'normal', set)
+    afterRestBar(() => revealLog(form))
     clearEntry()
   }
 
@@ -338,7 +343,7 @@ export default function AccessoryLog(props: Props) {
             that window wrote `reps: n, duration: null` for a timed exercise.
             Offer nothing until the type is known rather than guess it (F56). */}
         <Show when={!done() && props.exercise}>
-          <div class="mt-2 pl-2">
+          <div ref={el => { form = el }} data-active-set="" class="mt-2 pl-2">
             <SetReadout
               weight={weight()}
               value={activeValue()}

@@ -5,7 +5,8 @@ import { updateSettings } from '../store/settings-store'
 import { toast } from '../store/toast-store'
 import { assistancePage, assistanceRules, type AssistancePlan } from '../test/assistance-walk'
 import { follow, settle, settleAfterEach } from '../test/walk'
-import { buttonsIn, holdNextSave, leaveAndComeBack, openWorkout, persistWorkout, tap, workoutPage } from '../test/workout-page'
+import { buttonsIn, tap } from '../test/page'
+import { holdNextSave, leaveAndComeBack, openWorkout, persistWorkout, workoutPage } from '../test/workout-page'
 import { workoutRules, type Plan } from '../test/workout-rules'
 
 // What went wrong once, each in as few taps as it takes and on the app's own plan. The walks
@@ -175,6 +176,24 @@ describe('a set that could not be saved', () => {
     await settle()
     expect((await db.sets.toArray()).map(set => set.setNumber)).toEqual([2])
     expect(buttonsIn(row('main'), /done$/).map(set => set.textContent)).toEqual(['150lb× 5✓ done'])
+  })
+
+  // The banner said "superseded", and History that the set was missing for good.
+  it('is not missing any more once it is logged again, or taken back', async () => {
+    const isMissing = (page: string[]) => page.some(line => line.startsWith('not saved'))
+    expect(isMissing(await lift(WEEK_1, ...MAIN_SETS, 'LOG, not saved'))).toBe(true)
+    expect(isMissing(await lift(WEEK_1, ...MAIN_SETS, 'LOG, not saved', 'LOG'))).toBe(false)
+    expect(isMissing(await lift(WEEK_1, ...MAIN_SETS, 'change main 3, not saved', 'change main 3'))).toBe(false)
+    expect(isMissing(await lift(WEEK_1, ...MAIN_SETS, 'change main 3, not saved', 'undo'))).toBe(false)
+    expect(isMissing(await lift(WITH_SQUAT, 'cross LOG 2, not saved', 'cross LOG 2'))).toBe(false)
+  })
+
+  // The rules of the walks know one failure at a time, so this one is only here.
+  it('stays missing when one of another scheme fails in its place: those are two sets', async () => {
+    const page = await lift(WEEK_1, ...MAIN_SETS, 'LOG, not saved', 'choose BBB and come back', 'LOG, not saved')
+    expect(page.filter(line => line.startsWith('not saved'))).toEqual([
+      'not saved: Supplemental set 1 · 130lb × 5, superseded', 'not saved: Supplemental set 1 · 100lb × 10, RETRY',
+    ])
   })
 
   it('says so when it was an undo, and the set is still there', async () => {
