@@ -38,16 +38,13 @@ test('main-lift bands survive reload and raw-load recalibration on mobile', asyn
   // Setting one up happens HERE, in Settings: the logging screens only carry
   // the shortcut for a movement that already uses bands, so the label on this
   // row says so too.
-  await expect(page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }))
-    .toHaveText('SET UP BANDS')
-  await page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }).click()
+  await page.getByRole('button', { name: 'SET UP BANDS for Chin-ups', exact: true }).click()
   const optIn = page.getByRole('checkbox', { name: 'Use raw load and bands', exact: true })
   await expect(optIn).not.toBeChecked()
   await optIn.check()
   await page.getByRole('button', { name: 'SAVE BAND SETTINGS', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }))
-    .toHaveText('BANDS')
+  await expect(page.getByRole('button', { name: 'BANDS for Chin-ups', exact: true })).toBeVisible()
 
   await page.goto('/today')
   await startWorkout(page)
@@ -68,8 +65,8 @@ test('main-lift bands survive reload and raw-load recalibration on mobile', asyn
   // had its LOG under the bar.
   expect(await roomUnderLog(page), 'room under LOG').toBeGreaterThanOrEqual(0)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Band settings for Chin-ups', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'BANDS for Chin-ups', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'BANDS for Chin-ups', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'raw load', exact: true })).toHaveValue('191')
   await page.getByRole('textbox', { name: 'raw load', exact: true }).fill('201')
   await page.getByRole('textbox', { name: 'raw load', exact: true }).press('Enter')

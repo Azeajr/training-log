@@ -341,7 +341,7 @@ describe('the accessory band shortcut is gated on the profile', () => {
     addAccessory(accessory([]))
     render(() => <AccessoryLog accessory={workout.activeAccessories[0]} exercise={{ ...TIMED, type: 'reps' }} />)
 
-    expect(screen.queryByRole('button', { name: /^Band settings for/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /BANDS for/ })).toBeNull()
   })
 
   it('renders one for a band-assisted accessory', () => {
@@ -353,7 +353,7 @@ describe('the accessory band shortcut is gated on the profile', () => {
       />
     ))
 
-    expect(screen.getByRole('button', { name: 'Band settings for Pull-ups' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /BANDS for Pull-ups$/ })).toBeTruthy()
   })
 
   it('renders none when the profile is saved but switched off', () => {
@@ -366,7 +366,7 @@ describe('the accessory band shortcut is gated on the profile', () => {
       />
     ))
 
-    expect(screen.queryByRole('button', { name: /^Band settings for/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /BANDS for/ })).toBeNull()
   })
 })
 

@@ -63,8 +63,12 @@ function withConfirmation(node: () => unknown) {
  * section happens to be open is not what this is measuring.
  */
 const renderedEntryPoints = () =>
-  screen.queryAllByLabelText(/^Band settings for/)
-    .map(el => el.textContent!.trim())
+  screen.queryAllByLabelText(/BANDS for/).map(el => {
+    const shown = el.textContent!.trim()
+    // Its spoken name opens with what it shows. It used to be another one altogether.
+    expect(el.getAttribute('aria-label')).toMatch(new RegExp(`^${shown} for `))
+    return shown
+  })
 
 /**
  * Render all five real call sites for one profile state and collect what each

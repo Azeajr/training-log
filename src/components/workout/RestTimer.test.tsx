@@ -503,7 +503,7 @@ describe('RestTimer wake lock accounting', () => {
     // +30s re-runs the scheduling effect: it cleans up and re-requests, and the
     // release nulled the variable only AFTER its own await, so a sentinel
     // assigned meanwhile was clobbered and became unreachable.
-    screen.getByRole('button', { name: 'Add 30 seconds to this rest' }).click()
+    screen.getByRole('button', { name: '+30s, add 30 seconds to this rest' }).click()
     await drain()
     stopRest()
     await drain()

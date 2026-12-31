@@ -2917,7 +2917,7 @@ it('persists effective main-lift load and the exact band setup across raw-load e
   // bands keeps the plate: 191 raw − 50 assistance + 2.5 = 143.5, exactly, not
   // a 5lb-grid value.
   expect((await db.sets.toArray())[0]).toMatchObject({ weight: 143.5, bandLoad: { bands: ['Green'], rawLoad: 191, assistance: 50, addedWeight: 2.5 } })
-  fireEvent.click(screen.getByRole('button', { name: 'Band settings for Chin-ups' }))
+  fireEvent.click(screen.getByRole('button', { name: /BANDS for Chin-ups$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -2938,7 +2938,7 @@ it('a band profile edited from an accessory reaches the exercise list', async ()
   addAccessory({ exerciseId: 10, exerciseName: 'Chinup', tm: 50, calculatedWeight: 150, loggedSets: [] })
   renderWorkout()
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Band settings for Chinup' }))
+  fireEvent.click(await screen.findByRole('button', { name: /BANDS for Chinup$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Increase raw load' }))
   fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -2962,7 +2962,7 @@ describe('band shortcuts appear only where bands are used', () => {
     await screen.findByText('WARM UP')
     await drain()
 
-    expect(screen.queryByRole('button', { name: /^Band settings for/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /BANDS for/ })).toBeNull()
   })
 
   it('renders one for a band-assisted lift, below the save-failure banner', async () => {
@@ -2970,7 +2970,7 @@ describe('band shortcuts appear only where bands are used', () => {
     startSession(BENCH)
     renderWorkout()
 
-    const shortcut = await screen.findByRole('button', { name: 'Band settings for Bench' })
+    const shortcut = await screen.findByRole('button', { name: /BANDS for Bench$/ })
     const banner = document.querySelector('[data-testid="save-failure-banner"]')
     // Order matters even with no failure to show: the banner's slot is above.
     if (banner) {
@@ -2983,11 +2983,11 @@ describe('band shortcuts appear only where bands are used', () => {
     startSession(BENCH)
     renderWorkout()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Band settings for Bench' }))
+    fireEvent.click(await screen.findByRole('button', { name: /BANDS for Bench$/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Use raw load and bands/ }))
     fireEvent.click(screen.getByRole('button', { name: 'SAVE BAND SETTINGS' }))
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Band settings for Bench' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /BANDS for Bench$/ })).toBeNull())
     expect((await db.lifts.get(1))?.bandProfile).toMatchObject({ enabled: false })
   })
 })

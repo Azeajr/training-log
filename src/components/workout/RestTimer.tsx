@@ -249,7 +249,7 @@ export default function RestTimer() {
                 const startedAt = workout.restStartedAt!
                 setBonuses(all => ({ ...all, [startedAt]: (all[startedAt] ?? 0) + BONUS_STEP }))
               }}
-              aria-label="Add 30 seconds to this rest"
+              aria-label="+30s, add 30 seconds to this rest"
               class="border border-border px-3 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"
             >
               +30s
