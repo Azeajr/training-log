@@ -3,6 +3,7 @@ import type { Set, BandLoad, BandProfile } from '../../types/domain'
 import BandLoadControls from '../forms/BandLoadControls'
 import { effectiveBandLoad, makeBandLoad, suggestBandLoad } from '../../lib/band-loading'
 import AmrapTargets from './AmrapTargets'
+import RemoveSetButton from './RemoveSetButton'
 import type { AmrapTarget } from '../../lib/calc'
 import { estimated1RM } from '../../lib/calc'
 import { settings } from '../../store/settings-store'
@@ -36,6 +37,8 @@ interface Props {
   onEdit: (reps: number, weight: number, bandLoad?: BandLoad | null) => void
   onWeightChange?: (weight: number) => void
   onDelete?: () => void
+  /** Take an added set off the plan. Absent on a planned set, and once this one is logged. */
+  onRemove?: () => void
   // Resolved plate-loading for this set, or null/undefined for no readout
   // (non-plate-loaded movements).
   loading?: PlateLoading | null
@@ -120,6 +123,10 @@ export default function SetRow(props: Props) {
     setEditWeight(props.loggedWeight ?? props.set.weight)
   }
 
+  const remove = () => (
+    <RemoveSetButton set={`${props.set.type} set ${props.set.setNumber}`} onRemove={() => props.onRemove?.()} />
+  )
+
   return (
     <Switch>
       {/* Skipped — a row that says so, and the way back to it. */}
@@ -156,11 +163,15 @@ export default function SetRow(props: Props) {
                 <Show when={isAmrap()}>
                   <span class="text-warn text-xs tracking-widest">AMRAP</span>
                 </Show>
+                {/* Gives way on the narrowest phones, where REMOVE would drop to a
+                    line of its own, and move the steppers, as a weight is dialled
+                    to 187.5. The heading says JOKER SETS. */}
                 <Show when={props.set.type === 'joker'}>
-                  <span class="text-warn text-xs tracking-widest">JOKER</span>
+                  <span class="text-warn text-xs tracking-widest max-[375px]:hidden">JOKER</span>
                 </Show>
               </>
             }
+            trailing={<Show when={props.onRemove}>{remove()}</Show>}
           />
           <Show when={props.loading && !props.bandProfile}>
             <PlateDisplay weight={weight()} loading={props.loading!} />
@@ -200,9 +211,16 @@ export default function SetRow(props: Props) {
             </>
           }
           trailing={
-            <span class="text-faint text-xs font-mono ml-auto">
-              {estimated1RM(props.set.weight, props.set.reps, settings.highRepDiscount).toFixed(0)}lb e1RM
-            </span>
+            <Show
+              when={props.onRemove}
+              fallback={
+                <span class="text-faint text-xs font-mono ml-auto">
+                  {estimated1RM(props.set.weight, props.set.reps, settings.highRepDiscount).toFixed(0)}lb e1RM
+                </span>
+              }
+            >
+              {remove()}
+            </Show>
           }
         />
       </Match>

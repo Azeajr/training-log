@@ -5,7 +5,7 @@ import { createSignal, createEffect, For, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, Exercise, Session } from '../types/domain'
-import { workout, addSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
+import { workout, addSet, removeSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
 import {
   getSupplementalLabel, shouldShowJokerButton, isSupplementalType,
   applyMainCascadeToSupplemental, supplementalSourceSetNumber,
@@ -86,6 +86,8 @@ function SetSection(props: {
   onLog: (idx: number, reps: number, weight: number, bandLoad?: BandLoad | null) => void
   onEdit: (idx: number, reps: number, weight: number, bandLoad?: BandLoad | null) => void
   onDelete: () => void
+  /** Take an added set off the plan. For the sections that can hold one. */
+  onRemove?: (kind: AddedSet) => void
   loading?: PlateLoading | null
   bandProfile?: BandProfile | null
   // Reports the active row's element up to the page so Workout can scroll to it.
@@ -111,6 +113,7 @@ function SetSection(props: {
         const loggedIdx = () => loggedIndexOf(s())
         const logged = () => workout.loggedSets[loggedIdx()]
         const skipped = () => workout.skippedSets.includes(globalIdx())
+        const added = () => (s() as ComposedSet).added
         return (
           <SetRow
             set={{ ...s(), isAmrap: props.forceAmrapFalse ? false : !!(s() as MainSet).isAmrap }}
@@ -128,6 +131,7 @@ function SetSection(props: {
             onEdit={(reps, weight, bandLoad) => props.onEdit(loggedIdx(), reps, weight, bandLoad)}
             onWeightChange={(s() as MainSet).isAmrap ? props.onWeightChange : undefined}
             onDelete={loggedIdx() !== -1 && loggedIdx() === workout.loggedSets.length - 1 ? props.onDelete : undefined}
+            onRemove={added() ? () => props.onRemove?.(added()!) : undefined}
             loading={props.loading}
             activeRef={props.onActiveRef}
             primary
@@ -487,7 +491,8 @@ export default function Workout() {
       // the same one. Once the user exits into another session, or logs that
       // set by hand, replaying the positional handler would duplicate the slot,
       // advance the cursor wrongly and misassign the row's id (F15). And the
-      // cursor can stay while the set under it changes: a joker goes in before it.
+      // cursor can stay while the set under it changes: an added one is removed,
+      // or a joker goes in before it.
       const applies = () => {
         const there = allSets()[setIndex]
         return workout.activeSession?.id === sessionId && workout.currentSetIndex === setIndex
@@ -660,6 +665,12 @@ export default function Workout() {
     addSet(kind)
     rebuildAllSets()
   }
+
+  // In the queue with the rest: a LOG tapped just before it still means this set.
+  const handleRemoveSet = (kind: AddedSet) => setMutations.run(async () => {
+    removeSet(kind)
+    goToNextSet(rebuildAllSets())
+  })
 
   const proceedAfterSession = async () => {
     const { advanced, doublingCandidates, newTms } = await advanceCycleIfComplete(db, settings.highRepDiscount)
@@ -1223,6 +1234,7 @@ export default function Workout() {
                   onLog={handleLog}
                   onEdit={handleEdit}
                   onDelete={handleDeleteSet}
+                  onRemove={handleRemoveSet}
                   onActiveRef={el => setActiveRowEl(el)}
                 />
               </CollapsibleSection>
@@ -1257,6 +1269,7 @@ export default function Workout() {
                   onLog={handleLog}
                   onEdit={handleEdit}
                   onDelete={handleDeleteSet}
+                  onRemove={handleRemoveSet}
                   onActiveRef={el => setActiveRowEl(el)}
                 />
               </CollapsibleSection>

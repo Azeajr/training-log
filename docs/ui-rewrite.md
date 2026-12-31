@@ -43,7 +43,9 @@ dumbbells and nothing for a lift without plates.
   saved, so the page brings the next set back into view once the timer has taken its space: centered, or
   with its end showing when a band picker makes it too tall. What a bell says replaces the timer's label,
   so the bar is no taller at the moment the next set is due. The session meter has one cell per planned
-  set.
+  set. A set that was added has REMOVE until it is logged, at the top right, away from LOG. It asks
+  nothing first: nothing is recorded yet, and the button that added the set comes back. Under 375px the
+  JOKER tag makes room for it, so the steppers stay put while a weight is dialled.
 - **History.** Rows have two lines in two columns, so dates and loads align down the list. The chart's
   viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6).
 - **Records.** Training max history has a bar per change above the numbers. The shortest bar is a fifth

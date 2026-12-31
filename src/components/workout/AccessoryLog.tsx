@@ -17,6 +17,7 @@ import { resolveExerciseLoading } from '../../lib/plate-loading'
 import { accessorySetValue } from '../../lib/format'
 
 import DropRoundsEditor from '../forms/DropRoundsEditor'
+import RemoveSetButton from './RemoveSetButton'
 import FoldGlyph from '../ui/FoldGlyph'
 
 import InlineConfirm from '../ui/InlineConfirm'
@@ -59,6 +60,14 @@ export default function AccessoryLog(props: Props) {
   const [weight, setWeight] = createSignal(untrack(initWeight))
   const changeBandLoad = (load: BandLoad) => { setBandLoad(load); setWeight(effectiveBandLoad(load)) }
   const suggest = (target: number) => { if (profile()) changeBandLoad(suggestBandLoad(profile()!, target, settings.plates, settings.bands)) }
+  /** The load a set starts from: the last one logged, or else the prescription. */
+  const resetLoad = () => {
+    const p = profile()
+    const last = props.accessory.loggedSets.at(-1)?.bandLoad
+    if (!p) setWeight(initWeight())
+    else if (last) changeBandLoad(makeBandLoad(p, last.bands, last.addedWeight))
+    else suggest(props.accessory.calculatedWeight)
+  }
   createEffect(profile, (p, previous) => untrack(() => {
     if (!p) {
       // Bands off. `weight` only ever moves through `changeBandLoad` here, so
@@ -66,13 +75,12 @@ export default function AccessoryLog(props: Props) {
       // stepper came back reading 148.5 against a prescribed 150 and stayed
       // there. Back to where `initWeight` would have put it: the last logged
       // set, or the prescription.
-      if (previous) setWeight(initWeight())
+      if (previous) resetLoad()
       setBandLoad(null); return
     }
-    const last = props.accessory.loggedSets.at(-1)?.bandLoad
-    const current = bandLoad() ?? last
+    const current = bandLoad()
     if (current) changeBandLoad(makeBandLoad(p, current.bands, current.addedWeight))
-    else suggest(props.accessory.calculatedWeight)
+    else resetLoad()
   }))
   const [reps, setReps] = createSignal(ACCESSORY_REPS)
   const [duration, setDuration] = createSignal<number | null>(null)
@@ -129,6 +137,13 @@ export default function AccessoryLog(props: Props) {
     bandLoad: round.bandLoad ? copyBandLoad(round.bandLoad) : null,
   })))
 
+  const clearEntry = () => {
+    setDropRounds([])
+    setReps(ACCESSORY_REPS)
+    setDuration(null)
+    setDistance(0)
+  }
+
   // Logging changes no program state. A weight the user dialled in stands as
   // what they lifted; whether it should become the new training max is asked
   // once, at the end of the session (see lib/accessory-tm.ts) — the same way
@@ -146,10 +161,14 @@ export default function AccessoryLog(props: Props) {
     }
     logAccessorySet(props.accessory.exerciseId, set)
     startRest(type() === 'reps' ? restTypeAfterSet(reps(), ACCESSORY_REPS) : 'normal')
-    setDropRounds([])
-    setReps(ACCESSORY_REPS)
-    setDuration(null)
-    setDistance(0)
+    clearEntry()
+  }
+
+  /** Take an added set away again, with what was entered for it. The heading shows its weight. */
+  const removeExtra = () => {
+    setAddingExtra(false)
+    clearEntry()
+    resetLoad()
   }
 
   return (
@@ -324,6 +343,11 @@ export default function AccessoryLog(props: Props) {
               weight={weight()}
               value={activeValue()}
               leading={<span class="text-warn">Set {nextSet()}</span>}
+              trailing={
+                <Show when={addingExtra() && props.accessory.loggedSets.length >= ACCESSORY_SETS}>
+                  <RemoveSetButton set={`${props.accessory.exerciseName} set ${nextSet()}`} onRemove={removeExtra} />
+                </Show>
+              }
             />
             <Show when={loading() && !profile() && weight() >= 0}>
               <PlateDisplay weight={weight()} loading={loading()!} />

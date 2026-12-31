@@ -21,6 +21,22 @@ const completedProps = {
   onEdit: () => {},
 }
 
+describe('SetRow remove', () => {
+  const row = { set: { ...baseSet, type: 'joker' as const }, isCompleted: false, onLog: () => {}, onEdit: () => {} }
+
+  it.each([['the current set', true], ['a set still to come', false]])('takes away %s in one tap', (_, isActive) => {
+    const onRemove = vi.fn()
+    render(() => <SetRow {...row} isActive={isActive} onRemove={onRemove} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove joker set 1' }))
+    expect(onRemove).toHaveBeenCalledOnce()
+  })
+
+  it.each([true, false])('is not offered for a planned set (current: %s)', isActive => {
+    render(() => <SetRow {...row} set={baseSet} isActive={isActive} />)
+    expect(screen.queryByText('REMOVE')).toBeNull()
+  })
+})
+
 describe('SetRow undo flow', () => {
   it('undo button absent when onDelete not provided', () => {
     const { queryByText } = render(() => <SetRow {...completedProps} />)

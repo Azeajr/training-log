@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { createRoot } from 'solid-js'
 import {
-  workout, startSession, addSet, logSet, editSet, moveToSet, deleteLastSet,
+  workout, startSession, addSet, removeSet, logSet, editSet, moveToSet, deleteLastSet,
   logCrossSet, editCrossSet, deleteLastCrossSetFor,
   startRest, stopRest,
   addAccessory, logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory,
@@ -126,6 +126,19 @@ describe('added sets', () => {
     addSet('supplemental')
     logSet(set('fsl'), 'supplemental')
     deleteLastSet()
+    expect(workout.addedSets).toEqual([])
+  })
+
+  it('can be removed before it is logged, and only then', () => {
+    startSession(SESSION)
+    addSet('joker')
+    addSet('supplemental')
+    removeSet('joker')
+    expect(workout.addedSets).toEqual(['supplemental'])
+
+    logSet(set('fsl'), 'supplemental')
+    removeSet('supplemental')
+    expect(workout.loggedSets).toHaveLength(1)
     expect(workout.addedSets).toEqual([])
   })
 
