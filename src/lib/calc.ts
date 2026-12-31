@@ -78,16 +78,17 @@ export function applyMainCascadeToSupplemental<T extends { type: string; weight:
   return sets.map(s => s.type === template ? { ...s, weight: sourceSetWeight } : s)
 }
 
-export function applySupplementalOverride<T extends { type: string; weight: number }>(
+/** The sets still to do weigh what the last one that was done did. */
+export function applySupplementalOverride<T extends { type: string; setNumber: number; weight: number }>(
   computed: T[],
-  loggedSets: ReadonlyArray<{ type: string; weight: number }>,
+  loggedSets: ReadonlyArray<{ type: string; setNumber: number; weight: number }>,
   template: SupplementalTemplate,
 ): T[] {
   if (template === 'none') return computed
   const logged = loggedSets.filter(s => s.type === template)
   if (logged.length === 0) return computed
   const override = logged[logged.length - 1].weight
-  return computed.map((s, i) => i >= logged.length ? { ...s, weight: override } : s)
+  return computed.map(s => logged.some(l => l.setNumber === s.setNumber) ? s : { ...s, weight: override })
 }
 
 export type RestPhase = 'idle' | 'nudge' | 'warning' | 'critical'
@@ -251,18 +252,13 @@ export const calcJokerSet = (prevWeight: number, setNumber: number, reps: number
 })
 
 // Jokers chain off what was actually lifted, not the plan: the last logged
-// joker if any, otherwise the logged AMRAP (the last logged main set). Falls
-// back to the planned AMRAP weight when no main/joker set is logged yet.
+// joker if any, otherwise the logged AMRAP. Falls back to the planned AMRAP
+// weight while that is not logged yet.
 export const jokerChainBaseWeight = (
-  loggedSets: ReadonlyArray<{ type: string; weight: number }>,
+  loggedSets: ReadonlyArray<{ type: string; weight: number; isAmrap: boolean }>,
   plannedAmrapWeight: number,
-): number => {
-  for (let i = loggedSets.length - 1; i >= 0; i--) {
-    const { type, weight } = loggedSets[i]
-    if (type === 'joker' || type === 'main') return weight
-  }
-  return plannedAmrapWeight
-}
+): number =>
+  (loggedSets.findLast(s => s.type === 'joker') ?? loggedSets.find(s => s.isAmrap))?.weight ?? plannedAmrapWeight
 
 // Sets are found by what they are, never by where they sit. A skipped warmup is not in
 // `loggedSets`, so every position after it is one short of the plan's: the AMRAP looked

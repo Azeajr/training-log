@@ -578,7 +578,8 @@ describe('calcJokerSet', () => {
 })
 
 describe('jokerChainBaseWeight', () => {
-  const logged = (type: string, weight: number) => ({ type, weight })
+  const logged = (type: string, weight: number) => ({ type, weight, isAmrap: false })
+  const amrap = (weight: number) => ({ ...logged('main', weight), isAmrap: true })
 
   it('falls back to the planned AMRAP weight when nothing is logged', () => {
     expect(jokerChainBaseWeight([], 170)).toBe(170)
@@ -590,24 +591,29 @@ describe('jokerChainBaseWeight', () => {
 
   it('uses the logged AMRAP weight, not the plan — overridden AMRAP regression', () => {
     // Planned AMRAP 170, user lifted 175 → the joker chain must start at 175
-    const sets = [logged('warmup', 80), logged('main', 130), logged('main', 150), logged('main', 175)]
+    const sets = [logged('warmup', 80), logged('main', 130), logged('main', 150), amrap(175)]
     expect(jokerChainBaseWeight(sets, 170)).toBe(175)
   })
 
   it('uses the last logged joker weight once jokers are logged', () => {
-    const sets = [logged('main', 175), logged('joker', 185), logged('joker', 195)]
+    const sets = [amrap(175), logged('joker', 185), logged('joker', 195)]
     expect(jokerChainBaseWeight(sets, 170)).toBe(195)
   })
 
   it('chains off the logged joker weight even when the user overrode it', () => {
     // Joker prescribed 185 but logged at 190 → next joker starts at 190
-    const sets = [logged('main', 170), logged('joker', 190)]
+    const sets = [amrap(170), logged('joker', 190)]
     expect(jokerChainBaseWeight(sets, 170)).toBe(190)
   })
 
   it('ignores supplemental sets logged after the mains', () => {
-    const sets = [logged('main', 175), logged('fsl', 130)]
+    const sets = [amrap(175), logged('fsl', 130)]
     expect(jokerChainBaseWeight(sets, 170)).toBe(175)
+  })
+
+  // Main set 2 was refused, and saved from the banner once the AMRAP was done.
+  it('starts from the AMRAP when a lighter main set was logged after it', () => {
+    expect(jokerChainBaseWeight([logged('main', 130), amrap(170), logged('main', 150)], 170)).toBe(170)
   })
 })
 
@@ -826,13 +832,13 @@ describe('applySupplementalOverride', () => {
   })
 
   it('returns computed unchanged when no matching logged sets', () => {
-    const logged = [{ type: 'main', weight: 200 }]
+    const logged = [{ type: 'main', setNumber: 1, weight: 200 }]
     expect(applySupplementalOverride(computed, logged, 'fsl+bbb')).toEqual(computed)
   })
 
   it('overrides unlogged tail with last logged weight (fsl+bbb)', () => {
     const logged = [
-      { type: 'fsl+bbb', weight: 125 },
+      { type: 'fsl+bbb', setNumber: 1, weight: 125 },
     ]
     const out = applySupplementalOverride(computed, logged, 'fsl+bbb')
     expect(out[0].weight).toBe(130) // already logged, leave computed in place
@@ -842,8 +848,8 @@ describe('applySupplementalOverride', () => {
 
   it('uses last logged weight when multiple logs differ', () => {
     const logged = [
-      { type: 'fsl', weight: 125 },
-      { type: 'fsl', weight: 120 },
+      { type: 'fsl', setNumber: 1, weight: 125 },
+      { type: 'fsl', setNumber: 2, weight: 120 },
     ]
     const fsl = [
       { type: 'fsl', setNumber: 1, weight: 130, reps: 5 },
@@ -857,13 +863,19 @@ describe('applySupplementalOverride', () => {
   })
 
   it('filters logged sets by template, not by literal "fsl"', () => {
-    const logged = [{ type: 'bbb', weight: 100 }]
+    const logged = [{ type: 'bbb', setNumber: 1, weight: 100 }]
     const bbb = [
       { type: 'bbb', setNumber: 1, weight: 90, reps: 10 },
       { type: 'bbb', setNumber: 2, weight: 90, reps: 10 },
     ]
     const out = applySupplementalOverride(bbb, logged, 'bbb')
     expect(out[1].weight).toBe(100)
+  })
+
+  // A save that is refused can leave a set open behind one that went through.
+  it('gives a set that was left open the weight of the one done after it', () => {
+    const out = applySupplementalOverride(computed, [{ type: 'fsl+bbb', setNumber: 2, weight: 120 }], 'fsl+bbb')
+    expect(out.map(s => s.weight)).toEqual([120, 130, 120])
   })
 })
 

@@ -2,7 +2,7 @@ name: CI
 
 # One workflow proves a change and ships it (web-harness CI shape):
 #
-#   scope → checks (lint, coverage, build → dist artifact) → e2e ∥ smoke ∥ verify-sw → verdict
+#   scope → checks (lint, coverage, build → dist artifact) → e2e ∥ smoke ∥ verify-sw ∥ walk → verdict
 #                                                          └→ deploy (main only: checks + smoke)
 #
 # NO paths filter on the triggers, deliberately. A workflow skipped by
@@ -43,7 +43,7 @@ jobs:
           # Only prose that no test reads belongs here.
           skip: '^(README\.md|ROADMAP\.md|CLAUDE\.md|\.claude/COMMON_MISTAKES\.md|docs/diagnostic-trace\.md|docs/design/band-loading\.md)$'
           deploy-include: '^(src/|public/|index\.html$|package\.json$|pnpm-lock\.yaml$|vite\.config\.|tsconfig)'
-          deploy-exclude: '\.test\.|^src/test-setup\.ts$'
+          deploy-exclude: '\.test\.|^src/test-setup\.ts$|^src/test/'
 
   checks:
     needs: scope
@@ -147,9 +147,21 @@ jobs:
           path: dist
       - run: node scripts/verify-notify-hardening.js
 
+  # The workout screen in every order of taps. Beside E2E, which takes longer.
+  walk:
+    needs: [scope, checks]
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: Azeajr/web-harness/.github/actions/setup@v0.3.0
+        with:
+          node-version: 24
+      - run: pnpm test:walk
+
   # THE required status check.
   verdict:
-    needs: [scope, checks, e2e, smoke, verify-sw]
+    needs: [scope, checks, e2e, smoke, verify-sw, walk]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -158,7 +170,7 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           code: ${{ needs.scope.outputs.code }}
-          required: checks e2e smoke verify-sw
+          required: checks e2e smoke verify-sw walk
 
   deploy:
     needs: [scope, checks, smoke]

@@ -13,7 +13,11 @@ export default defineConfig(() => {
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**', 'tests/e2e/**', 'src-solid/**', '.stryker-tmp/**'],
+    exclude: [
+      '**/node_modules/**', '**/dist/**', 'tests/e2e/**', 'src-solid/**', '.stryker-tmp/**',
+      // `pnpm test:walk`, and a CI job of their own. With coverage they take longer than the rest together.
+      ...(process.env.WALK ? [] : ['**/*.walk-*.test.tsx']),
+    ],
     alias: [
       // In tests, swap the worker-backed SQLite client for an in-process one
       // (sqlite-wasm, no Worker, no OPFS). lib/* and screens/* keep importing
@@ -38,6 +42,7 @@ export default defineConfig(() => {
         // Entry points and test scaffolding: no logic worth a denominator.
         'src/main.tsx',
         'src/test-setup.ts',
+        'src/test/**',
         'src/db/sqlite-test-client.ts',
         'src/vite-env.d.ts',
         'src/types/**',

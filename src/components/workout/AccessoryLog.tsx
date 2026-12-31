@@ -3,7 +3,7 @@ import BandSettings from '../forms/BandSettings'
 import { bandProfileFor, copyBandLoad, effectiveBandLoad, makeBandLoad, suggestBandLoad } from '../../lib/band-loading'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/solid/collapsible'
 import { createSignal, createMemo, createEffect, For, Show, untrack } from 'solid-js'
-import { logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory, startRest, setAccessoryNotes, type ActiveAccessory } from '../../store/workout-store'
+import { logAccessorySet, editAccessorySet, deleteLastAccessorySet, removeAccessory, setAccessoryAdding, startRest, setAccessoryNotes, type ActiveAccessory } from '../../store/workout-store'
 import type { AccessorySet, Exercise, DropRound, BandLoad, BandProfile } from '../../types/domain'
 import { ACCESSORY_SETS, ACCESSORY_REPS, restTypeAfterSet } from '../../lib/calc'
 import DurationInput from '../forms/DurationInput'
@@ -43,7 +43,7 @@ export default function AccessoryLog(props: Props) {
   const type = () => props.exercise?.type ?? 'reps'
   const loading = () => (props.exercise ? resolveExerciseLoading(props.exercise, settings.barWeight) : null)
   const nextSet = createMemo(() => props.accessory.loggedSets.length + 1)
-  const [addingExtra, setAddingExtra] = createSignal(false)
+  const addingExtra = () => !!props.accessory.adding
   const done = createMemo(() => props.accessory.loggedSets.length >= ACCESSORY_SETS && !addingExtra())
 
   const [userExpanded, setUserExpanded] = createSignal(false)
@@ -166,7 +166,7 @@ export default function AccessoryLog(props: Props) {
 
   /** Take an added set away again, with what was entered for it. The heading shows its weight. */
   const removeExtra = () => {
-    setAddingExtra(false)
+    setAccessoryAdding(props.accessory.exerciseId, false)
     clearEntry()
     resetLoad()
   }
@@ -356,7 +356,7 @@ export default function AccessoryLog(props: Props) {
               weight={weight()}
               weightControls={bandLoad() ? <BandLoadControls target={props.accessory.calculatedWeight} profile={profile()} loading={loading() ?? undefined} value={bandLoad()!} onChange={changeBandLoad} onSuggest={suggest} /> : undefined}
               onWeightChange={setWeight}
-              onLog={() => { handleLog(); setAddingExtra(false) }}
+              onLog={handleLog}
             >
               <Show when={type() === 'reps'}>
                 <FieldRow label="reps">
@@ -404,7 +404,7 @@ export default function AccessoryLog(props: Props) {
         </Show>
         <Show when={props.accessory.loggedSets.length >= ACCESSORY_SETS && !addingExtra()}>
           <Button
-            onClick={() => setAddingExtra(true)}
+            onClick={() => setAccessoryAdding(props.accessory.exerciseId, true)}
             class="w-full text-left pl-2 mt-1 text-faint text-xs font-mono hover:text-accent tracking-widest"
           >
             + ADD SET

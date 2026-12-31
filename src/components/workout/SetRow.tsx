@@ -56,11 +56,12 @@ interface Props {
 }
 
 export default function SetRow(props: Props) {
-  const [reps, setReps] = createSignal(untrack(() => props.set.reps))
-  // The weight follows the (cascading) prescription until something replaces
-  // it: the user's own dialling, or a band load. Null is "still following", so
+  // Both numbers follow the (cascading) prescription until something replaces
+  // them: the user's own dialling, or a band load. Null is "still following", so
   // an edit can't be clobbered by a cascade and clearing it is all it takes to
   // go back to the prescription.
+  const [ownReps, setReps] = createSignal<number | null>(null)
+  const reps = () => ownReps() ?? props.set.reps
   const [ownWeight, setOwnWeight] = createSignal<number | null>(null)
   const weight = () => ownWeight() ?? props.set.weight
   const [editing, setEditing] = createSignal(false)
@@ -184,7 +185,7 @@ export default function SetRow(props: Props) {
             weight={weight()}
             weightControls={bandLoad() ? <BandLoadControls target={props.set.weight} profile={props.bandProfile} value={bandLoad()!} onChange={changeBandLoad} onSuggest={suggest} loading={props.loading ?? undefined} /> : undefined}
             onWeightChange={v => { setOwnWeight(v); props.onWeightChange?.(v) }}
-            onLog={() => { props.onLog(reps(), weight(), bandLoad()); setReps(props.set.reps); setOwnWeight(null); setBandTouched(false) }}
+            onLog={() => { props.onLog(reps(), weight(), bandLoad()); setReps(null); setOwnWeight(null); setBandTouched(false) }}
           >
             <FieldRow label="reps">
               <Stepper value={reps()} onChange={setReps} step={1} min={0} label="reps" fieldLabel="reps" emphasized={isAmrap()} fill />

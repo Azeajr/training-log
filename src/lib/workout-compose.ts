@@ -128,13 +128,13 @@ export function composeAllSets(input: ComposeInput): {
   // weight is decoupled from the lighter deload top set, so skip the cascade.
   if (loggedSource && eff === week) fsl = applyMainCascadeToSupplemental(fsl, template, loggedSource.weight)
   const extraFsl: FslSet[] = template === 'none' ? [] : loggedSets
-    .filter(s => s.type === template)
-    .slice(fsl.length)
-    .map((s, i) => ({ setNumber: fsl.length + i + 1, weight: s.weight, reps: s.reps, type: template }))
+    .filter(s => s.type === template && s.setNumber > fsl.length)
+    .sort((a, b) => a.setNumber - b.setNumber)
+    .map(s => ({ setNumber: s.setNumber, weight: s.weight, reps: s.reps, type: template }))
   const supplemental: (FslSet & { added?: AddedSet })[] = [...fsl, ...extraFsl]
   const last = supplemental.at(-1)
   if (last && added.includes('supplemental')) {
-    supplemental.push({ ...last, setNumber: supplemental.length + 1, added: 'supplemental' })
+    supplemental.push({ ...last, setNumber: last.setNumber + 1, added: 'supplemental' })
   }
 
   const jokers: (JokerSet & { added?: AddedSet })[] = loggedSets

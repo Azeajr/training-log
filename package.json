@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "web-harness mutate",
+    "test:walk": "WALK=${WALK:-short} vitest run .walk-",
     "check": "pnpm build && pnpm test",
     "check:local": "eslint . --cache --cache-location node_modules/.cache/eslint && tsc -b",
     "check:ci": "pnpm lint && pnpm test:coverage && pnpm build",

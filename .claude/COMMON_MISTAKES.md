@@ -78,7 +78,7 @@ so there is no await gap between the check and the deletes. Never trust the stor
 **Symptom**: Page scroll jumps to the active set on an unrelated action; hold-to-repeat on a Stepper
 dies mid-press; a row's `ref` callback re-fires for no reason.
 **Check**: Solid's `<For>` keys by object reference. Recomputing a list into fresh objects — as
-`rebuildAllSets` does — remounts every row even when the values are identical.
+`composeAllSets` does — remounts every row even when the values are identical.
 **Fix**: Use `<For keyed={false}>` for positional lists (the set list, the stepper rows). It updates
 rows in place, so refs and effects fire only on a genuine value transition; the item is an accessor and
 the index a plain number. Reserve the keyed default for lists whose identity is stable and whose order actually moves. For rows
@@ -207,6 +207,21 @@ the same page. `cache.addAll()` only looks at the status, and what it stored was
 file fails the install: the version in use stays, and the next update check tries again. Never tell anyone
 to clear site data to get unstuck, which deletes the training log; ship a deploy. Guarded by hardening legs G
 and L.
+
+---
+
+### 16. On the workout screen, any tap can follow any other
+
+**Symptom**: A weight, an added set or an undo button is wrong, but only after a certain order of taps:
+change a logged set, then look at the next one; swap an exercise after dialling its weight; undo while a
+save is running. Every test is green, because each does one thing after a clean start. Counted on
+2026-12-30, they made 61 of the 569 ways one action can follow another.
+**Check**: Is something kept twice: a list copied into a signal that each handler has to renew, or a
+card that keeps its numbers when another exercise moves in? Does a handler that waits in the queue say
+"the last set" or "the set at this place", when that can be another one by the time it runs?
+**Fix**: Derive what follows from the store (`composed` in `Workout.tsx`) instead of renewing a copy. Key a
+card by its exercise. Let a tap name its set when it is made (`isSameSet`), and do nothing if that is gone.
+Then run `pnpm test:walk`, which tries every order; the rules it goes by are in `src/test/workout-rules.ts`.
 
 ---
 

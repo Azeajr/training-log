@@ -18,7 +18,8 @@ Tailwind 4, Vitest. Package manager is **pnpm**.
 
 **Deployment**: Cloudflare Pages (static, no server), from the `deploy` job in
 `.github/workflows/ci.yml`. `checks` runs `pnpm run check:ci` (`lint` + `test:coverage` + `build`)
-and uploads `dist/`; `e2e`, `smoke` and `verify-sw` test that artifact; `deploy` ships the same
+and uploads `dist/`; `e2e`, `smoke` and `verify-sw` test that artifact, and `walk` runs
+`pnpm test:walk` (the workout screen in every order of taps, not in `pnpm test`); `deploy` ships the same
 bytes (digest-checked) on `main` once `checks` + `smoke` pass. Note `test:coverage`, not plain
 `test` — the coverage thresholds only ever run in CI, which is why their `include` scope matters.
 `verdict` is the one required status check and always reports; prose-only changes skip the suites.
@@ -67,4 +68,4 @@ Docker. `TRAINING_LOG_BROWSER_HOST=local` forces local Docker for one run. CI do
 
 ---
 
-**Last Updated**: 2026-12-29
+**Last Updated**: 2026-12-30
