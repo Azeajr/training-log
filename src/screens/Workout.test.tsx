@@ -2698,7 +2698,8 @@ describe('Workout screen — overlapping set mutations', () => {
 
     await assertStoreMatchesDb()
     expect(await db.sets.toArray()).toHaveLength(1)
-    expect(gaps()).toHaveLength(1)
+    // The second tap saved the set the first one lost, so nothing is missing.
+    expect(gaps()).toHaveLength(0)
   })
 
   it('an undo before the insert settles deletes the row it wrote', async () => {

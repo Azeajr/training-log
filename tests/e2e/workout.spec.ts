@@ -324,3 +324,33 @@ test.describe('session options reachable under the fixed session bar', () => {
     })
   }
 })
+
+// The record of a failed save outlives the workout and the app. So does the way to put it right,
+// which History promised and its editor did not have.
+test('EDIT in History puts back a set that failed to save', async ({ page }) => {
+  await startWorkout(page)
+  await page.getByRole('button', { name: 'SKIP REMAINING WARMUPS' }).click()
+  await logSet(page, 5)
+  await page.getByRole('button', { name: 'FINISH' }).click()
+  await page.getByRole('button', { name: 'FINISH WITH 1 LOGGED' }).click()
+  await expect(page.getByRole('button', { name: 'START WORKOUT' })).toBeVisible()
+  await page.evaluate(() => {
+    const set = { type: 'main', setNumber: 3, weight: 80, reps: 6, isAmrap: true, bandLoad: null }
+    localStorage.setItem('session-gaps', JSON.stringify({ v: 1, gaps: [{ sessionId: 1, describe: 'Main set 3 · 80lb × 6', at: Date.now(), set }] }))
+  })
+
+  await page.goto('/history')
+  const failed = page.getByRole('button', { name: /some sets failed to save/ })
+  await failed.click()
+  await expect(page.getByText('Main set 3 · 80lb × 6')).toBeVisible()
+  await page.getByRole('button', { name: 'EDIT →' }).click()
+  await page.getByRole('button', { name: 'ADD Main set 3 · 80lb × 6' }).click()
+  await page.getByRole('button', { name: 'SAVE CHANGES' }).click()
+
+  await expect(page).toHaveURL(/\/history\?/)
+  await page.goto('/history')
+  await page.getByRole('button', { name: /OHP/ }).last().click()
+  await expect(page.getByText('80lb', { exact: true })).toBeVisible()
+  await expect(page.getByText('AMRAP')).toBeVisible()
+  await expect(failed).toHaveCount(0)
+})

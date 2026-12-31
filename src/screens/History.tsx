@@ -18,6 +18,7 @@ import WeekBadge from '../components/layout/WeekBadge'
 import NotesBlock from '../components/forms/NotesBlock'
 import ExerciseSetsBlock from '../components/forms/ExerciseSetsBlock'
 import LiftSetsByType from '../components/forms/LiftSetsByType'
+import MissingSets from '../components/forms/MissingSets'
 import RecordsPanel from '../components/stats/RecordsPanel'
 import AsyncErrorBox from '../components/ui/AsyncErrorBox'
 import ExerciseHistoryModal from '../components/modals/ExerciseHistoryModal'
@@ -369,15 +370,9 @@ function HistorySessionRow(props: {
         {detail => (
           <div class="border border-t-0 border-border px-3 py-2 text-xs text-text-dim space-y-1">
             <Show when={gaps().length > 0}>
-              <div class="border border-danger px-2 py-1.5 mb-2">
-                <div class="text-danger uppercase tracking-widest text-[0.625rem] mb-1">
-                  {gaps().length} set{gaps().length === 1 ? '' : 's'} failed to save
-                </div>
-                <For each={gaps()}>
-                  {g => <div class="text-text-dim">{g.describe}</div>}
-                </For>
-                <div class="text-faint mt-1">Add them by hand with EDIT below.</div>
-              </div>
+              <MissingSets gaps={gaps()} class="mb-2">
+                <div class="text-faint mt-1">Add them with EDIT below.</div>
+              </MissingSets>
             </Show>
             <div class="flex justify-end mb-1">
               {/* Glyph atlas — one glyph per meaning, don't improvise new ones:

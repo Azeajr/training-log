@@ -10,6 +10,7 @@ import { commitPtRun, getPtRoutine, savePtRoutine } from '../lib/pt'
 import { deloadTms } from '../lib/cycle'
 import { getCurrentTm, setTm } from '../lib/training-max'
 import { clearAllPtRuns, ptSessionRoutineIds, startPtRun } from '../store/pt-store'
+import { gaps, recordSaveFailure } from '../store/save-failure-store'
 
 function renderSettings() {
   const api = createConfirmation()
@@ -1012,9 +1013,11 @@ describe('Settings — import error', () => {
   })
 
   // An import replaces every routine; a run in progress keyed by the old ids
-  // would otherwise resume against whatever the backup put at those ids.
-  it('drops a PT run in progress, as it does the workout session', async () => {
+  // would otherwise resume against whatever the backup put at those ids. The sets
+  // that failed to save would turn up in a session they were never part of.
+  it('drops a PT run in progress and the sets that failed to save, as it does the workout session', async () => {
     startPtRun(7)
+    recordSaveFailure({ sessionId: 7, describe: 'Main set 3 · 170lb × 5', message: 'disk full' })
     showToast('') // the test before this one leaves "Import complete" standing
     try {
       renderSettings()
@@ -1028,6 +1031,7 @@ describe('Settings — import error', () => {
       fireEvent.click(await screen.findByText('IMPORT'))
 
       await waitFor(() => expect(toast()).toBe('Import complete'))
+      expect(gaps()).toEqual([])
       expect(ptSessionRoutineIds()).toEqual([])
     } finally {
       clearAllPtRuns()

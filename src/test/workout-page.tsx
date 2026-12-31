@@ -1,16 +1,14 @@
 import { createRoot, flush } from 'solid-js'
 import { vi } from 'vitest'
-import { fireEvent, render } from '@solidjs/testing-library'
-import { createRouter } from '@solidjs/router'
-import ConfirmationDialog from '../components/modals/ConfirmationDialog'
+import { fireEvent } from '@solidjs/testing-library'
 import { db } from '../db/index'
-import { ConfirmationContext, createConfirmation } from '../hooks/use-confirmation'
 import { isSupplementalType } from '../lib/calc'
 import Workout from '../screens/Workout'
-import { failures, resetSaveFailures } from '../store/save-failure-store'
+import { failures, gaps, resetSaveFailures } from '../store/save-failure-store'
 import { loadSettings, updateSettings } from '../store/settings-store'
 import { clearSession, setupWorkoutPersistence, startSession, workout } from '../store/workout-store'
 import type { Session, Settings } from '../types/domain'
+import { answer, buttonsIn, leaveScreens, showScreens, tap } from './page'
 import { settle, type Page } from './walk'
 import { asPair, shownWhileSaving, type Kind, type Plan, type State } from './workout-rules'
 
@@ -18,7 +16,7 @@ import { asPair, shownWhileSaving, type Kind, type Plan, type State } from './wo
  * The real workout screen on a real database, worked by tapping what is on it.
  *
  * `workout-rules.ts` says what each tap should lead to. This only finds the button and reads the
- * page back, so a tap on something that is not there is an error, not a skipped step.
+ * page back.
  */
 
 const KINDS: Kind[] = ['warmup', 'main', 'joker', 'supplemental']
@@ -26,17 +24,6 @@ const KINDS: Kind[] = ['warmup', 'main', 'joker', 'supplemental']
 const section = (name: string) => document.querySelector<HTMLElement>(`[data-section="${name}"]`)
 const rowsIn = (name: string) =>
   [...section(name)?.querySelector('[data-slot="collapsible-panel"]')?.children ?? []].filter((el): el is HTMLElement => el.tagName === 'DIV')
-export const buttonsIn = (root: ParentNode | null | undefined, name: string | RegExp) =>
-  [...root?.querySelectorAll<HTMLElement>('button') ?? []].filter(button => {
-    const text = button.textContent!.trim()
-    return typeof name === 'string' ? text === name : name.test(text)
-  })
-
-export function tap(root: ParentNode | null | undefined, name: string | RegExp): void {
-  const [button] = buttonsIn(root, name)
-  if (!button) throw new Error(`there is no ${name} to tap`)
-  fireEvent.click(button)
-}
 const unfold = (name: string) => {
   const heading = section(name)?.querySelector<HTMLElement>('button[aria-expanded="false"]')
   if (heading) fireEvent.click(heading)
@@ -151,7 +138,10 @@ async function describePage(plan: Plan): Promise<string[]> {
     ? `cross ${row.liftId} ${row.setNumber} ${row.weight} x ${row.reps}`
     : `${isSupplementalType(row.type) ? row.type.toUpperCase() : row.type} ${row.setNumber} ${row.weight} x ${row.reps}`).sort().join(', ')}`)
 
-  // Never expected. A folded section can hide a set, and a reload brings back what was stored.
+  // Never expected. History goes by its own record of what failed. A folded section can hide a
+  // set, and a reload brings back what was stored.
+  const [banner, history] = [failures(), gaps()].map(list => list.map(({ describe }) => describe).join(', ') || 'nothing')
+  if (history !== banner) out.push(`History would say that ${history} failed to save, and not ${banner}`)
   if (KINDS.flatMap(rowsIn).find(isCurrent)?.closest('[hidden]')) out.push('the current set is folded away')
   const stored = (JSON.parse(localStorage.getItem('workout-store') ?? '{}') as { state?: Record<string, unknown> }).state
   for (const [name, value] of Object.entries(JSON.parse(JSON.stringify(workout)) as object)) {
@@ -160,24 +150,13 @@ async function describePage(plan: Plan): Promise<string[]> {
   return out
 }
 
-let unmount = () => {}
-const show = async (plan: Plan) => {
-  const Router = createRouter({ routes: [{ path: '*', component: Workout }] })
-  unmount = render(() => (
-    <ConfirmationContext value={createConfirmation()}><Router /><ConfirmationDialog /></ConfirmationContext>
-  )).unmount
+const show = (plan: Plan) => {
   const parts = ['main', ...(plan.blocks ?? []).map(block => `cross-${block.liftId}`)]
-  for (let i = 0; i < 50 && !parts.every(section); i++) await settle()
-  await settle()
-}
-const leave = async () => {
-  unmount()
-  unmount = () => {}
-  await settle()
+  return showScreens('/workout', { '*': Workout }, () => parts.every(section))
 }
 
 export const leaveAndComeBack = async (plan: Plan, meanwhile?: () => Promise<void>) => {
-  await leave()
+  await leaveScreens()
   await meanwhile?.()
   await show(plan)
 }
@@ -190,7 +169,7 @@ export const nextTap = () => setTaps(taps + 1)
 
 /** A bench day at a training max of 200, with whatever `seed` puts in the database first. */
 export async function openWorkout(plan: Plan, seed?: () => Promise<void>): Promise<void> {
-  await leave()
+  await leaveScreens()
   vi.restoreAllMocks()
   vi.useFakeTimers({ toFake: ['Date'] })
   setTaps(0)
@@ -235,8 +214,7 @@ export const workoutPage = (plan: Plan): Page<State> => ({
         await leaveAndComeBack(plan, () => updateSettings({ supplementalTemplate: what.includes('BBB') ? 'bbb' : 'fsl' }))
       } else if (what === 'FINISH and go on') {
         tap(document, 'FINISH')
-        await settle()
-        tap(document.querySelector('[role="alertdialog"]'), 'CONTINUE WORKOUT')
+        await answer('CONTINUE WORKOUT')
       } else tapFor(on, what)
       await settle()
     }

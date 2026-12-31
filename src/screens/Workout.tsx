@@ -4,7 +4,7 @@ import { bandProfileFor } from '../lib/band-loading'
 import { createMemo, createSignal, createEffect, flush, For, onCleanup, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
-import type { Lift, Exercise, Session } from '../types/domain'
+import type { Lift, Exercise, Session, Set as TrainingSet } from '../types/domain'
 import { workout, addSet, removeSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError, type ActiveAccessory } from '../store/workout-store'
 import {
   getSupplementalLabel, shouldShowJokerButton, isSupplementalType,
@@ -23,7 +23,7 @@ import { loadCrossPlan } from '../lib/lift'
 import { settings } from '../store/settings-store'
 import { useConfirmation } from '../hooks/use-confirmation'
 import { showToast } from '../store/toast-store'
-import { recordSaveFailure } from '../store/save-failure-store'
+import { isSameSet, recordSaveFailure, settleSet, type LostSet, type SetName } from '../store/save-failure-store'
 import SaveFailureBanner from '../components/workout/SaveFailureBanner'
 import CollapsibleSection from '../components/workout/CollapsibleSection'
 import SetRow from '../components/workout/SetRow'
@@ -78,10 +78,6 @@ interface LoadedCrossBlock {
 // One for the app, not for the screen: a set can still be on its way to the
 // database when the screen is left and opened again.
 const setMutations = createSerialQueue()
-
-/** What a set is, wherever it sits. */
-interface SetName { type: string; setNumber: number }
-const isSameSet = (a: SetName, b: SetName) => a.type === b.type && a.setNumber === b.setNumber
 
 /**
  * The index in `loggedSets` of the row belonging to a planned slot, or -1.
@@ -405,7 +401,9 @@ export default function Workout() {
   const reportSaveFailure = (
     err: unknown,
     noun: 'set' | 'edit',
-    describe: string,
+    /** "Main", or the movement of a cross-lift. */
+    name: string,
+    set: LostSet,
     retry: () => Promise<void>,
     // Whether replaying `retry` would still mean what it meant here. Bound to
     // the session that produced the failure, and to the set — both can be
@@ -416,13 +414,15 @@ export default function Workout() {
     showToast(`Failed to save ${noun}: ${message}`)
     const sessionId = workout.activeSession?.id
     if (sessionId == null) return
-    recordSaveFailure({ sessionId, describe, message, retry, retryApplies })
+    const describe = `${noun === 'edit' ? 'Edit to ' : ''}${name} set ${set.setNumber} · ${set.weight}lb × ${set.reps}`
+    recordSaveFailure({ sessionId, set, describe, message, retry, retryApplies })
   }
 
   /** Take a set out of the database. If that fails it is still logged, and the row still shows it. */
-  const deleteRow = async (id: number | undefined): Promise<boolean> => {
+  const deleteRow = async ({ id, sessionId, type, setNumber, liftId }: TrainingSet): Promise<boolean> => {
     try {
       if (id) await db.sets.delete(id)
+      settleSet(sessionId, { type, setNumber, liftId })
       return true
     } catch (err) {
       showToast(`Failed to undo set: ${err instanceof Error ? err.message : 'unknown error'}`)
@@ -438,7 +438,7 @@ export default function Workout() {
     return setMutations.run(async () => {
       const lastSet = workout.loggedSets.at(-1)
       if (!lastSet || !target || !isSameSet(lastSet, target)) return
-      if (!await deleteRow(lastSet.id)) return
+      if (!await deleteRow(lastSet)) return
       deleteLastSet()
       goToNextSet()
     })
@@ -494,8 +494,7 @@ export default function Workout() {
     const s = allSets()[setIndex]
     if (!s || loggedIndexOf(s) !== -1) return
     const sessionId = workout.activeSession!.id!
-    const setData = {
-      sessionId,
+    const set = {
       type: s.type,
       setNumber: s.setNumber,
       weight,
@@ -503,6 +502,7 @@ export default function Workout() {
       bandLoad: bandLoad ?? null,
       isAmrap: (s as MainSet).isAmrap ?? false,
     }
+    const setData = { sessionId, ...set }
     logSet(setData, s.added)
     // Where the row actually landed. `logSet` APPENDS, so this is the end of
     // the array and not the plan index — which agreed only while every set was
@@ -515,6 +515,7 @@ export default function Workout() {
     try {
       dbId = await db.sets.add(setData)
       editSet(loggedIdx, { id: dbId })
+      settleSet(sessionId, set)
     } catch (err) {
       deleteLastSet(s.added)
       moveToSet(setIndex)
@@ -530,7 +531,7 @@ export default function Workout() {
       // cursor can stay while the set under it changes: an added one is removed,
       // or a joker goes in before it.
       const applies = () => workout.activeSession?.id === sessionId && !!openList?.isCurrent(planned, setIndex)
-      reportSaveFailure(err, 'set', `${setLabel(s.type)} set ${s.setNumber} · ${weight}lb × ${reps}`,
+      reportSaveFailure(err, 'set', setLabel(s.type), set,
         // Guarded inside the closure as well as outside it: the banner hides an
         // inapplicable retry, but the callback is held by whoever recorded it
         // and must refuse on its own terms.
@@ -555,17 +556,18 @@ export default function Workout() {
     setMutations.run(() => editSetAt(setIndex, reps, weight, bandLoad))
 
   const editSetAt = async (setIndex: number, reps: number, weight: number, bandLoad?: BandLoad | null) => {
-    const sessionId = workout.activeSession?.id
     const prev = workout.loggedSets[setIndex]
     if (!prev) return
     // Snapshot before editSet: `prev` is a store proxy, so it reflects the
     // edit once applied — reading it in the catch would "revert" to the new values.
-    const { id, type, setNumber, reps: prevReps, weight: prevWeight } = prev
+    const { id, sessionId, type, setNumber, isAmrap, reps: prevReps, weight: prevWeight } = prev
     const prevBandLoad = prev.bandLoad ? { ...prev.bandLoad } : null
+    const set = { type, setNumber, weight, reps, bandLoad: bandLoad ?? null, isAmrap }
     editSet(setIndex, { reps, weight, bandLoad: bandLoad ?? null })
     if (!id) return
     try {
       await db.sets.update(id, { reps, weight, bandLoad: bandLoad ?? null })
+      settleSet(sessionId, set)
     } catch (err) {
       editSet(setIndex, { reps: prevReps, weight: prevWeight, bandLoad: prevBandLoad ?? null })
       // An edit's identity is the row it edits, which is immutable — so the
@@ -573,7 +575,7 @@ export default function Workout() {
       // had when the edit failed.
       const rowIndex = () => workout.loggedSets.findIndex(s => s.id === id)
       const applies = () => workout.activeSession?.id === sessionId && rowIndex() !== -1
-      reportSaveFailure(err, 'edit', `Edit to ${setLabel(type)} set ${setNumber} · ${weight}lb × ${reps}`,
+      reportSaveFailure(err, 'edit', setLabel(type), set,
         async () => { if (applies()) await handleEdit(rowIndex(), reps, weight, bandLoad) },
         applies)
     }
@@ -596,8 +598,7 @@ export default function Workout() {
   ) => {
     const s = section.sets[localIdx]
     const sessionId = workout.activeSession!.id!
-    const setData = {
-      sessionId,
+    const set = {
       type: 'cross' as const,
       setNumber: s.setNumber,
       weight,
@@ -606,12 +607,14 @@ export default function Workout() {
       isAmrap: false,
       liftId: section.block.movementLiftId,
     }
+    const setData = { sessionId, ...set }
     logCrossSet(setData)
     const idx = workout.loggedCrossSets.length - 1
     let dbId: number
     try {
       dbId = await db.sets.add(setData)
       editCrossSet(idx, { id: dbId })
+      settleSet(sessionId, set)
     } catch (err) {
       deleteLastCrossSetFor(section.block.movementLiftId)
       // A cross block has its own cursor: how many of its sets are logged. The
@@ -619,7 +622,7 @@ export default function Workout() {
       // retry refers to the same slot.
       const applies = () => workout.activeSession?.id === sessionId
         && workout.loggedCrossSets.filter(c => c.liftId === section.block.movementLiftId).length === localIdx
-      reportSaveFailure(err, 'set', `${section.block.movementName} set ${s.setNumber} · ${weight}lb × ${reps}`,
+      reportSaveFailure(err, 'set', section.block.movementName, set,
         async () => { if (applies()) await handleLogCross(section, localIdx, reps, weight, bandLoad) },
         applies)
       return
@@ -638,19 +641,20 @@ export default function Workout() {
   const editCrossSetAt = async (
     section: { block: LoadedCrossBlock }, localIdx: number, reps: number, weight: number, bandLoad?: BandLoad | null,
   ) => {
-    const sessionId = workout.activeSession?.id
     const liftId = section.block.movementLiftId
     const matches: number[] = []
     workout.loggedCrossSets.forEach((s, i) => { if (s.liftId === liftId) matches.push(i) })
     const absIdx = matches[localIdx]
     if (absIdx == null) return
-    const { id, reps: prevReps, weight: prevWeight } = workout.loggedCrossSets[absIdx]
+    const { id, sessionId, setNumber, reps: prevReps, weight: prevWeight } = workout.loggedCrossSets[absIdx]
     const previousBand = workout.loggedCrossSets[absIdx].bandLoad
     const prevBandLoad = previousBand ? { ...previousBand } : null
+    const set = { type: 'cross' as const, setNumber, weight, reps, bandLoad: bandLoad ?? null, isAmrap: false, liftId }
     editCrossSet(absIdx, { reps, weight, bandLoad: bandLoad ?? null })
     if (!id) return
     try {
       await db.sets.update(id, { reps, weight, bandLoad: bandLoad ?? null })
+      settleSet(sessionId, set)
     } catch (err) {
       editCrossSet(absIdx, { reps: prevReps, weight: prevWeight, bandLoad: prevBandLoad ?? null })
       // Same as the linear edit: the row id is the identity, so the retry
@@ -659,7 +663,7 @@ export default function Workout() {
         .filter(s => s.liftId === liftId)
         .findIndex(s => s.id === id)
       const applies = () => workout.activeSession?.id === sessionId && blockIndex() !== -1
-      reportSaveFailure(err, 'edit', `Edit to ${section.block.movementName} set ${localIdx + 1} · ${weight}lb × ${reps}`,
+      reportSaveFailure(err, 'edit', section.block.movementName, set,
         async () => { if (applies()) await handleEditCross(section, blockIndex(), reps, weight, bandLoad) },
         applies)
     }
@@ -672,7 +676,7 @@ export default function Workout() {
       const logged = crossLogged(liftId)
       const last = logged.at(-1)
       if (!last || logged.length !== count) return
-      if (!await deleteRow(last.id)) return
+      if (!await deleteRow(last)) return
       deleteLastCrossSetFor(liftId)
     })
   }

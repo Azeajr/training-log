@@ -818,6 +818,22 @@ describe('History — cross sets in the session detail (F10)', () => {
     )!
     expect(panel.textContent).toMatch(/Squat/i)
   })
+
+  // One that was missing and is added in EDIT is the last row of the database.
+  it('has the sets in their order, whenever they were saved', async () => {
+    const { sessionId } = await seedWithCross()
+    await db.sets.add({ sessionId, type: 'main', setNumber: 3, weight: 220, reps: 5, isAmrap: true })
+    await db.sets.add({ sessionId, type: 'main', setNumber: 2, weight: 200, reps: 5, isAmrap: false })
+    renderHistory()
+    fireEvent.click(await screen.findByRole('button', { expanded: false, name: /Bench/ }))
+    await drain()
+
+    const panel = document.getElementById(
+      screen.getByRole('button', { expanded: true }).getAttribute('aria-controls')!,
+    )!
+    const weights = [...panel.querySelectorAll('span')].map(span => span.textContent!.trim()).filter(text => /^\d+lb$/.test(text))
+    expect(weights).toEqual(['185lb', '200lb', '220lb', '225lb', '225lb'])
+  })
 })
 
 // F20's third leg — a late lift read replacing the current lift's list — has

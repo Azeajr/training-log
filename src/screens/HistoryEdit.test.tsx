@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library'
+import { render, screen, fireEvent, waitFor, within } from '@solidjs/testing-library'
 import { createRouter } from '@solidjs/router'
 import HistoryEdit from './HistoryEdit'
 import { db } from '../db/index'
+import { gaps, recordSaveFailure, resetSaveFailures, type LostSet } from '../store/save-failure-store'
+import { loadSettings } from '../store/settings-store'
+import { toast } from '../store/toast-store'
+import type { Session, Settings } from '../types/domain'
 
 const mockNavigate = vi.fn()
 vi.mock('@solidjs/router', async () => {
@@ -34,6 +38,9 @@ function renderHistoryEdit(sessionId: number) {
     <Router />
   ))
 }
+
+/** A block of the lift's own list, by its heading. */
+const blockOf = async (heading: string) => (await screen.findByRole('heading', { name: heading })).parentElement!
 
 beforeEach(async () => {
   await Promise.all([
@@ -636,13 +643,13 @@ describe('HistoryEdit — set type rendering', () => {
   it('shows FSL section header for fsl set type', async () => {
     const { sessionId } = await seedSessionWithAllSetTypes()
     renderHistoryEdit(sessionId)
-    await waitFor(() => expect(document.body.textContent).toContain('FSL'))
+    await screen.findByRole('heading', { name: 'FSL' })
   })
 
   it('shows JOKER section header for joker set type', async () => {
     const { sessionId } = await seedSessionWithAllSetTypes()
     renderHistoryEdit(sessionId)
-    await waitFor(() => expect(document.body.textContent).toContain('JOKER'))
+    await screen.findByRole('heading', { name: 'JOKER' })
   })
 })
 
@@ -867,33 +874,19 @@ describe('HistoryEdit — cross sets', () => {
     return { sessionId, liftId, squatId, rowId }
   }
 
-  it('renders a section for them at all', async () => {
+  // Two rows under one CROSS heading could only be told apart by the name behind each.
+  it('has a section for each movement, so two blocks are not interchangeable', async () => {
     const { sessionId } = await seedWithCrossBlocks()
     renderHistoryEdit(sessionId)
-    await screen.findByText(/Bench/)
-    expect(await screen.findByText('CROSS')).toBeInTheDocument()
-  })
-
-  it('names the movement on each row, so two blocks are not interchangeable', async () => {
-    const { sessionId } = await seedWithCrossBlocks()
-    renderHistoryEdit(sessionId)
-    await screen.findByText('CROSS')
-    expect(screen.getByText('Squat')).toBeInTheDocument()
-    expect(screen.getByText('Row')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'CROSS · SQUAT' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'CROSS · ROW' })).toBeInTheDocument()
   })
 
   it('saves a corrected cross set', async () => {
     const { sessionId, squatId } = await seedWithCrossBlocks()
     renderHistoryEdit(sessionId)
-    await screen.findByText('CROSS')
-
-    // The Squat cross row's reps stepper: bump it 5 → 6.
-    const squatRow = screen.getByText('Squat').closest('div')!
-    const plus = Array.from(squatRow.querySelectorAll('button'))
-      .filter(b => b.getAttribute('aria-label') === 'Increase reps')
-    expect(plus.length).toBeGreaterThan(0)
-    fireEvent.click(plus[0])
-
+    // 5 → 6
+    fireEvent.click(within(await blockOf('CROSS · SQUAT')).getByRole('button', { name: 'Increase reps' }))
     fireEvent.click(screen.getByText('SAVE'))
 
     await waitFor(async () => {
@@ -906,13 +899,200 @@ describe('HistoryEdit — cross sets', () => {
   it('leaves the other block alone', async () => {
     const { sessionId, rowId } = await seedWithCrossBlocks()
     renderHistoryEdit(sessionId)
-    await screen.findByText('CROSS')
+    await screen.findByText('CROSS · ROW')
 
     const sets = await db.sets.where('sessionId').equals(sessionId).toArray()
     expect(sets.find(s => s.liftId === rowId)?.reps).toBe(8)
   })
 })
 
+
+// ── A set that is missing ───────────────────────────────────────────────────
+// History said "Add them by hand with EDIT", and EDIT had no way to add one to the lift or to a
+// cross-lift. Whatever was done about it, History went on saying that the set had failed to save.
+
+describe('HistoryEdit — a set that is missing', () => {
+  const seed = async ({ week = 1, sets = [], settings = {} }: {
+    week?: Session['week']
+    sets?: Partial<LostSet>[]
+    settings?: Partial<Settings>
+  } = {}) => {
+    await Promise.all([db.settings.clear(), db.liftSupplementals.clear(), db.trainingMaxes.clear()])
+    await db.settings.add({ id: 1, restTimer1: 90, restTimer2: 180, restTimerFail: 300, supplementalTemplate: 'fsl', ...settings } as Settings)
+    await loadSettings()
+    const liftId = await db.lifts.add({ name: 'Bench', order: 1, progressionIncrement: 5, baseWeight: 95, liftType: 'upper' })
+    const squatId = await db.lifts.add({ name: 'Squat', order: 2, progressionIncrement: 10, baseWeight: 135, liftType: 'lower' })
+    await db.trainingMaxes.add({ liftId: squatId, weight: 300, setAt: new Date() })
+    const cycleId = await db.cycles.add({ number: 1, startDate: new Date(), endDate: null })
+    const sessionId = await db.sessions.add({ cycleId, liftId, week, date: new Date('2026-12-28'), notes: null, status: 'completed' })
+    await db.sets.bulkAdd(sets.map(set => ({ sessionId, type: 'main', setNumber: 1, weight: 100, reps: 5, isAmrap: false, ...set } as const)))
+    return { liftId, squatId, sessionId }
+  }
+  const twoMainSets: Partial<LostSet>[] = [{ setNumber: 1, weight: 130 }, { setNumber: 2, weight: 150 }]
+  const lose = (sessionId: number, set: Partial<LostSet>, describe: string) => recordSaveFailure({
+    sessionId, describe, message: 'disk full', set: { type: 'main', setNumber: 3, weight: 170, reps: 7, isAmrap: true, bandLoad: null, ...set },
+  })
+  const rowsOf = (block: HTMLElement) => {
+    const numbers = within(block).getAllByTestId<HTMLInputElement>('stepper-input').map(input => Number(input.value))
+    return Array.from({ length: numbers.length / 2 }, (_, i) => numbers.slice(2 * i, 2 * i + 2))
+  }
+  const enter = (block: HTMLElement, field: number, value: string) => {
+    const input = within(block).getAllByTestId('stepper-input')[field]
+    fireEvent.input(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+  }
+  const saved = async (sessionId: number) =>
+    (await db.sets.where('sessionId').equals(sessionId).toArray()).map(s => [s.type, s.setNumber, s.weight, s.reps, s.isAmrap])
+  const save = async () => {
+    fireEvent.click(screen.getByText('SAVE'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+  }
+  const addButtons = () => screen.getAllByRole('button', { name: /^\+ ADD (?!ACCESSORY)/ }).map(b => b.getAttribute('aria-label') ?? b.textContent)
+
+  beforeEach(resetSaveFailures)
+
+  it('is listed at the top, and ADD puts it back with the numbers it had', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    lose(sessionId, {}, 'Main set 3 · 170lb × 7')
+    renderHistoryEdit(sessionId)
+    await screen.findByText('1 set failed to save')
+    fireEvent.click(screen.getByRole('button', { name: 'ADD Main set 3 · 170lb × 7' }))
+
+    const main = await blockOf('MAIN')
+    expect(rowsOf(main)).toEqual([[130, 5], [150, 5], [170, 7]])
+    expect(main).toHaveTextContent('AMRAP')
+    expect(screen.getByRole('button', { name: 'ADDED Main set 3 · 170lb × 7' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Not saved until you tap SAVE.')).toBeInTheDocument()
+    expect(gaps(), 'nothing is settled before it is saved').toHaveLength(1)
+
+    await save()
+    expect(await saved(sessionId)).toContainEqual(['main', 3, 170, 7, true])
+    expect(gaps()).toEqual([])
+  })
+
+  it('can be a change: APPLY puts its numbers on the set that is there', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    lose(sessionId, { setNumber: 2, weight: 155, reps: 6, isAmrap: false }, 'Edit to Main set 2 · 155lb × 6')
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: /^APPLY / }))
+    expect(rowsOf(await blockOf('MAIN'))).toEqual([[130, 5], [155, 6]])
+    await save()
+    expect(await saved(sessionId)).toEqual([['main', 1, 130, 5, false], ['main', 2, 155, 6, false]])
+    expect(gaps()).toEqual([])
+  })
+
+  it('can be let go, which SAVE makes final and BACK does not', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    lose(sessionId, {}, 'Main set 3 · 170lb × 7')
+    const { unmount } = renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss unsaved Main set 3 · 170lb × 7' }))
+    expect(screen.queryByText('1 set failed to save')).toBeNull()
+    fireEvent.click(screen.getByText('← BACK'))
+    expect(gaps()).toHaveLength(1)
+    unmount()
+    mockNavigate.mockClear()
+
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss unsaved Main set 3 · 170lb × 7' }))
+    await save()
+    expect(gaps()).toEqual([])
+    expect(await saved(sessionId)).toHaveLength(2)
+  })
+
+  it('is settled by adding it by hand just as well, but not by saving something else', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    lose(sessionId, {}, 'Main set 3 · 170lb × 7')
+    const { unmount } = renderHistoryEdit(sessionId)
+    enter(await blockOf('MAIN'), 0, '135')
+    await save()
+    expect(gaps()).toHaveLength(1)
+    unmount()
+    mockNavigate.mockClear()
+
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: '+ ADD SET to MAIN' }))
+    enter(await blockOf('MAIN'), 5, '4')
+    await save()
+    expect(await saved(sessionId)).toContainEqual(['main', 3, 150, 4, true])
+    expect(gaps()).toEqual([])
+  })
+
+  it('has no ADD if it was recorded before the set was kept with it', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    recordSaveFailure({ sessionId, describe: 'Main set 3 · 170lb × 7', message: 'disk full' })
+    renderHistoryEdit(sessionId)
+    await screen.findByText('Main set 3 · 170lb × 7')
+    expect(screen.queryByRole('button', { name: /^ADD / })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Dismiss unsaved/ })).toBeInTheDocument()
+  })
+
+  it('takes the first free number and the load of the last one, and is not saved without reps', async () => {
+    const { sessionId } = await seed({ sets: [
+      { setNumber: 1, weight: 130 }, { setNumber: 3, weight: 170, isAmrap: true },
+      { type: 'fsl', setNumber: 1, weight: 130, bandLoad: { bands: ['Green'], rawLoad: 180, assistance: 50, addedWeight: 0 } },
+    ] })
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: '+ ADD SET to MAIN' }))
+    const main = await blockOf('MAIN')
+    // Set 2, so it goes between the two. It is no AMRAP.
+    expect(rowsOf(main)).toEqual([[130, 5], [170, 0], [170, 5]])
+    expect(within(main).getAllByText('AMRAP')).toHaveLength(1)
+    expect(within(main).getByText('needs reps to be saved')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '+ ADD SET to FSL' }))
+    const fsl = await blockOf('FSL')
+    await waitFor(() => expect(within(fsl).getAllByRole('button', { name: 'Increase reps' })).toHaveLength(2))
+    fireEvent.click(within(fsl).getAllByRole('button', { name: 'Increase reps' })[1])
+    expect(within(fsl).queryByText('needs reps to be saved')).toBeNull()
+
+    await save()
+    expect(await saved(sessionId)).toEqual([
+      ['main', 1, 130, 5, false], ['main', 3, 170, 5, true], ['fsl', 1, 130, 5, false], ['fsl', 2, 130, 1, false],
+    ])
+    expect((await db.sets.toArray()).at(-1)).toMatchObject({ bandLoad: { bands: ['Green'], rawLoad: 180 } })
+  })
+
+  it('can be of any block the lift has. A warmup or a main set only while one is missing', async () => {
+    const warmups = [1, 2, 3].map(setNumber => ({ type: 'warmup', setNumber } as const))
+    const { sessionId, liftId, squatId } = await seed({ sets: [...warmups, ...twoMainSets] })
+    await db.liftSupplementals.add({ liftId, movementLiftId: squatId, weightMode: 'fsl', percent: null, sets: 5, reps: 10, order: 1 })
+    renderHistoryEdit(sessionId)
+    await screen.findByText('MAIN')
+    expect(addButtons()).toEqual(['+ ADD SET to MAIN', '+ ADD FSL SET', '+ ADD SQUAT SET', '+ ADD JOKER SET'])
+
+    fireEvent.click(screen.getByRole('button', { name: '+ ADD SET to MAIN' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ ADD SQUAT SET' }))
+    const squat = await blockOf('CROSS · SQUAT')
+    enter(squat, 0, '195')
+    enter(squat, 1, '10')
+    expect(addButtons()).toEqual(['+ ADD FSL SET', '+ ADD SET to SQUAT', '+ ADD JOKER SET'])
+    await save()
+    expect((await db.sets.toArray()).at(-1)).toMatchObject({ type: 'cross', liftId: squatId, setNumber: 1, weight: 195, reps: 10, isAmrap: false })
+  })
+
+  it('is no warmup and no joker on a deload, which has neither', async () => {
+    const { sessionId } = await seed({ week: 4, settings: { supplementalTemplate: 'bbb', deloadSupplemental: 'skip' } })
+    renderHistoryEdit(sessionId)
+    await screen.findByText('+ ADD MAIN SET')
+    expect(addButtons()).toEqual(['+ ADD MAIN SET'])
+  })
+
+  it('is still there to be saved when SAVE fails, which says so', async () => {
+    const { sessionId } = await seed({ sets: twoMainSets })
+    lose(sessionId, {}, 'Main set 3 · 170lb × 7')
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByRole('button', { name: 'ADD Main set 3 · 170lb × 7' }))
+    vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+    fireEvent.click(screen.getByText('SAVE'))
+    await waitFor(() => expect(toast()).toBe('Failed to save: disk full'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(gaps()).toHaveLength(1)
+    expect(await saved(sessionId)).toHaveLength(2)
+
+    await save()
+    expect(await saved(sessionId)).toContainEqual(['main', 3, 170, 7, true])
+    expect(gaps()).toEqual([])
+  })
+})
 
 it('edits recorded band loads without recalibrating untouched rounds', async () => {
   const { sessionId } = await seedSession()

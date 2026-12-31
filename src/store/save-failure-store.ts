@@ -1,4 +1,7 @@
 import { createSignal, flush } from 'solid-js'
+import { validBandLoad } from '../lib/band-loading'
+import { SET_TYPE_EDIT_ORDER } from '../lib/calc'
+import type { Set as TrainingSet } from '../types/domain'
 
 // A set that the user performed but the database refused to keep.
 //
@@ -18,6 +21,8 @@ export interface SaveFailure {
   sessionId: number
   /** What was lost, in the user's terms: "Main set 3 · 255lb × 8". */
   describe: string
+  /** The set itself. */
+  set?: LostSet
   /** The underlying error text, shown small. */
   message: string
   /** Re-attempt the write. Absent once the page has reloaded. */
@@ -33,11 +38,21 @@ export interface SaveFailure {
   retryApplies?: () => boolean
 }
 
+/** The numbers a set should have had. */
+export type LostSet = Omit<TrainingSet, 'id' | 'sessionId'>
+/** Which set of its session one is: what it is, not where it sits. */
+export interface SetName { type: string; setNumber: number; liftId?: number | null }
+
+export const isSameSet = (a: SetName, b: SetName): boolean =>
+  a.type === b.type && a.setNumber === b.setNumber && (a.liftId ?? null) === (b.liftId ?? null)
+
 /** The serializable half — what survives a reload. */
 export interface SessionGap {
   sessionId: number
   describe: string
   at: number
+  /** What EDIT in History puts back. Records made before it could have none. */
+  set?: LostSet
 }
 
 const STORAGE_KEY = 'session-gaps'
@@ -58,10 +73,21 @@ function loadGaps(): SessionGap[] {
       && Number.isInteger((g as SessionGap).sessionId)
       && typeof (g as SessionGap).describe === 'string'
       && typeof (g as SessionGap).at === 'number',
-    )
+    ).map(g => isLostSet(g.set) ? g : { sessionId: g.sessionId, describe: g.describe, at: g.at })
   } catch {
     return []
   }
+}
+
+/** It goes into the database from here, so it is checked like anything else that does. */
+function isLostSet(value: unknown): value is LostSet {
+  if (value == null || typeof value !== 'object') return false
+  const s = value as LostSet
+  return (SET_TYPE_EDIT_ORDER as readonly unknown[]).includes(s.type) && typeof s.isAmrap === 'boolean'
+    && Number.isInteger(s.setNumber) && s.setNumber > 0
+    && [s.weight, s.reps].every(n => Number.isFinite(n) && n >= 0)
+    && (s.liftId == null || Number.isInteger(s.liftId))
+    && (s.bandLoad == null || validBandLoad(s.bandLoad))
 }
 
 function persistGaps(gaps: SessionGap[]): void {
@@ -83,16 +109,37 @@ let nextId = 1
 export function recordSaveFailure(
   f: Omit<SaveFailure, 'id'>,
 ): number {
+  // One record a set: what is missing is what it was last given.
+  if (f.set) settleSet(f.sessionId, f.set)
   const id = nextId++
   setFailures(prev => [...prev, { ...f, id }])
-  const gap: SessionGap = { sessionId: f.sessionId, describe: f.describe, at: Date.now() }
-  setGaps(prev => {
-    const next = [...prev, gap].slice(-MAX_GAPS)
-    persistGaps(next)
-    return next
-  })
+  keepGaps(prev => [...prev, { sessionId: f.sessionId, describe: f.describe, at: Date.now(), ...(f.set && { set: f.set }) }].slice(-MAX_GAPS))
   flush()
   return id
+}
+
+const keepGaps = (change: (gaps: SessionGap[]) => SessionGap[]) => setGaps(prev => {
+  const next = change(prev)
+  if (next !== prev) persistGaps(next)
+  return next
+})
+
+/**
+ * A set is in the database the way it was last wanted: saved after all, changed, or taken back.
+ * What failed for it before is not missing any more.
+ */
+export function settleSet(sessionId: number, set: SetName): void {
+  const isOpen = (x: { sessionId: number; set?: LostSet }) => x.sessionId !== sessionId || !x.set || !isSameSet(x.set, set)
+  if (failures().every(isOpen) && gaps().every(isOpen)) return
+  setFailures(prev => prev.filter(isOpen))
+  keepGaps(prev => prev.filter(isOpen))
+  flush()
+}
+
+/** Let one record go, as nothing that has to be put right. */
+export function dropGap(gap: SessionGap): void {
+  keepGaps(prev => prev.filter(g => g !== gap))
+  flush()
 }
 
 /** Drop one banner entry and the gap record it created. */
@@ -102,12 +149,9 @@ export function clearSaveFailure(id: number): void {
   if (!f) return
   // Match on the same (sessionId, describe) pair the record was written with,
   // removing one occurrence — two identical failed sets should clear one each.
-  setGaps(prev => {
+  keepGaps(prev => {
     const i = prev.findIndex(g => g.sessionId === f.sessionId && g.describe === f.describe)
-    if (i === -1) return prev
-    const next = [...prev.slice(0, i), ...prev.slice(i + 1)]
-    persistGaps(next)
-    return next
+    return i === -1 ? prev : [...prev.slice(0, i), ...prev.slice(i + 1)]
   })
   flush()
 }
@@ -128,10 +172,9 @@ export const failuresForSession = (sessionId: number | undefined): SaveFailure[]
 export const gapsForSession = (sessionId: number): SessionGap[] =>
   gaps().filter(g => g.sessionId === sessionId)
 
-/** Test helper — drops both halves. */
+/** Drops both halves, all of them: they are about rows of a database that is being replaced. */
 export function resetSaveFailures(): void {
   setFailures([])
-  setGaps([])
-  persistGaps([])
+  keepGaps(() => [])
   flush()
 }
