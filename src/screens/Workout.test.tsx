@@ -1641,8 +1641,8 @@ describe('Workout screen — a set that was added and not logged yet', () => {
   })
 
   let screenLeft = () => {}
-  /** The warmups skipped, one cross-lift set logged, the lift done up to the button, and that tapped. */
-  const addSet = async ({ done, add }: { done: Parameters<typeof logSet>[0][]; add: RegExp }) => {
+  /** The warmups skipped, one cross-lift set logged, and the lift done up to the button. */
+  const openLift = async (done: Parameters<typeof logSet>[0][]) => {
     await db.lifts.add({ id: 2, name: 'Squat', order: 2, progressionIncrement: 10, baseWeight: 135, liftType: 'lower' })
     await db.trainingMaxes.add({ liftId: 2, weight: 300, setAt: new Date() })
     await db.liftSupplementals.add({ liftId: 1, movementLiftId: 2, weightMode: 'fsl', percent: null, sets: 5, reps: 5, order: 1 })
@@ -1652,8 +1652,18 @@ describe('Workout screen — a set that was added and not logged yet', () => {
     logCrossSet(set('cross', 1, 195))
     moveToSet(3 + done.length)
     screenLeft = renderWorkout().unmount
+    await screen.findAllByText('LOG')
+  }
+  /** And the button tapped. */
+  const addSet = async ({ done, add }: { done: Parameters<typeof logSet>[0][]; add: RegExp }) => {
+    await openLift(done)
     fireEvent.click(await screen.findByRole('button', { name: add }))
   }
+  const remove = async () => {
+    fireEvent.click(screen.getByText('REMOVE'))
+    await drain()
+  }
+  const failNextSave = () => vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
   /** The LOG of the lift itself. A cross-lift block has one too, further down. */
   const log = async () => {
     const before = workout.loggedSets.length
@@ -1684,7 +1694,7 @@ describe('Workout screen — a set that was added and not logged yet', () => {
       expect(workout.loggedCrossSets).toHaveLength(0)
     },
     'a cross-lift set could not be saved': async () => {
-      vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+      failNextSave()
       fireEvent.click(block('cross-').getByText('LOG'))
       await screen.findByText('RETRY')
     },
@@ -1723,7 +1733,7 @@ describe('Workout screen — a set that was added and not logged yet', () => {
 
   it('keeps it when it could not be saved', async () => {
     await addSet(JOKER)
-    vi.spyOn(db.sets, 'add').mockRejectedValueOnce(new Error('disk full'))
+    failNextSave()
     fireEvent.click(screen.getAllByText('LOG')[0])
     fireEvent.click(await screen.findByText('RETRY'))
     await waitFor(() => expect(workout.loggedSets.at(-1)).toMatchObject(JOKER.logsAs))
@@ -1746,6 +1756,66 @@ describe('Workout screen — a set that was added and not logged yet', () => {
     await undoIn('main')
     expect(screen.queryByText('JOKER SETS')).toBeNull()
     expect(await log()).toMatchObject({ type: 'main', setNumber: 3 })
+  })
+
+  it.each([['a joker', JOKER], ['an extra supplemental set', EXTRA]])('REMOVE takes %s off the plan, and it is offered again', async (_, added) => {
+    await addSet(added)
+    await remove()
+    expect(screen.queryByText('REMOVE')).toBeNull()
+    expect(screen.getByRole('button', { name: added.add })).toBeTruthy()
+    // As if it had never been added: nothing recorded, and nothing left to do in its place.
+    expect(workout.addedSets).toEqual([])
+    expect(workout.loggedSets).toHaveLength(added.done.length)
+    expect(workout.currentSetIndex).toBe(3 + added.done.length)
+  })
+
+  it('REMOVE hands LOG to the set after a joker', async () => {
+    await addSet(JOKER)
+    await remove()
+    expect(await log()).toMatchObject({ type: 'fsl+bbb', setNumber: 1 })
+  })
+
+  it('REMOVE leaves the current set alone when that is another one', async () => {
+    await addSet(EXTRA)
+    await undoIn('supplemental')
+    await remove()
+    expect(await log()).toMatchObject({ type: 'fsl+bbb', setNumber: 5 })
+    expect(screen.getByRole('button', { name: EXTRA.add })).toBeTruthy()
+  })
+
+  it('a LOG tapped just before REMOVE still logs the set it was tapped on', async () => {
+    await addSet(JOKER)
+    const button = screen.getByText('REMOVE')
+    fireEvent.click(screen.getAllByText('LOG')[0])
+    fireEvent.click(button)
+    await drain()
+    expect(workout.loggedSets.slice(JOKER.done.length)).toMatchObject([JOKER.logsAs])
+  })
+
+  it('RETRY is withdrawn once the set it would save is removed', async () => {
+    await addSet(JOKER)
+    failNextSave()
+    fireEvent.click(screen.getAllByText('LOG')[0])
+    await screen.findByText('RETRY')
+    await remove()
+    // The cursor is where it was, but on the first supplemental set.
+    expect(screen.queryByText('RETRY')).toBeNull()
+    expect(screen.getByText(/superseded/)).toBeTruthy()
+  })
+
+  it('RETRY does not save a supplemental set as the joker that went in before it', async () => {
+    await openLift(MAIN)
+    failNextSave()
+    fireEvent.click(screen.getAllByText('LOG')[0])
+    await screen.findByText('RETRY')
+    fireEvent.click(screen.getByRole('button', { name: JOKER.add }))
+    await drain()
+    expect(screen.queryByText('RETRY')).toBeNull()
+
+    // With the joker gone again it is the same set at the same place.
+    await remove()
+    fireEvent.click(screen.getByText('RETRY'))
+    await waitFor(() => expect(workout.loggedSets.at(-1)).toMatchObject({ type: 'fsl+bbb', setNumber: 1, weight: 130 }))
   })
 })
 

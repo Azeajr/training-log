@@ -159,6 +159,53 @@ describe('assistance completion and drop rounds', () => {
     expect(screen.getByRole('button', { name: 'Expand Plank' })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const reopen = () => { press('Expand Plank'); press('+ ADD SET') }
+
+  it('takes an added set away again, with what was entered for it', () => {
+    setup(ACCESSORY_SETS)
+    const before = screen.getByRole('heading').textContent
+    reopen()
+    press('Increase weight')
+    press('Decrease reps')
+    press('+ ADD DROP ROUND')
+    expect(screen.getByRole('heading')).toHaveTextContent('2.5lb')
+
+    press(`Remove Plank set ${ACCESSORY_SETS + 1}`)
+    expect(workout.activeAccessories[0].loggedSets).toHaveLength(ACCESSORY_SETS)
+    expect(screen.getByRole('button', { name: 'Expand Plank' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('heading').textContent).toBe(before)
+
+    reopen()
+    press('LOG')
+    expect(workout.activeAccessories[0].loggedSets.at(-1)).toMatchObject({ weight: 0, reps: 10, dropRounds: [] })
+  })
+
+  it('goes back to the band of the last set when an added one is taken away', () => {
+    addAccessory({ ...accessory([]), calculatedWeight: 145 })
+    render(() => <AccessoryLog accessory={workout.activeAccessories[0]} exercise={{ ...TIMED, type: 'reps', bandProfile: defaultBandProfile('Pull-ups') }} />)
+    for (let i = 0; i < ACCESSORY_SETS; i++) press('LOG')
+    const before = screen.getByRole('heading').textContent
+
+    reopen()
+    pickOnly('bands', 'Purple')
+    expect(screen.getByRole('heading').textContent).not.toBe(before)
+    fireEvent.click(screen.getByText('REMOVE'))
+    expect(screen.getByRole('heading').textContent).toBe(before)
+    reopen()
+    expect(pressedBands('bands')).toEqual(['Green'])
+  })
+
+  it('has nothing to remove on a planned set', () => {
+    setup(ACCESSORY_SETS)
+    reopen()
+    press('Undo last Plank set')
+    press(/Yes/)
+    // Set 3 of 3 again, and not an extra one.
+    expect(screen.getByRole('button', { name: 'LOG' })).toBeVisible()
+    expect(screen.queryByText('REMOVE')).toBeNull()
+  })
+
   it('starts completed exercises collapsed and reopens when undone below the target', () => {
     setup(ACCESSORY_SETS)
     fireEvent.click(screen.getByRole('button', { name: 'Expand Plank' }))

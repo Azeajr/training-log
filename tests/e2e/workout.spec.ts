@@ -214,6 +214,19 @@ test.describe('joker sets', () => {
     await expect(page.getByRole('button', { name: '+ JOKER SET' })).not.toBeVisible()
   })
 
+  test('REMOVE takes a pending joker off again, for good', async ({ page }) => {
+    await startWorkout(page)
+    await advanceToAmrap(page)
+    await logSet(page, 5)
+    await page.getByRole('button', { name: '+ JOKER SET' }).click()
+    await page.getByRole('button', { name: 'Remove joker set 1' }).click()
+    await expect(page.getByText('JOKER SETS')).not.toBeVisible()
+    await expect(page.getByRole('button', { name: '+ JOKER SET' })).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: '+ JOKER SET' })).toBeVisible()
+  })
+
   test('joker button reappears after joker logged at minimum reps', async ({ page }) => {
     await startWorkout(page)
     await advanceToAmrap(page)

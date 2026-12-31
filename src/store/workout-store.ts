@@ -231,16 +231,25 @@ const addTo = (s: WorkoutState, kind: AddedSet) => {
   if (!s.addedSets.includes(kind)) s.addedSets.push(kind)
 }
 
-/** Add a set to the plan. It waits there until it is logged. */
+const takeFrom = (s: WorkoutState, kind: AddedSet) => {
+  s.addedSets = s.addedSets.filter(k => k !== kind)
+}
+
+/** Add a set to the plan. It waits there until it is logged or removed. */
 export function addSet(kind: AddedSet) {
   mutate((s) => { addTo(s, kind) })
+}
+
+/** Take an added set off the plan again. Once it is logged, this does nothing: an undo does. */
+export function removeSet(kind: AddedSet) {
+  mutate((s) => { takeFrom(s, kind) })
 }
 
 /** Log a set. `added` says that it is the one that was added, so that no longer waits. */
 export function logSet(set: Set, added?: AddedSet) {
   mutate((s) => {
     s.loggedSets.push(set)
-    if (added) s.addedSets = s.addedSets.filter(kind => kind !== added)
+    if (added) takeFrom(s, added)
   })
 }
 
@@ -284,7 +293,7 @@ export function unskipSet(index: number) {
 export function deleteLastSet(added?: AddedSet) {
   mutate((s) => {
     const last = s.loggedSets.pop()
-    if (last?.type === 'main' || last?.type === 'joker') s.addedSets = s.addedSets.filter(kind => kind !== 'joker')
+    if (last?.type === 'main' || last?.type === 'joker') takeFrom(s, 'joker')
     if (added) addTo(s, added)
   })
 }

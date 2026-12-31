@@ -156,6 +156,26 @@ test('the rest bar grows no taller when a bell rings', async ({ page }) => {
   expect((await box(bar)).height).toBeLessThanOrEqual(resting.height)
 })
 
+// A weight that gains a decimal took the room REMOVE stood in. That went to a line of
+// its own, and the steppers went down 32px between one tap on "+" and the next.
+test('dialling the weight of an added set leaves its steppers where they are', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await completeSetupWizard(page)
+  await startWorkout(page)
+  await advanceToAmrap(page)
+  await logSet(page, 5)
+  await page.getByRole('button', { name: '+ JOKER SET' }).click()
+  const joker = page.locator('[data-section="joker"]')
+  await expect(joker.getByRole('button', { name: 'Remove joker set 1' })).toBeVisible()
+  const stepperTop = () => joker.locator('.panel').evaluate(panel =>
+    panel.querySelector('[data-testid="stepper-weight"]')!.getBoundingClientRect().top - panel.getBoundingClientRect().top)
+
+  const before = await stepperTop()
+  await joker.getByRole('button', { name: 'Increase weight' }).click()
+  await expect(joker.getByTestId('active-weight')).toHaveText('87.5lb')
+  expect(await stepperTop()).toBeCloseTo(before, 0)
+})
+
 // Safari's own bars leave 629px of this phone's 812.
 test('START WORKOUT is on the first screen of Today', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 629 })
