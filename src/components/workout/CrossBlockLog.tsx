@@ -50,20 +50,22 @@ export default function CrossBlockLog(props: Props) {
       <Show when={bandProfileFor(props.movement)}>
         <BandSettings entity={props.movement!} kind="lift" onSaved={props.onBandProfileSaved} />
       </Show>
-      <For each={props.sets}>
+      {/* By position, as in the lift's own sections: the sets still to do are new
+          objects after every rebuild, and a row made again forgets what was dialled. */}
+      <For keyed={false} each={props.sets}>
         {(s, i) => (
           <SetRow
-            set={{ ...s, isAmrap: false }}
-            isActive={props.cursor === i()}
-            isCompleted={i() < props.cursor}
-            loggedReps={props.logged[i()]?.reps}
-            loggedWeight={props.logged[i()]?.weight}
-            loggedBandLoad={props.logged[i()]?.bandLoad}
-            previousBandLoad={props.logged[i() - 1]?.bandLoad}
+            set={{ ...s(), isAmrap: false }}
+            isActive={props.cursor === i}
+            isCompleted={i < props.cursor}
+            loggedReps={props.logged[i]?.reps}
+            loggedWeight={props.logged[i]?.weight}
+            loggedBandLoad={props.logged[i]?.bandLoad}
+            previousBandLoad={props.logged[i - 1]?.bandLoad}
             bandProfile={props.bandProfile}
-            onLog={(reps, weight, bandLoad) => props.onLog(i(), reps, weight, bandLoad)}
-            onEdit={(reps, weight, bandLoad) => props.onEdit(i(), reps, weight, bandLoad)}
-            onDelete={i() === props.cursor - 1 ? props.onDelete : undefined}
+            onLog={(reps, weight, bandLoad) => props.onLog(i, reps, weight, bandLoad)}
+            onEdit={(reps, weight, bandLoad) => props.onEdit(i, reps, weight, bandLoad)}
+            onDelete={i === props.cursor - 1 ? props.onDelete : undefined}
             loading={props.loading}
           />
         )}

@@ -1,14 +1,13 @@
 import type { BandLoad, BandProfile } from '../types/domain'
 import BandSettings from '../components/forms/BandSettings'
 import { bandProfileFor } from '../lib/band-loading'
-import { createSignal, createEffect, For, Show, untrack } from 'solid-js'
+import { createMemo, createSignal, createEffect, flush, For, onCleanup, Show, untrack } from 'solid-js'
 import { useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Lift, Exercise, Session } from '../types/domain'
-import { workout, addSet, removeSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError } from '../store/workout-store'
+import { workout, addSet, removeSet, logSet, editSet, moveToSet, deleteLastSet, logCrossSet, editCrossSet, deleteLastCrossSetFor, skipSets, unskipSet, startRest, clearSession, setNotes, persistenceError, type ActiveAccessory } from '../store/workout-store'
 import {
   getSupplementalLabel, shouldShowJokerButton, isSupplementalType,
-  applyMainCascadeToSupplemental, supplementalSourceSetNumber,
   getCrossLabel, effectiveSupplementalWeek, restTypeAfterSet,
 } from '../lib/calc'
 import { ACCESSORY_SETS } from '../lib/calc'
@@ -67,6 +66,23 @@ interface LoadedCrossBlock {
   unplanned?: boolean
 }
 
+// Every set mutation — log, edit, undo, on the linear list and on the cross
+// blocks alike — runs through one queue, in tap order. These share a
+// positional model: `loggedSets[i]` is the set at position i of the plan, and
+// a rollback says "remove the last one", which is only true while one
+// mutation is in flight. Overlapping them let a failed earlier save pop a
+// later successful one, and let an undo run against a row whose insert had
+// not returned its id yet — removing nothing from the database and leaving
+// the row behind with no store entry (F14).
+//
+// One for the app, not for the screen: a set can still be on its way to the
+// database when the screen is left and opened again.
+const setMutations = createSerialQueue()
+
+/** What a set is, wherever it sits. */
+interface SetName { type: string; setNumber: number }
+const isSameSet = (a: SetName, b: SetName) => a.type === b.type && a.setNumber === b.setNumber
+
 /**
  * The index in `loggedSets` of the row belonging to a planned slot, or -1.
  *
@@ -74,8 +90,20 @@ interface LoadedCrossBlock {
  * carries too — rather than by where it sits in the plan. `logSet` appends, so
  * position only ever agreed with the plan while every set was logged in order.
  */
-const loggedIndexOf = (planned: { type: string; setNumber: number }) =>
-  workout.loggedSets.findIndex(l => l.type === planned.type && l.setNumber === planned.setNumber)
+const loggedIndexOf = (planned: SetName) => workout.loggedSets.findIndex(l => isSameSet(l, planned))
+
+/**
+ * The list on the page. A failed save outlives the screen it happened on, and its RETRY goes
+ * by the list that is open now, not by the one it was tapped in.
+ */
+let openList: {
+  /** Whether this set is the current one, still at this place. */
+  isCurrent: (set: SetName, at: number) => boolean
+  log: (set: SetName, reps: number, weight: number, bandLoad?: BandLoad | null) => Promise<void>
+} | null = null
+
+/** The sets logged in one cross-lift block, in order. */
+const crossLogged = (liftId: number) => workout.loggedCrossSets.filter(s => s.liftId === liftId)
 
 function SetSection(props: {
   sets: () => (WarmupSet | MainSet | JokerSet | FslSet | CrossSet)[]
@@ -148,8 +176,6 @@ export default function Workout() {
 
   const [lift, setLift] = createSignal<Lift | null>(null)
   const [supplementalTemplate, setSupplementalTemplate] = createSignal<SupplementalTemplate>('fsl')
-  const [allSets, setAllSets] = createSignal<ComposedSet[]>([])
-  const [crossSets, setCrossSets] = createSignal<CrossSet[]>([])
   const [crossBlocks, setCrossBlocks] = createSignal<LoadedCrossBlock[]>([])
   const [amrapTargets, setAmrapTargets] = createSignal<AmrapTarget[]>([])
   const [pickerSlot, setPickerSlot] = createSignal<AssistanceSlot | null>(null)
@@ -216,11 +242,10 @@ export default function Workout() {
   // The current set is the first one still to do. The cursor used to count on after a
   // log and back after an undo, which is the same set only while nothing was skipped.
   // With a warmup skipped it could stop on that one, or on a set already done, where no
-  // row has a LOG — and the lift could not go on. A plan that has just been set is
-  // passed in, because `allSets()` still reads the one before it (COMMON_MISTAKES #14).
-  const goToNextSet = (plan: ComposedSet[] = allSets()) => {
-    const next = plan.findIndex((planned, i) => !isSettled(planned, i))
-    moveToSet(next === -1 ? plan.length : next)
+  // row has a LOG — and the lift could not go on.
+  const goToNextSet = () => {
+    const next = allSets().findIndex((planned, i) => !isSettled(planned, i))
+    moveToSet(next === -1 ? allSets().length : next)
   }
 
   // Plate-loading for the session's own lift (warmup/main/joker/supplemental).
@@ -233,20 +258,25 @@ export default function Workout() {
     if (session) void untrack(loadData)
   })
 
-  // Thin wrapper over the pure derivation in lib/workout-compose: read the
-  // reactive inputs here, hand plain values across.
-  const composeSets = (
-    tm: number, week: 1 | 2 | 3 | 4, template: SupplementalTemplate, blocks = crossBlocks(),
-  ) =>
-    composeAllSets({
-      tm, week, template,
+  // The sets on the page follow from the plan that was loaded and from what the store holds.
+  // They used to be a copy, made again by every handler that changed something, and one that
+  // did not left an added set behind (#228) or a weight that was no longer right.
+  const [loadedFor, setLoadedFor] = createSignal<number | null>(null)
+  const composed = createMemo(() => {
+    const session = workout.activeSession
+    if (!session || session.id !== loadedFor()) return { all: [], cross: [] }
+    return composeAllSets({
+      tm: tmWeight(), week: session.week, template: supplementalTemplate(),
       floor: lift() ? liftWeightFloor(lift()!, settings.barWeight) : 0,
       deloadSupplemental: settings.deloadSupplemental,
       loggedSets: workout.loggedSets,
       added: workout.addedSets,
-      crossBlocks: blocks,
+      crossBlocks: crossBlocks(),
       loggedCrossSets: workout.loggedCrossSets,
     })
+  })
+  const allSets = (): ComposedSet[] => composed().all
+  const crossSets = (): CrossSet[] => composed().cross
 
   const loadData = async () => {
     const session = workout.activeSession
@@ -336,15 +366,14 @@ export default function Workout() {
     }
     setCrossBlocks(loaded)
 
-    const { all, cross, main } = composeSets(tm, session.week, template, loaded)
-    setAllSets(all)
-    setCrossSets(cross)
+    setLoadedFor(session.id ?? null)
+    flush()
     // A cursor saved while it still counted can be on a set with no LOG.
-    const current = all[workout.currentSetIndex]
-    if (current && isSettled(current, workout.currentSetIndex)) goToNextSet(all)
+    const current = allSets()[workout.currentSetIndex]
+    if (current && isSettled(current, workout.currentSetIndex)) goToNextSet()
 
     if (session.week !== 4) {
-      const amrapSet = main.find(s => s.isAmrap)
+      const amrapSet = mainSets().find(s => s.isAmrap)
       if (amrapSet) {
         const recent = await getRecentWorkingSets(db, session.liftId, settings.highRepDiscount)
         setRecentWorkingSets(recent)
@@ -352,19 +381,6 @@ export default function Workout() {
       }
     }
 
-  }
-
-  // One rebuild for every mutation, cross-lift included. The linear unkeyed
-  // lists update in place on a fresh-ref rebuild (no remount), so cross-only
-  // logging no longer needs a separate narrower rebuild to avoid the scroll yank.
-  // It starts over from the store, so what is only in `allSets` is gone after it.
-  const rebuildAllSets = () => {
-    const session = workout.activeSession
-    if (!session) return
-    const { all, cross } = composeSets(tmWeight(), session.week, supplementalTemplate())
-    setAllSets(all)
-    setCrossSets(cross)
-    return all
   }
 
   const targetsFor = (weight: number, recent = recentWorkingSets()): AmrapTarget[] =>
@@ -401,24 +417,30 @@ export default function Workout() {
     recordSaveFailure({ sessionId, describe, message, retry, retryApplies })
   }
 
-  // Every set mutation — log, edit, undo, on the linear list and on the cross
-  // blocks alike — runs through one queue, in tap order. These share a
-  // positional model: `loggedSets[i]` is the set at position i of the plan, and
-  // a rollback says "remove the last one", which is only true while one
-  // mutation is in flight. Overlapping them let a failed earlier save pop a
-  // later successful one, and let an undo run against a row whose insert had
-  // not returned its id yet — removing nothing from the database and leaving
-  // the row behind with no store entry (F14).
-  const setMutations = createSerialQueue()
+  /** Take a set out of the database. If that fails it is still logged, and the row still shows it. */
+  const deleteRow = async (id: number | undefined): Promise<boolean> => {
+    try {
+      if (id) await db.sets.delete(id)
+      return true
+    } catch (err) {
+      showToast(`Failed to undo set: ${err instanceof Error ? err.message : 'unknown error'}`)
+      return false
+    }
+  }
 
-  const handleDeleteSet = () => setMutations.run(async () => {
-    const sets = workout.loggedSets
-    const lastSet = sets[sets.length - 1]
-    if (!lastSet) return
-    if (lastSet.id) await db.sets.delete(lastSet.id)
-    deleteLastSet()
-    goToNextSet(rebuildAllSets())
-  })
+  // A tap can wait here for the one before it, and that one can fail or be the same tap
+  // again. So each says which set it means when it is made, not when its turn comes.
+  const handleDeleteSet = () => {
+    const last = workout.loggedSets.at(-1)
+    const target = last && { type: last.type, setNumber: last.setNumber }
+    return setMutations.run(async () => {
+      const lastSet = workout.loggedSets.at(-1)
+      if (!lastSet || !target || !isSameSet(lastSet, target)) return
+      if (!await deleteRow(lastSet.id)) return
+      deleteLastSet()
+      goToNextSet()
+    })
+  }
 
   const isPrCandidate = (type: string, weight: number, reps: number): boolean =>
     type !== 'warmup' && reps >= 1 && weight > 0
@@ -450,10 +472,25 @@ export default function Workout() {
   }
 
   const handleLog = (setIndex: number, reps: number, weight: number, bandLoad?: BandLoad | null) =>
-    setMutations.run(() => logSetAt(setIndex, reps, weight, bandLoad))
+    logPlanned(allSets()[setIndex], reps, weight, bandLoad)
 
-  const logSetAt = async (setIndex: number, reps: number, weight: number, bandLoad?: BandLoad | null) => {
+  const logPlanned = ({ type, setNumber }: SetName, reps: number, weight: number, bandLoad?: BandLoad | null) =>
+    setMutations.run(() => logNow({ type, setNumber }, reps, weight, bandLoad))
+
+  const list = {
+    isCurrent: (set: SetName, at: number) => {
+      const there = allSets()[at]
+      return workout.currentSetIndex === at && !!there && isSameSet(there, set)
+    },
+    log: logPlanned,
+  }
+  openList = list
+  onCleanup(() => { if (openList === list) openList = null })
+
+  const logNow = async (planned: SetName, reps: number, weight: number, bandLoad?: BandLoad | null) => {
+    const setIndex = allSets().findIndex(s => isSameSet(s, planned))
     const s = allSets()[setIndex]
+    if (!s || loggedIndexOf(s) !== -1) return
     const sessionId = workout.activeSession!.id!
     const setData = {
       sessionId,
@@ -470,9 +507,7 @@ export default function Workout() {
     // logged in cursor order, and writes a hole into `loggedSets` the moment a
     // warmup is skipped.
     const loggedIdx = workout.loggedSets.length - 1
-    // Re-derive the planned tail from the new logged state — this is what
-    // cascades an overridden weight into the not-yet-logged sets after it.
-    goToNextSet(rebuildAllSets())
+    goToNextSet()
 
     let dbId: number
     try {
@@ -480,7 +515,6 @@ export default function Workout() {
       editSet(loggedIdx, { id: dbId })
     } catch (err) {
       deleteLastSet(s.added)
-      rebuildAllSets()
       moveToSet(setIndex)
       // Toast for the glance, banner for the record. Retry replays the same
       // handler, so a success walks the full path (advance, PR check, rest)
@@ -493,16 +527,12 @@ export default function Workout() {
       // advance the cursor wrongly and misassign the row's id (F15). And the
       // cursor can stay while the set under it changes: an added one is removed,
       // or a joker goes in before it.
-      const applies = () => {
-        const there = allSets()[setIndex]
-        return workout.activeSession?.id === sessionId && workout.currentSetIndex === setIndex
-          && there?.type === s.type && there.setNumber === s.setNumber
-      }
+      const applies = () => workout.activeSession?.id === sessionId && !!openList?.isCurrent(planned, setIndex)
       reportSaveFailure(err, 'set', `${setLabel(s.type)} set ${s.setNumber} · ${weight}lb × ${reps}`,
         // Guarded inside the closure as well as outside it: the banner hides an
         // inapplicable retry, but the callback is held by whoever recorded it
         // and must refuse on its own terms.
-        async () => { if (applies()) await handleLog(setIndex, reps, weight, bandLoad) },
+        async () => { if (applies()) await openList!.log(planned, reps, weight, bandLoad) },
         applies)
       return
     }
@@ -544,23 +574,6 @@ export default function Workout() {
       reportSaveFailure(err, 'edit', `Edit to ${setLabel(type)} set ${setNumber} · ${weight}lb × ${reps}`,
         async () => { if (applies()) await handleEdit(rowIndex(), reps, weight, bandLoad) },
         applies)
-      return
-    }
-    // Editing the supplemental source set's weight re-cascades the pending
-    // supplemental sets; once one is logged, its override wins instead.
-    const template = supplementalTemplate()
-    if (type === 'main' && setNumber === supplementalSourceSetNumber(template)
-      && !workout.loggedSets.some(s => isSupplementalType(s.type))) {
-      setAllSets(sets => applyMainCascadeToSupplemental(sets, template, weight))
-    }
-    // Editing a main or joker set re-derives the pending (un-logged) joker's
-    // prescription — its chain base and increment both come from logged state.
-    if (type === 'main' || type === 'joker') {
-      const loggedJokerCount = workout.loggedSets.filter(s => s.type === 'joker').length
-      const pendingJokerWeight = nextJokerWeight()
-      setAllSets(sets => sets.map(s =>
-        s.type === 'joker' && s.setNumber > loggedJokerCount ? { ...s, weight: pendingJokerWeight } : s,
-      ))
     }
   }
 
@@ -570,7 +583,10 @@ export default function Workout() {
   const handleLogCross = (
     section: { block: LoadedCrossBlock; sets: CrossSet[] },
     localIdx: number, reps: number, weight: number, bandLoad?: BandLoad | null,
-  ) => setMutations.run(() => logCrossSetAt(section, localIdx, reps, weight, bandLoad))
+  ) => setMutations.run(async () => {
+    // A block counts its sets, so this one is next only while that many are logged.
+    if (crossLogged(section.block.movementLiftId).length === localIdx) await logCrossSetAt(section, localIdx, reps, weight, bandLoad)
+  })
 
   const logCrossSetAt = async (
     section: { block: LoadedCrossBlock; sets: CrossSet[] },
@@ -588,9 +604,7 @@ export default function Workout() {
       isAmrap: false,
       liftId: section.block.movementLiftId,
     }
-    const prevCross = crossSets()
     logCrossSet(setData)
-    rebuildAllSets()
     const idx = workout.loggedCrossSets.length - 1
     let dbId: number
     try {
@@ -598,7 +612,6 @@ export default function Workout() {
       editCrossSet(idx, { id: dbId })
     } catch (err) {
       deleteLastCrossSetFor(section.block.movementLiftId)
-      setCrossSets(prevCross)
       // A cross block has its own cursor: how many of its sets are logged. The
       // rollback puts it back to `localIdx`, and while it is still there this
       // retry refers to the same slot.
@@ -632,13 +645,11 @@ export default function Workout() {
     const previousBand = workout.loggedCrossSets[absIdx].bandLoad
     const prevBandLoad = previousBand ? { ...previousBand } : null
     editCrossSet(absIdx, { reps, weight, bandLoad: bandLoad ?? null })
-    rebuildAllSets()
     if (!id) return
     try {
       await db.sets.update(id, { reps, weight, bandLoad: bandLoad ?? null })
     } catch (err) {
       editCrossSet(absIdx, { reps: prevReps, weight: prevWeight, bandLoad: prevBandLoad ?? null })
-      rebuildAllSets()
       // Same as the linear edit: the row id is the identity, so the retry
       // re-finds its position within the block rather than trusting the old one.
       const blockIndex = () => workout.loggedCrossSets
@@ -651,25 +662,22 @@ export default function Workout() {
     }
   }
 
-  const handleDeleteCross = (section: { block: LoadedCrossBlock }) => setMutations.run(async () => {
+  const handleDeleteCross = (section: { block: LoadedCrossBlock }) => {
     const liftId = section.block.movementLiftId
-    const logged = workout.loggedCrossSets.filter(s => s.liftId === liftId)
-    const last = logged[logged.length - 1]
-    if (!last) return
-    if (last.id) await db.sets.delete(last.id)
-    deleteLastCrossSetFor(liftId)
-    rebuildAllSets()
-  })
-
-  const handleAddSet = (kind: AddedSet) => {
-    addSet(kind)
-    rebuildAllSets()
+    const count = crossLogged(liftId).length
+    return setMutations.run(async () => {
+      const logged = crossLogged(liftId)
+      const last = logged.at(-1)
+      if (!last || logged.length !== count) return
+      if (!await deleteRow(last.id)) return
+      deleteLastCrossSetFor(liftId)
+    })
   }
 
   // In the queue with the rest: a LOG tapped just before it still means this set.
   const handleRemoveSet = (kind: AddedSet) => setMutations.run(async () => {
     removeSet(kind)
-    goToNextSet(rebuildAllSets())
+    goToNextSet()
   })
 
   const proceedAfterSession = async () => {
@@ -1023,6 +1031,9 @@ export default function Workout() {
       effectiveSupplementalWeek(workout.activeSession?.week ?? 1, settings.deloadSupplemental) ?? 1,
     )
 
+  /** The plan, what went beyond it, and one that was added and still waits. */
+  const accessoryTotal = (acc: ActiveAccessory) => Math.max(ACCESSORY_SETS, acc.loggedSets.length) + (acc.adding ? 1 : 0)
+
   // Every block of work in the session, linear and independent alike, in the
   // order it appears on the page. Feeds the session bar: what's logged, what's
   // still owed, and where to scroll to get there. An assistance slot nobody
@@ -1070,7 +1081,7 @@ export default function Workout() {
         id: `assist-${section}`,
         label: SECTION_LABEL[section],
         done: acc ? acc.loggedSets.length : 0,
-        total: acc ? ACCESSORY_SETS : 0,
+        total: acc ? accessoryTotal(acc) : 0,
       })
     }
     for (const acc of extraAccessories()) {
@@ -1078,7 +1089,7 @@ export default function Workout() {
         id: `assist-extra-${acc.exerciseId}`,
         label: acc.exerciseName.toUpperCase(),
         done: acc.loggedSets.length,
-        total: ACCESSORY_SETS,
+        total: accessoryTotal(acc),
       })
     }
     return out
@@ -1241,7 +1252,7 @@ export default function Workout() {
             </Show>
             <Show when={showJokerButton()}>
               <Button
-                onClick={() => handleAddSet('joker')}
+                onClick={() => addSet('joker')}
                 class="w-full border border-warn text-warn py-3 font-mono text-xs tracking-widest hover:bg-warn/10 mt-4"
               >
                 + JOKER SET  {nextJokerWeight()}lb
@@ -1275,7 +1286,7 @@ export default function Workout() {
               </CollapsibleSection>
               <Show when={workout.loggedSets.filter(s => isSupplementalType(s.type)).length >= fslSets().length}>
                 <Button
-                  onClick={() => handleAddSet('supplemental')}
+                  onClick={() => addSet('supplemental')}
                   class="w-full border border-border text-muted py-2 font-mono text-xs tracking-widest hover:border-accent hover:text-accent mt-2"
                 >
                   + ADD SET
@@ -1341,9 +1352,13 @@ export default function Workout() {
                       </Button>
                     }
                   >
-                    <AccessoryLog accessory={acc()!} exercise={exercises().find(e => e.id === acc()!.exerciseId)} onExerciseClick={id => setHistoryExerciseId(id)}
-                      onBandProfileSaved={bandProfile => setExercises(list => list.map(e =>
-                        e.id === acc()!.exerciseId ? { ...e, bandProfile } : e))} />
+                    {/* By exercise: another one in the slot gets a card of its own, not this one's numbers.
+                        The swap button stays, because the focus comes back to it. */}
+                    <Show when={acc()?.exerciseId} keyed>
+                      <AccessoryLog accessory={acc()!} exercise={exercises().find(e => e.id === acc()!.exerciseId)} onExerciseClick={id => setHistoryExerciseId(id)}
+                        onBandProfileSaved={bandProfile => setExercises(list => list.map(e =>
+                          e.id === acc()!.exerciseId ? { ...e, bandProfile } : e))} />
+                    </Show>
                     <Button
                       onClick={() => setPickerSlot(section)}
                       class="text-faint text-xs font-mono hover:text-accent tracking-widest pl-2"

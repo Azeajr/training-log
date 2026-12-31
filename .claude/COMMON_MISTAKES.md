@@ -78,7 +78,7 @@ so there is no await gap between the check and the deletes. Never trust the stor
 **Symptom**: Page scroll jumps to the active set on an unrelated action; hold-to-repeat on a Stepper
 dies mid-press; a row's `ref` callback re-fires for no reason.
 **Check**: Solid's `<For>` keys by object reference. Recomputing a list into fresh objects — as
-`rebuildAllSets` does — remounts every row even when the values are identical.
+`composeAllSets` does — remounts every row even when the values are identical.
 **Fix**: Use `<For keyed={false}>` for positional lists (the set list, the stepper rows). It updates
 rows in place, so refs and effects fire only on a genuine value transition; the item is an accessor and
 the index a plain number. Reserve the keyed default for lists whose identity is stable and whose order actually moves. For rows

@@ -38,6 +38,7 @@ export default defineConfig(() => {
         // Entry points and test scaffolding: no logic worth a denominator.
         'src/main.tsx',
         'src/test-setup.ts',
+        'src/test/**',
         'src/db/sqlite-test-client.ts',
         'src/vite-env.d.ts',
         'src/types/**',

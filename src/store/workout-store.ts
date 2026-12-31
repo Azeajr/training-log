@@ -1,6 +1,7 @@
 import { createEffect, createSignal, createStore, flush } from 'solid-js'
 import type { Session, Set, AccessorySet } from '../types/domain'
 import type { AssistanceSlot } from '../lib/assistance'
+import { ACCESSORY_SETS } from '../lib/calc'
 import type { AddedSet } from '../lib/workout-compose'
 
 export type RestType = 'normal' | 'fail'
@@ -14,6 +15,8 @@ export interface ActiveAccessory {
   // Which assistance slot this fills. Absent (legacy/extra) accessories append
   // freely; the three fixed slots hold one exercise each.
   slot?: AssistanceSlot
+  /** A set was added beyond the plan and is still to be logged. */
+  adding?: boolean
   // Free-text note for this exercise within this session. Optional rather than
   // defaulted to '' so accessories rehydrated from a pre-feature localStorage
   // snapshot (see PERSISTED_VALIDATORS) don't need a shape migration.
@@ -391,7 +394,21 @@ const accessory = (s: WorkoutState, exerciseId: number): ActiveAccessory | undef
   s.activeAccessories.find((a) => a.exerciseId === exerciseId)
 
 export function logAccessorySet(exerciseId: number, set: Partial<AccessorySet>) {
-  mutate((s) => { accessory(s, exerciseId)?.loggedSets.push(set) })
+  mutate((s) => {
+    const target = accessory(s, exerciseId)
+    if (!target) return
+    // One of the planned sets leaves an added one waiting behind it.
+    if (target.loggedSets.length >= ACCESSORY_SETS) target.adding = false
+    target.loggedSets.push(set)
+  })
+}
+
+/** Add a set beyond the plan, or take it away again before it is logged. */
+export function setAccessoryAdding(exerciseId: number, adding: boolean) {
+  mutate((s) => {
+    const target = accessory(s, exerciseId)
+    if (target) target.adding = adding
+  })
 }
 
 export function editAccessorySet(
