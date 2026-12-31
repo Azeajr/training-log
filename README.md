@@ -51,7 +51,7 @@ pnpm test               # unit + component integration (Vitest)
 pnpm test:e2e           # end-to-end (Playwright) against the production build
 pnpm test:coverage      # coverage report (v8)
 pnpm test:mutation      # mutation score (Stryker, in a throwaway copy of the tree)
-pnpm test:walk          # the workout screen in every order of taps (half a minute)
+pnpm test:walk          # the workout, PT and History's editor in every order of taps (a minute)
 pnpm smoke              # production smoke: headers, SW, persistence, offline (needs dist/)
 pnpm verify:sw          # service-worker and notification legs (builds first)
 pnpm icons              # public/*.png from favicon.svg, after editing it
@@ -110,7 +110,16 @@ Tests are split into three layers:
 
 Component integration tests render the full component tree and interact through the DOM. Every screen exercises the full stack: UI event → SolidJS store → in-process SQLite (no Worker, no OPFS) → rendered output. The vitest alias `/sqlite-client$/` swaps the production worker-based client for the in-process one, which shares the rest of the query layer. No DB layer is mocked.
 
-The workout screen can be worked in any order, so `src/screens/Workout.walk-*.test.tsx` do not list cases. `src/test/workout-rules.ts` says what each tap should lead to, without using the app's code. The walks do every action right after every other, and everything there is to do in every state of a short plan (one supplemental and one assistance set), and compare the page, the database and the stored session with the rules after each tap. A failure prints the taps that lead to it. When a rule of the screen changes, change it there too. They are not part of `pnpm test`: run `pnpm test:walk` after changing `Workout.tsx`, `workout-compose.ts` or `workout-store.ts`. CI always runs it. `WALK=full pnpm test:walk` goes deeper and takes about twenty minutes.
+Some screens can be worked in any order, so their `src/screens/*.walk-*.test.tsx` do not list cases. Rules in `src/test` say what each tap should lead to, without using the app's code:
+
+| What | Rules |
+|---|---|
+| The workout screen, and its assistance cards | `workout-rules.ts`, `assistance-walk.tsx` |
+| A workout from START to its end, left, resumed or lost on the way | `session-walk.tsx` |
+| EDIT in History | `history-edit-walk.tsx` |
+| PT: the routines, a run, and a run that is over and gets corrected | `pt-walk.tsx` |
+
+The walks do every action right after every other, or everything there is to do in every state of a small case, and compare the page, the database and what is stored on the phone with the rules after each tap. A failure prints the taps that lead to it. When a rule of a screen changes, change it there too. They are not part of `pnpm test`: run `pnpm test:walk` after changing one of these screens or its store. CI always runs it. `WALK=full pnpm test:walk` goes deeper and takes about twenty-five minutes.
 
 Coverage gate: every file under `src/` with named exclusions (see `vite.config.ts` for the thresholds).
 Mutation testing runs over `src/lib`; the Stryker run fails below a 40% score, with 80% as the target.
