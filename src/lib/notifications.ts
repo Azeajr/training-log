@@ -200,6 +200,8 @@ export function scheduleRest(
   restStartedAt: number,
   restType: 'normal' | 'fail',
   t: RestThresholds = DEFAULT_REST_THRESHOLDS,
+  /** Whether a bell that is past due rings at once, or not at all. */
+  { late = true } = {},
 ): void {
   trace('notify.scheduleRest', {
     restStartedAt, restType, t,
@@ -207,7 +209,7 @@ export function scheduleRest(
     controlled: swController() != null,
   })
   cancelRest()
-  const targets = restNotificationTargets(restStartedAt, restType, t)
+  const targets = restNotificationTargets(restStartedAt, restType, t).filter(({ fireAt }) => late || fireAt > Date.now())
   if (targets.length === 0) return
   schedulePage(REST_TAG, targets)
   scheduleSw(targets)

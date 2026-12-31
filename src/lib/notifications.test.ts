@@ -155,6 +155,14 @@ describe('notifications — page timers, no SW (dev preview fallback)', () => {
     expect(notifCalls[0].opts.tag).toBe('rest-timer')
   })
 
+  it('leaves out what is past due if it is told to, and keeps the rest', () => {
+    scheduleRest(NOW - 100_000, 'normal', undefined, { late: false })
+    vi.advanceTimersByTime(0)
+    expect(notifCalls).toHaveLength(0)
+    vi.advanceTimersByTime(80_000)
+    expect(notifCalls.map(call => call.opts.body)).toEqual(['Second bell — go if ready'])
+  })
+
   it('a past-due rest cancelled in the same tick never fires', () => {
     scheduleRest(NOW - 200_000, 'normal')
     cancelRest()

@@ -160,7 +160,7 @@ export default function AccessoryLog(props: Props) {
       distance: type() === 'distance' ? distance() : null,
     }
     logAccessorySet(props.accessory.exerciseId, set)
-    startRest(type() === 'reps' ? restTypeAfterSet(reps(), ACCESSORY_REPS) : 'normal')
+    startRest(type() === 'reps' ? restTypeAfterSet(reps(), ACCESSORY_REPS) : 'normal', set)
     clearEntry()
   }
 

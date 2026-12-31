@@ -5,9 +5,10 @@ import { createRouter } from '@solidjs/router'
 import ConfirmationDialog from '../components/modals/ConfirmationDialog'
 import { db } from '../db/index'
 import { ConfirmationContext, createConfirmation } from '../hooks/use-confirmation'
+import { isSupplementalType } from '../lib/calc'
 import Workout from '../screens/Workout'
 import { failures, resetSaveFailures } from '../store/save-failure-store'
-import { loadSettings } from '../store/settings-store'
+import { loadSettings, updateSettings } from '../store/settings-store'
 import { clearSession, setupWorkoutPersistence, startSession, workout } from '../store/workout-store'
 import type { Session, Settings } from '../types/domain'
 import { settle, type Page } from './walk'
@@ -108,9 +109,14 @@ export function tapFor(state: State, action: string): void {
   else if (action.startsWith('cross dial')) dialUp(() => currentRow([block]))
   else if (action.startsWith('cross undo')) undoIn(block)
   else if (action.startsWith('cross change')) changeIn(block, state.cross[Number(liftId)].length - 1)
+  else if (action === 'SKIP REST') fireEvent.click(skipRest()!)
   // The rest is named after its button: SKIP REMAINING WARMUPS, + ADD SET, RETRY, dismiss.
   else tap(document, action)
 }
+
+export const skipRest = () => document.querySelector('[aria-label="SKIP REST"]')
+export const restOnPage = () =>
+  `rest: ${skipRest() ? `since tap ${workout.restStartedAt! - START}${workout.restType === 'fail' ? ', after a miss' : ''}` : 'none'}`
 
 function read(row: HTMLElement): string {
   const texts = [...row.querySelectorAll('span')].map(span => span.textContent!.trim())
@@ -130,6 +136,7 @@ async function describePage(plan: Plan): Promise<string[]> {
   // With no assistance exercise chosen, or its card would have one too.
   if (buttonsIn(document, '+ ADD SET').length > 0) out.push('offers another supplemental set')
   if (buttonsIn(document, 'SKIP REMAINING WARMUPS').length > 0) out.push('offers to skip the warmups')
+  out.push(restOnPage())
 
   const counts = [...document.querySelectorAll('[data-layout-anchor="session-bar"] li button')].map(el => el.textContent!.trim())
   out.push(`bar: ${buttonsIn(document, 'COMPLETE SESSION').length > 0 ? 'all work logged' : counts.filter(text => !text.endsWith('—')).join(', ')}`)
@@ -142,7 +149,7 @@ async function describePage(plan: Plan): Promise<string[]> {
   const rows = await db.sets.toArray()
   out.push(`database: ${rows.map(row => row.type === 'cross'
     ? `cross ${row.liftId} ${row.setNumber} ${row.weight} x ${row.reps}`
-    : `${row.type === 'fsl' ? 'supplemental' : row.type} ${row.setNumber} ${row.weight} x ${row.reps}`).sort().join(', ')}`)
+    : `${isSupplementalType(row.type) ? row.type.toUpperCase() : row.type} ${row.setNumber} ${row.weight} x ${row.reps}`).sort().join(', ')}`)
 
   // Never expected. A folded section can hide a set, and a reload brings back what was stored.
   if (KINDS.flatMap(rowsIn).find(isCurrent)?.closest('[hidden]')) out.push('the current set is folded away')
@@ -169,15 +176,24 @@ const leave = async () => {
   await settle()
 }
 
-export const leaveAndComeBack = async (plan: Plan) => {
+export const leaveAndComeBack = async (plan: Plan, meanwhile?: () => Promise<void>) => {
   await leave()
+  await meanwhile?.()
   await show(plan)
 }
+
+/** The clock only goes on from tap to tap, so the start of a rest says which tap it was. */
+const START = new Date('2026-01-06T18:00:00').getTime()
+let taps = 0
+const setTaps = (count: number) => { vi.setSystemTime(START + (taps = count)) }
+export const nextTap = () => setTaps(taps + 1)
 
 /** A bench day at a training max of 200, with whatever `seed` puts in the database first. */
 export async function openWorkout(plan: Plan, seed?: () => Promise<void>): Promise<void> {
   await leave()
   vi.restoreAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  setTaps(0)
   clearSession()
   resetSaveFailures()
   await Promise.all([
@@ -212,9 +228,12 @@ export const persistWorkout = () => createRoot(() => { setupWorkoutPersistence()
 export const workoutPage = (plan: Plan): Page<State> => ({
   open: () => openWorkout(plan),
   perform: async (state, action) => {
+    nextTap()
     const make = async (what: string, on = state) => {
       if (what === 'leave and come back') await leaveAndComeBack(plan)
-      else if (what === 'FINISH and go on') {
+      else if (what.startsWith('choose ')) {
+        await leaveAndComeBack(plan, () => updateSettings({ supplementalTemplate: what.includes('BBB') ? 'bbb' : 'fsl' }))
+      } else if (what === 'FINISH and go on') {
         tap(document, 'FINISH')
         await settle()
         tap(document.querySelector('[role="alertdialog"]'), 'CONTINUE WORKOUT')
@@ -224,9 +243,10 @@ export const workoutPage = (plan: Plan): Page<State> => ({
     const pair = asPair(action)
     if (pair) {
       const letGo = holdNextSave(pair.refused)
-      await make(pair.first)
-      for (let i = 0; i < pair.times; i++) await make(pair.second, shownWhileSaving(plan, state, pair.first))
-      letGo()
+      try {
+        await make(pair.first)
+        for (let i = 0; i < pair.times; i++) await make(pair.second, shownWhileSaving(plan, state, pair.first))
+      } finally { letGo() }
     } else if (action.endsWith(', not saved')) {
       holdNextSave(true)()
       await make(action.slice(0, -', not saved'.length))

@@ -78,7 +78,7 @@ export function applyMainCascadeToSupplemental<T extends { type: string; weight:
   return sets.map(s => s.type === template ? { ...s, weight: sourceSetWeight } : s)
 }
 
-/** The sets still to do weigh what the last one that was done did. */
+/** The sets still to do weigh what the last one that was done did, if that was of the same scheme. */
 export function applySupplementalOverride<T extends { type: string; setNumber: number; weight: number }>(
   computed: T[],
   loggedSets: ReadonlyArray<{ type: string; setNumber: number; weight: number }>,
@@ -88,7 +88,7 @@ export function applySupplementalOverride<T extends { type: string; setNumber: n
   const logged = loggedSets.filter(s => s.type === template)
   if (logged.length === 0) return computed
   const override = logged[logged.length - 1].weight
-  return computed.map(s => logged.some(l => l.setNumber === s.setNumber) ? s : { ...s, weight: override })
+  return computed.map(s => s.type !== template || logged.some(l => l.setNumber === s.setNumber) ? s : { ...s, weight: override })
 }
 
 export type RestPhase = 'idle' | 'nudge' | 'warning' | 'critical'
@@ -559,8 +559,10 @@ export function getSupplementalLabel(
   sets: FslSet[],
   week: 1 | 2 | 3 | 4,
 ): string | null {
-  if (sets.length === 0) return null
-  const count = `${sets.length} × ${sets[0].reps}`
+  // The list can hold sets of another scheme, done before it was changed in Settings.
+  const own = sets.filter(s => s.type === template)
+  if (own.length === 0) return null
+  const count = `${own.length} × ${own[0].reps}`
   switch (template) {
     case 'fsl':     return `FSL  ${count}`
     case 'ssl':     return `SSL  ${count}`

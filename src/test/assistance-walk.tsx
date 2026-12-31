@@ -2,7 +2,7 @@ import { fireEvent } from '@solidjs/testing-library'
 import { db } from '../db/index'
 import { workout } from '../store/workout-store'
 import { settle, type Page, type Rules } from './walk'
-import { buttonsIn, leaveAndComeBack, openWorkout, tap } from './workout-page'
+import { buttonsIn, leaveAndComeBack, nextTap, openWorkout, restOnPage, skipRest, tap } from './workout-page'
 import type { Plan } from './workout-rules'
 
 /**
@@ -11,15 +11,17 @@ import type { Plan } from './workout-rules'
  */
 
 interface Numbers { weight: number; reps: number }
+/** The tap it came with. The rest after it goes by that. */
+interface Logged extends Numbers { tap: number }
 interface Card extends Numbers {
   exercise: string
-  sets: Numbers[]
+  sets: Logged[]
   /** A set was added beyond the plan and is still to do. */
   adding: boolean
   /** The logged set that is open for a change, and what it says by now. */
   open: (Numbers & { index: number }) | null
 }
-interface State { slot: Card | null; beside: Card[] }
+interface State { slot: Card | null; beside: Card[]; taps: number; /** SKIP ends the rests up to this tap. */ skippedAt: number }
 
 export interface AssistancePlan {
   /** Exercises that can go in the slot, by what they are prescribed. */
@@ -27,13 +29,16 @@ export interface AssistancePlan {
   sets: number
   /** Sets logged in one card, the added ones included. */
   upTo: number
-  also: ('change' | 'dial' | 'reopen')[]
+  also: ('change' | 'dial' | 'reopen' | 'skip rest')[]
 }
 
 const REPS = 10
-const fresh = (plan: AssistancePlan, exercise: string, sets: Numbers[] = [], adding = false): Card =>
+const fresh = (plan: AssistancePlan, exercise: string, sets: Logged[] = [], adding = false): Card =>
   ({ exercise, weight: sets.at(-1)?.weight ?? plan.exercises[exercise], reps: REPS, sets, adding, open: null })
 const cardsOf = (state: State) => [...(state.slot ? [state.slot] : []), ...state.beside]
+/** Rests from the sets that are there, the running one first. */
+const rests = (state: State) => cardsOf(state).flatMap(card => card.sets.map((set, i) => ({ of: `${card.exercise} ${i + 1}`, tap: set.tap })))
+  .filter(rest => rest.tap > state.skippedAt).sort((a, b) => b.tap - a.tap)
 const isDone = (plan: AssistancePlan, card: Card) => card.sets.length >= plan.sets && !card.adding
 const waitsForAdded = (plan: AssistancePlan, card: Card) => card.adding && card.sets.length >= plan.sets
 
@@ -63,11 +68,14 @@ export function assistanceRules(plan: AssistancePlan): Rules<State> {
       out.push(`take away ${exercise}`)
     }
     if (also('reopen')) out.push('leave and come back')
+    if (also('skip rest') && rests(state).length > 0) out.push('SKIP REST')
     return out
   }
 
   function step(before: State, action: string): State {
     const state = structuredClone(before)
+    state.taps++
+    if (action === 'SKIP REST') return { ...state, skippedAt: state.taps }
     const [, what, exercise, more] = /^(choose|swap for|LOG|dial|undo|SAVE|cancel|open|\+ ADD SET|REMOVE|take away|leave) (\w+) ?(.*)$/.exec(action)!
     const card = cardsOf(state).find(c => c.exercise === exercise)!
     if (what === 'choose' || what === 'swap for') {
@@ -80,7 +88,7 @@ export function assistanceRules(plan: AssistancePlan): Rules<State> {
     } else if (what === 'LOG') {
       // One of the planned sets leaves an added one waiting behind it.
       if (card.sets.length >= plan.sets) card.adding = false
-      card.sets.push({ weight: card.weight, reps: card.reps })
+      card.sets.push({ weight: card.weight, reps: card.reps, tap: state.taps })
       card.reps = REPS
     } else if (what === 'dial') {
       card.weight += 5
@@ -91,7 +99,7 @@ export function assistanceRules(plan: AssistancePlan): Rules<State> {
       card.open = { index: Number(more) - 1, weight: weight + 5, reps: reps + 1 }
     } else if (what === 'SAVE') {
       const { index, weight, reps } = card.open!
-      card.sets[index] = { weight, reps }
+      Object.assign(card.sets[index], { weight, reps })
       card.open = null
     } else if (what === 'cancel') card.open = null
     else if (what === '+ ADD SET') card.adding = true
@@ -112,7 +120,7 @@ export function assistanceRules(plan: AssistancePlan): Rules<State> {
     card.exercise, card.sets.length, card.adding, card.reps !== REPS, card.open?.index,
     // It keeps the weight of a set that was undone, and that shows in what is logged next.
     card.weight === (card.sets.at(-1)?.weight ?? plan.exercises[card.exercise]),
-  ])])
+  ]), rests(state).slice(0, 2).map(rest => rest.of)])
 
   function expected(state: State): string[] {
     const count = (card: Card) => `${card.sets.length}/${Math.max(plan.sets, card.sets.length) + (card.adding ? 1 : 0)}`
@@ -126,11 +134,12 @@ export function assistanceRules(plan: AssistancePlan): Rules<State> {
           : [`${card.exercise} ${card.sets.length + 1}: current ${card.weight} x ${card.reps}${waitsForAdded(plan, card) ? ' with REMOVE' : ''}`]),
         `bar: ${card === state.slot ? 'PUSH' : card.exercise.toUpperCase()} ${count(card)}`,
       ]),
+      `rest: ${rests(state).length > 0 ? `since tap ${rests(state)[0].tap}` : 'none'}`,
       `held: ${cardsOf(state).map(card => `${card.exercise} ${card.sets.map(set => `${set.weight} x ${set.reps}`).join(', ')}`).sort().join('; ')}`,
     ]
   }
 
-  return { start: () => ({ slot: null, beside: [] }), actions, step, key, expected }
+  return { start: () => ({ slot: null, beside: [], taps: 0, skippedAt: 0 }), actions, step, key, expected }
 }
 
 /** A deload day has the shortest plan, and nothing of the lift is done here. */
@@ -153,6 +162,7 @@ const dialUp = (root: () => HTMLElement | null | undefined) => {
 }
 
 async function perform(action: string): Promise<void> {
+  if (action === 'SKIP REST') { fireEvent.click(skipRest()!); return }
   const [, what, exercise, more] = /^(choose|swap for|LOG|dial|undo|SAVE|cancel|open|\+ ADD SET|REMOVE|take away|leave) (\w+) ?(.*)$/.exec(action)!
   if (what === 'leave') return leaveAndComeBack(DAY)
   if (what === 'choose' || what === 'swap for') {
@@ -206,6 +216,7 @@ function seen(): string[] {
   for (const count of document.querySelectorAll('[data-layout-anchor="session-bar"] li button')) {
     if (/^(PUSH|DIPS|FLYES) \d/.test(count.textContent!.trim())) out.push(`bar: ${count.textContent!.trim()}`)
   }
+  out.push(restOnPage())
   out.push(`held: ${workout.activeAccessories.map(a => `${a.exerciseName} ${a.loggedSets.map(set => `${set.weight} x ${set.reps}`).join(', ')}`).sort().join('; ')}`)
   return out
 }
@@ -218,6 +229,7 @@ export const assistancePage = (plan: AssistancePlan): Page<State> => ({
     }
   }),
   perform: async (_, action) => {
+    nextTap()
     await perform(action)
     await settle()
   },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { composeAllSets, composeCrossSets, amrapTargetsFor, type ComposeInput, type CrossBlockPlan } from './workout-compose'
-import { calcCrossSets, calcMainSets, est1RMFromTm } from './calc'
+import { calcCrossSets, calcMainSets, est1RMFromTm, isSupplementalType } from './calc'
 import type { Set } from '../types/domain'
 
 const BAR = 45
@@ -123,12 +123,47 @@ describe('composeAllSets', () => {
     expect(composeAllSets(input({ template: 'none', added: ['supplemental'] })).all.some(s => s.added)).toBe(false)
   })
 
-  it('adds no supplemental for template "none", even with logged rows', () => {
-    const { all } = composeAllSets(input({
-      template: 'none',
-      loggedSets: [logged('fsl', 1, 200, 5)],
-    }))
-    expect(all.some(s => s.type === 'fsl')).toBe(false)
+  // Settings can change the scheme halfway through a workout. What was done under the first one
+  // used to vanish from the page while its rows stayed in the database.
+  describe('after a change of scheme', () => {
+    const done = [logged('fsl', 1, 200, 5), logged('fsl', 2, 205, 4)]
+    const supplemental = (over: Partial<ComposeInput>) => composeAllSets(input({ loggedSets: done, ...over })).all
+      .filter(s => isSupplementalType(s.type))
+      .map(s => `${s.type} ${s.setNumber}: ${s.weight} x ${s.reps}${s.added ? ', added' : ''}`)
+
+    it('leaves the sets that are done, and has the places that are left', () => {
+      expect(supplemental({ template: 'bbb' })).toEqual([
+        'fsl 1: 200 x 5', 'fsl 2: 205 x 4', 'bbb 3: 150 x 10', 'bbb 4: 150 x 10', 'bbb 5: 150 x 10',
+      ])
+    })
+
+    it('has nothing to do once as many are done as the new scheme has', () => {
+      const seven = [1, 2, 3, 4, 5, 6, 7].map(n => logged('bbs', n, 180, 5))
+      expect(supplemental({ template: 'fsl', loggedSets: seven })).toEqual(seven.map(s => `bbs ${s.setNumber}: 180 x 5`))
+      expect(supplemental({ template: 'none' })).toEqual(['fsl 1: 200 x 5', 'fsl 2: 205 x 4'])
+    })
+
+    it('goes by the last set of its own for a weight, also when it is changed back', () => {
+      const back = [...done, logged('bbb', 3, 160, 10)]
+      expect(supplemental({ template: 'bbb', loggedSets: back }).slice(2)).toEqual(['bbb 3: 150 x 10', 'bbb 4: 160 x 10', 'bbb 5: 160 x 10'])
+      expect(supplemental({ template: 'fsl', loggedSets: back })).toEqual([
+        'fsl 1: 195 x 5', 'fsl 2: 195 x 5', 'bbb 3: 160 x 10', 'fsl 4: 205 x 5', 'fsl 5: 205 x 5',
+      ])
+    })
+
+    it('makes an added set one of the new scheme, or of the old one if there is no new one', () => {
+      const five = [1, 2, 3, 4, 5].map(n => logged('fsl', n, 200, 5))
+      const added = { loggedSets: five, added: ['supplemental'] as const }
+      expect(supplemental({ ...added, template: 'bbb' }).at(-1)).toBe('bbb 6: 150 x 10, added')
+      expect(supplemental({ ...added, template: 'none' }).at(-1)).toBe('fsl 6: 200 x 5, added')
+    })
+
+    // Older versions counted from 1 again after a change.
+    it('shows two sets that have the same number', () => {
+      expect(supplemental({ template: 'bbb', loggedSets: [...done, logged('bbb', 1, 150, 10)] })).toEqual([
+        'bbb 1: 150 x 10', 'fsl 1: 200 x 5', 'fsl 2: 205 x 4', 'bbb 3: 150 x 10', 'bbb 4: 150 x 10', 'bbb 5: 150 x 10',
+      ])
+    })
   })
 })
 

@@ -11,7 +11,7 @@ persistWorkout()
 settleAfterEach()
 
 const PLANS: Record<string, AssistancePlan> = {
-  'one card': { exercises: { Dips: 60 }, sets: ASSISTANCE_SETS, upTo: ASSISTANCE_SETS + 1, also: ['change', 'dial', 'reopen'] },
+  'one card': { exercises: { Dips: 60 }, sets: ASSISTANCE_SETS, upTo: ASSISTANCE_SETS + 1, also: ['change', 'dial', 'reopen', 'skip rest'] },
   'two that change places': { exercises: { Dips: 60, Flyes: 30 }, sets: 1, upTo: 1, also: ['dial'] },
 }
 if (FULL) PLANS['two that change places'] = { exercises: { Dips: 60, Flyes: 30 }, sets: ASSISTANCE_SETS, upTo: ASSISTANCE_SETS + 1, also: [] }

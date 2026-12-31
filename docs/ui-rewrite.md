@@ -45,7 +45,9 @@ dumbbells and nothing for a lift without plates.
   so the bar is no taller at the moment the next set is due. The session meter has one cell per planned
   set. A set that was added has REMOVE until it is logged, at the top right, away from LOG. It asks
   nothing first: nothing is recorded yet, and the button that added the set comes back. Under 375px the
-  JOKER tag makes room for it, so the steppers stay put while a weight is dialled.
+  JOKER tag makes room for it, so the steppers stay put while a weight is dialled. An undo takes the
+  rest of that set with it, and the timer goes back to the rest before: LOG is easily tapped by accident
+  in the middle of one. A supplemental scheme chosen in Settings halfway is for the sets still to do.
 - **History.** Rows have two lines in two columns, so dates and loads align down the list. The chart's
   viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6).
 - **Records.** Training max history has a bar per change above the numbers. The shortest bar is a fifth
