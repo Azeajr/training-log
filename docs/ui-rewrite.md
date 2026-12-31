@@ -49,7 +49,9 @@ dumbbells and nothing for a lift without plates.
   rest of that set with it, and the timer goes back to the rest before: LOG is easily tapped by accident
   in the middle of one. A supplemental scheme chosen in Settings halfway is for the sets still to do.
 - **History.** Rows have two lines in two columns, so dates and loads align down the list. The chart's
-  viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6).
+  viewBox is close to a phone's width, which keeps axis labels near 10px (they were about 6). In the
+  edit screen, an added exercise has the three sets of the plan. + ADD SET has no REMOVE beside it: a
+  set that is left empty is not saved.
 - **Records.** Training max history has a bar per change above the numbers. The shortest bar is a fifth
   of the height, so read the numbers for size.
 

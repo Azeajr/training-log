@@ -6,7 +6,7 @@ import { createSignal, onSettled, For, Show, untrack } from 'solid-js'
 import { useParams, useNavigate } from '@solidjs/router'
 import { db } from '../db/index'
 import type { Exercise, DropRound, BandLoad, BandProfile } from '../types/domain'
-import { SET_TYPE_EDIT_ORDER } from '../lib/calc'
+import { ACCESSORY_SETS, SET_TYPE_EDIT_ORDER } from '../lib/calc'
 import { formatDateLong } from '../lib/format'
 import DurationInput from '../components/forms/DurationInput'
 import Rule from '../components/layout/Rule'
@@ -34,6 +34,7 @@ interface EditSet {
 interface EditAccSet {
   bandLoad?: BandLoad | null
   dropRounds?: DropRound[] | null
+  /** Absent on a set that was added here and is not saved yet. */
   id?: number
   setNumber: number
   weight: number | null
@@ -49,6 +50,23 @@ interface EditAccessory {
   exerciseType: 'reps' | 'timed' | 'distance'
   sets: EditAccSet[]
   notes: string
+}
+
+const addedSet = (setNumber: number): EditAccSet => ({ setNumber, weight: null, reps: null, duration: null, distance: null })
+const isEmpty = (s: EditAccSet) =>
+  s.weight === null && s.reps === null && s.duration === null && s.distance === null && !s.bandLoad && !s.dropRounds?.length
+
+/**
+ * What there is to save. A set that was added here and left empty is not one, and those after it
+ * move up. An exercise that was added with nothing filled in keeps them: History then names it.
+ */
+const setsToSave = ({ sets, originalExerciseId }: EditAccessory): EditAccSet[] => {
+  const out: EditAccSet[] = []
+  for (const s of sets) {
+    if (s.id !== undefined) out.push(s)
+    else if (!isEmpty(s)) out.push({ ...s, setNumber: (out.at(-1)?.setNumber ?? 0) + 1 })
+  }
+  return out.length === 0 && originalExerciseId === null ? sets : out
 }
 
 export default function HistoryEdit() {
@@ -196,6 +214,12 @@ export default function HistoryEdit() {
     setEditAccessories(prev => prev.map((acc, ai) => ai === accIdx ? { ...acc, notes: value } : acc))
   }
 
+  const addAccSet = (accIdx: number) => {
+    setEditAccessories(prev => prev.map((acc, ai) => ai === accIdx
+      ? { ...acc, sets: [...acc.sets, addedSet((acc.sets.at(-1)?.setNumber ?? 0) + 1)] }
+      : acc))
+  }
+
   const deleteAccessory = (accIdx: number) => {
     const acc = editAccessories()[accIdx]
     if (acc.originalExerciseId !== null) {
@@ -213,13 +237,7 @@ export default function HistoryEdit() {
         exerciseId: ex.id!,
         exerciseName: ex.name,
         exerciseType: ex.type,
-        sets: Array.from({ length: 5 }, (_, i) => ({
-          setNumber: i + 1,
-          weight: null,
-          reps: null,
-          duration: null,
-          distance: null,
-        })),
+        sets: Array.from({ length: ACCESSORY_SETS }, (_, i) => addedSet(i + 1)),
         notes: '',
       }])
     } else {
@@ -269,6 +287,7 @@ export default function HistoryEdit() {
   }
 
   const persistAccessory = async (acc: EditAccessory) => {
+    const sets = setsToSave(acc)
     const swapped = wasSwapped(acc)
     const existing = !swapped && acc.originalExerciseId === acc.exerciseId
       ? await db.accessorySets
@@ -277,10 +296,10 @@ export default function HistoryEdit() {
           .toArray()
       : []
     const existingByNum = new Map(existing.map(s => [s.setNumber, s]))
-    const wantedNums = new Set(acc.sets.map(s => s.setNumber))
+    const wantedNums = new Set(sets.map(s => s.setNumber))
 
-    const toInsert: typeof acc.sets[number][] = []
-    for (const s of acc.sets) {
+    const toInsert: EditAccSet[] = []
+    for (const s of sets) {
       const old = existingByNum.get(s.setNumber)
       if (old?.id != null) {
         await db.accessorySets.update(old.id, {
@@ -540,6 +559,12 @@ export default function HistoryEdit() {
                       </div>
                     )}
                   </For>
+                  <Button
+                    onClick={() => addAccSet(ai)}
+                    class="w-full text-left pl-2 mt-1 text-faint text-xs font-mono hover:text-accent tracking-widest"
+                  >
+                    + ADD SET
+                  </Button>
                   <NotesField
                     value={accAcc().notes}
                     onInput={v => updateAccNotes(ai, v)}

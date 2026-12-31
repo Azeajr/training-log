@@ -392,6 +392,58 @@ describe('HistoryEdit — accessory picker', () => {
     })
   })
 
+  const savedSets = async (sessionId: number) =>
+    (await db.accessorySets.where('sessionId').equals(sessionId).toArray()).map(s => [s.setNumber, s.weight, s.reps]).sort()
+  /** Weight and reps take turns: set 1 has fields 0 and 1. */
+  const enter = (field: number, value: string) => {
+    const input = screen.getAllByTestId('stepper-input')[field]
+    fireEvent.input(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+  }
+
+  it('an added exercise has the sets of the plan, and more on demand. The ones left empty are not saved', async () => {
+    const { sessionId } = await seedSessionWithExercise()
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByText('+ ADD ACCESSORY'))
+    fireEvent.click(await screen.findByText('Chinup'))
+    await waitFor(() => expect(screen.getAllByText(/^Set \d$/).map(el => el.textContent)).toEqual(['Set 1', 'Set 2', 'Set 3']))
+    fireEvent.click(screen.getByText('+ ADD SET'))
+    await screen.findByText('Set 4')
+
+    enter(0, '50')
+    enter(1, '8')
+    enter(6, '55')
+    enter(7, '6')
+    fireEvent.click(screen.getByText('SAVE'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+    expect(await savedSets(sessionId)).toEqual([[1, 50, 8], [2, 55, 6]])
+  })
+
+  it('an exercise that was there can get a set that was forgotten', async () => {
+    const { sessionId } = await seedSessionWithAccessorySets()
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByText('+ ADD SET'))
+    await screen.findByText('Set 3')
+    enter(4, '45')
+    enter(5, '10')
+    fireEvent.click(screen.getByText('+ ADD SET'))
+    await screen.findByText('Set 4')
+    fireEvent.click(screen.getByText('SAVE'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+    expect(await savedSets(sessionId)).toEqual([[1, 50, 8], [2, 50, 7], [3, 45, 10]])
+  })
+
+  it('a set added to an exercise that has only a note, and left empty, is not saved', async () => {
+    const { sessionId, exId } = await seedSessionWithExercise()
+    await db.accessoryNotes.add({ sessionId, exerciseId: exId, notes: 'ran out of time' })
+    renderHistoryEdit(sessionId)
+    fireEvent.click(await screen.findByText('+ ADD SET'))
+    await screen.findByText('Set 1')
+    fireEvent.click(screen.getByText('SAVE'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+    expect(await savedSets(sessionId)).toEqual([])
+  })
+
   it('updateAccSet with 2 accessories covers the non-matching accessory return path', async () => {
     // Seed session with 2 exercises each having an accessory set
     const liftId = await db.lifts.add({ name: 'Bench', order: 1, progressionIncrement: 5, baseWeight: 95, liftType: 'upper' })
