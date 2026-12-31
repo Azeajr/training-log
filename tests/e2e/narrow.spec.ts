@@ -23,6 +23,17 @@ async function renameLift(page: Page, from: string, to: string) {
   await expect(page.getByText(to, { exact: true })).toBeVisible()
 }
 
+/** On the setup wizard's first step, or the lift list in Settings. */
+async function addCrossBlock(page: Page, lift: string, movement: string) {
+  const row = page.locator('div.py-1').filter({ has: page.getByText(lift, { exact: true }) })
+  await row.getByRole('button', { name: 'advanced' }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('radio', { name: movement.toUpperCase(), exact: true }).click()
+  await modal.getByRole('button', { name: 'ADD BLOCK' }).click()
+  await modal.getByRole('button', { name: 'DONE' }).click()
+  await expect(modal).toHaveCount(0)
+}
+
 test('long lift names keep workout headers whole on a 375px phone', async ({ page }) => {
   const main = 'Close-Grip Paused Bench Press'
   const cross = 'Close-Grip Bench Press'
@@ -30,13 +41,7 @@ test('long lift names keep workout headers whole on a 375px phone', async ({ pag
   await expect(page.getByRole('heading', { name: /STEP 1/ })).toBeVisible()
   await renameLift(page, 'OHP', main)
   await renameLift(page, 'Bench', cross)
-  const row = page.locator('div.py-1').filter({ has: page.getByText(main, { exact: true }) })
-  await row.getByRole('button', { name: 'advanced' }).click()
-  const modal = page.getByRole('dialog')
-  await modal.getByRole('radio', { name: cross.toUpperCase(), exact: true }).click()
-  await modal.getByRole('button', { name: 'ADD BLOCK' }).click()
-  await modal.getByRole('button', { name: 'DONE' }).click()
-  await expect(modal).toHaveCount(0)
+  await addCrossBlock(page, main, cross)
 
   await page.getByRole('button', { name: 'NEXT' }).click()
   for (const name of [main, 'Deadlift', cross, 'Squat']) {
@@ -131,6 +136,69 @@ test('the next set can be logged without scrolling while a rest runs', async ({ 
   await startWorkout(page)
   await logSet(page, 5)
   expect(await roomUnderLog(page)).toBeGreaterThanOrEqual(0)
+})
+
+// The lift's next set is centered above the rest bar. A cross-lift and an exercise keep their
+// place on the page instead, so a LOG tapped just above the bar left the next one under it.
+test.describe('the next LOG is not left under the rest bar', () => {
+  test.use({ viewport: { width: 320, height: 568 } })
+
+  const LOG = { name: 'LOG', exact: true } as const
+
+  /** The next LOG has the least room there. The page may still be filling up, so it takes a few tries. */
+  async function logJustAboveBar(page: Page, block: Locator) {
+    const log = block.getByRole('button', LOG)
+    await expect.poll(async () => {
+      const [l, b] = [await box(log), await box(page.locator('[data-layout-anchor="session-bar"]'))]
+      const above = b.y - l.y - l.height
+      await page.evaluate(top => document.querySelector('main')!.scrollBy({ top, behavior: 'instant' }), 4 - above)
+      return Math.round(above)
+    }, { intervals: [200], message: 'LOG is just above the bar' }).toBe(4)
+    await log.click()
+  }
+
+  test('in a cross-lift', async ({ page }) => {
+    await addCrossBlock(page, 'OHP', 'Bench')
+    await completeSetupWizard(page)
+    await startWorkout(page)
+    const block = page.locator('[data-section^="cross-"]')
+    await logJustAboveBar(page, block)
+    expect(await roomUnderLog(page, block)).toBeGreaterThanOrEqual(0)
+  })
+
+  test('in an exercise', async ({ page }) => {
+    await completeSetupWizard(page)
+    await startWorkout(page)
+    await page.getByRole('button', { name: '+ CHOOSE PUSH' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^Dips/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'SAVE' }).click()
+    const block = page.locator('[data-section="assist-push"]')
+    await logJustAboveBar(page, block)
+    expect(await roomUnderLog(page, block)).toBeGreaterThanOrEqual(0)
+  })
+
+  // Its LOG comes further down the page with every set that is done.
+  test('when the lift is done and hands over to a cross-lift that is under way', async ({ page }) => {
+    await addCrossBlock(page, 'OHP', 'Bench')
+    await completeSetupWizard(page)
+    await startWorkout(page)
+    const block = page.locator('[data-section^="cross-"]')
+    const lift = page.locator('[data-section="main"], [data-section="supplemental"]')
+    const skipRest = page.getByRole('button', { name: 'SKIP REST' })
+    const logSets = async (where: Locator, sets: number) => {
+      for (let set = 1; set <= sets; set++) {
+        await where.getByRole('button', LOG).click()
+        await expect(skipRest).toBeVisible()
+        if (set < sets) await skipRest.click()
+      }
+    }
+    await logSets(block, 4)
+    await skipRest.click()
+    await page.getByRole('button', { name: 'SKIP REMAINING WARMUPS' }).click()
+    await logSets(lift, 8)
+    await expect(lift.getByRole('button', LOG)).toHaveCount(0)
+    expect(await roomUnderLog(page, block)).toBeGreaterThanOrEqual(0)
+  })
 })
 
 // Two things could make it: a line for what the bell says, and "+0:01" being a digit

@@ -57,14 +57,15 @@ export async function logSet(page: Page, reps: number) {
 
 /**
  * How far the next set's LOG clears the rest bar; negative if any of it is hidden.
+ * The first one on the page, or in `block`.
  *
  * Read once the page has stopped moving. LOG passes through plain sight on its way
  * to wherever it ends up, so a check that settles for the first good frame passes
  * on a page that goes on to cover it.
  */
-export async function roomUnderLog(page: Page) {
+export async function roomUnderLog(page: Page, block: Page | Locator = page) {
   await expect(page.getByRole('button', { name: 'SKIP REST' })).toBeVisible()
-  const log = page.getByRole('button', { name: 'LOG', exact: true }).first()
+  const log = block.getByRole('button', { name: 'LOG', exact: true }).first()
   const bar = page.locator('[data-layout-anchor="session-bar"]')
   let room = NaN
   await expect.poll(async () => {

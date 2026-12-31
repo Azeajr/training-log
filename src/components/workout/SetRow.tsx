@@ -153,7 +153,7 @@ export default function SetRow(props: Props) {
 
       {/* Active set — input form */}
       <Match when={!props.isCompleted && props.isActive}>
-        <div ref={props.activeRef} class="panel p-3 my-2 motion-arrive">
+        <div ref={props.activeRef} data-active-set="" class="panel p-3 my-2 motion-arrive">
           <SetReadout
             size="lg"
             weight={weight()}

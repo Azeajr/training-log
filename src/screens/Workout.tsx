@@ -32,7 +32,7 @@ import AccessoryLog from '../components/workout/AccessoryLog'
 import CrossBlockLog from '../components/workout/CrossBlockLog'
 import { liftWeightFloor, resolveLiftLoading, type PlateLoading } from '../lib/plate-loading'
 import RestTimer from '../components/workout/RestTimer'
-import { revealSet } from '../lib/scroll'
+import { activeSetIn, afterRestBar, revealLog, revealSet } from '../lib/scroll'
 import SessionBar, { isOutstanding, scrollToSection, type SessionSegment } from '../components/workout/SessionBar'
 import BottomBar from '../components/layout/BottomBar'
 import NotesField from '../components/forms/NotesField'
@@ -228,12 +228,14 @@ export default function Workout() {
   createEffect(activeRowEl, el => revealSet(el))
 
   // Once more after a rest starts. That waits for the set to be saved, so by
-  // then the row above is already in place over a bar that is about to grow and
-  // cover LOG. `--bar-h` follows the bar a frame after it is laid out.
-  const revealAboveRest = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-    const el = untrack(activeRowEl)
-    if (el?.isConnected) revealSet(el)
-  }))
+  // then the row above, or the block the lift handed over to, is already in place
+  // over a bar that is about to grow and cover LOG.
+  const revealAboveRest = () => afterRestBar(() => {
+    const row = untrack(activeRowEl)
+    if (row?.isConnected) return revealSet(row)
+    const next = untrack(nextBlock)
+    if (next) revealSet(activeSetIn(next.id))
+  })
 
   /** Whether a set of the plan has nothing left to log: it is done, or was skipped. */
   const isSettled = (planned: ComposedSet, index: number) =>
@@ -626,6 +628,7 @@ export default function Workout() {
       await checkPr(section.block.movementLiftId, section.block.movementName, weight, reps, dbId)
     }
     startRest(restTypeAfterSet(reps, s.reps), setData)
+    afterRestBar(() => revealLog(activeSetIn(`cross-${section.block.movementLiftId}`)))
   }
 
   const handleEditCross = (
@@ -1099,6 +1102,9 @@ export default function Workout() {
     return out
   }
 
+  /** The first block still owed. */
+  const nextBlock = () => segments().find(isOutstanding)
+
   // The linear cursor guides the page until it runs off the end — after which
   // roughly half the session's sets can still be unlogged, in blocks that don't
   // report a position. Hand off once, to the first block still owed.
@@ -1106,7 +1112,7 @@ export default function Workout() {
     () => allSets().length > 0 && workout.currentSetIndex >= allSets().length,
     ended => {
       if (!ended) return
-      const next = untrack(() => segments().find(isOutstanding))
+      const next = untrack(nextBlock)
       if (next) scrollToSection(next.id)
     },
     { defer: true },
