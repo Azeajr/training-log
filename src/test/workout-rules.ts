@@ -222,8 +222,9 @@ export function workoutRules(plan: Plan): Rules<State> & { make: Rules<State>['s
     const banner = !state.failure ? [] : offersRetry(plan, state) ? ['RETRY', 'dismiss'] : ['dismiss']
     const out = !state.failure || state.failure.since < (upTo.afterFailure ?? 1) ? [...banner, ...onThePage(state)] : banner
     // One thing goes wrong at a time: while a banner is up, only the set it is about can fail again.
-    const canFail = (action: string) => SAVES.test(action)
-      && (!state.failure || action === 'RETRY' || (action === 'LOG' && state.failure.name === state.current))
+    // With another scheme chosen since, the one in its place is another set.
+    const isItsSet = state.failure?.name === state.current && (!state.failure?.scheme || state.failure.scheme === state.scheme)
+    const canFail = (action: string) => SAVES.test(action) && (!state.failure || action === 'RETRY' || (action === 'LOG' && isItsSet))
     return also('fail') ? [...out, ...out.filter(canFail).map(action => `${action}, not saved`)] : out
   }
 

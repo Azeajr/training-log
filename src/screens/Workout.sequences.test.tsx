@@ -188,6 +188,14 @@ describe('a set that could not be saved', () => {
     expect(isMissing(await lift(WITH_SQUAT, 'cross LOG 2, not saved', 'cross LOG 2'))).toBe(false)
   })
 
+  // The rules of the walks know one failure at a time, so this one is only here.
+  it('stays missing when one of another scheme fails in its place: those are two sets', async () => {
+    const page = await lift(WEEK_1, ...MAIN_SETS, 'LOG, not saved', 'choose BBB and come back', 'LOG, not saved')
+    expect(page.filter(line => line.startsWith('not saved'))).toEqual([
+      'not saved: Supplemental set 1 · 130lb × 5, superseded', 'not saved: Supplemental set 1 · 100lb × 10, RETRY',
+    ])
+  })
+
   it('says so when it was an undo, and the set is still there', async () => {
     expect(await lift(WEEK_1, 'SKIP REMAINING WARMUPS', 'LOG', 'undo, not saved')).toContain('main 1: done 130 x 5 with undo')
     expect(toast()).toBe('Failed to undo set: disk full')
