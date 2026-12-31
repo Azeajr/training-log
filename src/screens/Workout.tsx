@@ -754,6 +754,9 @@ export default function Workout() {
       // still in flight would either miss that or land after it (F14).
       await setMutations.idle()
       await fn()
+    } catch (err) {
+      // Nothing changes on the page, so without this the tap seemed to do nothing.
+      showToast(`Could not end the session: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       finishRunning = false
       setFinishing(false)

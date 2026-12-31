@@ -441,6 +441,23 @@ describe('Workout screen — with active session', () => {
     })
   })
 
+  // The tap seemed to do nothing. FINISH and SKIP LIFT end it the same way.
+  it('says so when the database refuses to end the session, and goes on with it', async () => {
+    await db.sets.add({ sessionId: 1, type: 'warmup', setNumber: 1, weight: 45, reps: 5, isAmrap: false })
+    startSession(BENCH)
+    renderWorkout()
+    fireEvent.click(await findSessionOption('EXIT WITHOUT SAVING'))
+    await screen.findByText('Discard this attempt?')
+    vi.spyOn(db.sessions, 'delete').mockRejectedValueOnce(new Error('disk full'))
+    fireEvent.click(screen.getByText('EXIT'))
+
+    await waitFor(() => expect(toast()).toBe('Could not end the session: disk full'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(workout.activeSession?.id).toBe(1)
+    expect(await db.sets.count()).toBe(1)
+    expect(screen.getByRole('button', { name: 'EXIT WITHOUT SAVING' })).toBeEnabled()
+  })
+
   it('EXIT confirmed deletes the pending session row itself', async () => {
     // A leftover empty pending row would hold the week open (weekComplete)
     // and show the lift as not done on Today.
