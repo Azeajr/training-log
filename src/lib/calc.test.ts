@@ -244,6 +244,11 @@ describe('calcBbsSets', () => {
     expect(top(2)).toBeLessThan(top(3))
   })
 
+  it('counts only its own sets in the label', () => {
+    expect(getSupplementalLabel('bbs', [...calcFslSets(200).slice(0, 2), ...calcBbsSets(300, 1).slice(2)], 1)).toBe('BBS  8 × 5  60% TM')
+    expect(getSupplementalLabel('bbs', calcFslSets(200), 1)).toBeNull()
+  })
+
   it('labels the deload percentage rather than going silent', () => {
     expect(getSupplementalLabel('bbs', calcBbsSets(300, 4), 4)).toBe('BBS  10 × 5  50% TM')
   })

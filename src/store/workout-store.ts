@@ -23,6 +23,17 @@ export interface ActiveAccessory {
   notes?: string
 }
 
+/** What it takes to tell one logged set from another, wherever it is kept. */
+type LoggedSet = Partial<Pick<Set, 'type' | 'liftId'> & Pick<AccessorySet, 'exerciseId' | 'setNumber'>>
+const nameOf = ({ type, liftId, exerciseId, setNumber }: LoggedSet) => [type, liftId ?? exerciseId, setNumber].join(' ')
+
+interface Rest {
+  startedAt: number
+  type: RestType
+  /** The set it follows, by name. */
+  of: string | null
+}
+
 interface WorkoutState {
   activeSession: Session | null
   loggedSets: Set[]
@@ -34,6 +45,12 @@ interface WorkoutState {
   isResting: boolean
   restStartedAt: number | null
   restType: RestType
+  restOf: Rest['of']
+  /**
+   * The rests before this one, up to the last SKIP. Taking a set back takes its rest with it,
+   * and the one before runs on: LOG is easily tapped by accident in the middle of a rest.
+   */
+  earlierRests: Rest[]
   activeAccessories: ActiveAccessory[]
   notes: string
   /**
@@ -69,6 +86,8 @@ const PERSISTED_KEYS = [
   'isResting',
   'restStartedAt',
   'restType',
+  'restOf',
+  'earlierRests',
   'activeAccessories',
   'notes',
   'skippedSets',
@@ -91,6 +110,8 @@ const PERSISTED_VALIDATORS: Record<(typeof PERSISTED_KEYS)[number], (v: unknown)
   // Dropping a persisted pre-checkpoint `transition` value falls back to
   // `normal`, so an in-progress successful rest resumes with both bells.
   restType: v => v === 'normal' || v === 'fail',
+  restOf: v => v === null || typeof v === 'string',
+  earlierRests: v => Array.isArray(v) && v.every(rest => isPlainObject(rest) && typeof (rest as Rest).startedAt === 'number'),
   activeAccessories: Array.isArray,
   notes: v => typeof v === 'string',
   skippedSets: v => Array.isArray(v) && v.every(i => Number.isInteger(i) && (i as number) >= 0),
@@ -116,16 +137,21 @@ function loadFromStorage(): Partial<WorkoutState> {
   }
 }
 
-// Factory, not a shared constant: the mutators below edit arrays in
+// Factories, not shared constants: the mutators below edit arrays in
 // place, so each reset needs fresh array instances.
+const noRest = () => ({
+  isResting: false,
+  restStartedAt: null,
+  restType: 'normal' as const,
+  restOf: null,
+  earlierRests: [],
+})
 const emptyState = (): WorkoutState => ({
   activeSession: null,
   loggedSets: [],
   loggedCrossSets: [],
   currentSetIndex: 0,
-  isResting: false,
-  restStartedAt: null,
-  restType: 'normal',
+  ...noRest(),
   activeAccessories: [],
   notes: '',
   skippedSets: [],
@@ -188,6 +214,8 @@ function serializeSnapshot(): string {
       isResting:         workout.isResting,
       restStartedAt:     workout.restStartedAt,
       restType:          workout.restType,
+      restOf:            workout.restOf,
+      earlierRests:      workout.earlierRests,
       activeAccessories: workout.activeAccessories,
       notes:             workout.notes,
       // Listed here as well as in PERSISTED_KEYS. This serializer does not
@@ -296,6 +324,7 @@ export function unskipSet(index: number) {
 export function deleteLastSet(added?: AddedSet) {
   mutate((s) => {
     const last = s.loggedSets.pop()
+    if (last) endRestOf(s, last)
     if (last?.type === 'main' || last?.type === 'joker') takeFrom(s, 'joker')
     if (added) addTo(s, added)
   })
@@ -316,6 +345,7 @@ export function deleteLastCrossSetFor(liftId: number) {
   mutate((s) => {
     for (let i = s.loggedCrossSets.length - 1; i >= 0; i--) {
       if (s.loggedCrossSets[i].liftId === liftId) {
+        endRestOf(s, s.loggedCrossSets[i])
         s.loggedCrossSets.splice(i, 1)
         return
       }
@@ -323,12 +353,24 @@ export function deleteLastCrossSetFor(liftId: number) {
   })
 }
 
-export function startRest(type: RestType) {
-  mutate((s) => { Object.assign(s, { isResting: true, restStartedAt: Date.now(), restType: type }) })
+/** Rest from a set that was logged. It ends with SKIP, with the next set, or when that set is taken back. */
+export function startRest(type: RestType, after?: LoggedSet) {
+  mutate((s) => {
+    if (s.restStartedAt !== null) s.earlierRests.push({ startedAt: s.restStartedAt, type: s.restType, of: s.restOf })
+    Object.assign(s, { isResting: true, restStartedAt: Date.now(), restType: type, restOf: after ? nameOf(after) : null })
+  })
 }
 
 export function stopRest() {
-  mutate((s) => { Object.assign(s, { isResting: false, restStartedAt: null, restType: 'normal' }) })
+  mutate((s) => { Object.assign(s, noRest()) })
+}
+
+const endRestOf = (s: WorkoutState, set: LoggedSet) => {
+  const name = nameOf(set)
+  s.earlierRests = s.earlierRests.filter(rest => rest.of !== name)
+  if (s.restOf !== name) return
+  const before = s.earlierRests.pop()
+  Object.assign(s, before ? { restStartedAt: before.startedAt, restType: before.type, restOf: before.of } : noRest())
 }
 
 // Build an ActiveAccessory for a freshly-picked/seeded slot (no logged sets
@@ -423,11 +465,17 @@ export function editAccessorySet(
 }
 
 export function deleteLastAccessorySet(exerciseId: number) {
-  mutate((s) => { accessory(s, exerciseId)?.loggedSets.pop() })
+  mutate((s) => {
+    const last = accessory(s, exerciseId)?.loggedSets.pop()
+    if (last) endRestOf(s, last)
+  })
 }
 
 export function removeAccessory(exerciseId: number) {
-  mutate((s) => { s.activeAccessories = s.activeAccessories.filter((a) => a.exerciseId !== exerciseId) })
+  mutate((s) => {
+    for (const set of accessory(s, exerciseId)?.loggedSets ?? []) endRestOf(s, set)
+    s.activeAccessories = s.activeAccessories.filter((a) => a.exerciseId !== exerciseId)
+  })
 }
 
 export function setAccessoryNotes(exerciseId: number, notes: string) {

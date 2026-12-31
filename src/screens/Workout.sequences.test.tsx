@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent } from '@solidjs/testing-library'
 import { db } from '../db/index'
+import { updateSettings } from '../store/settings-store'
 import { toast } from '../store/toast-store'
 import { assistancePage, assistanceRules, type AssistancePlan } from '../test/assistance-walk'
 import { follow, settle, settleAfterEach } from '../test/walk'
@@ -97,6 +98,46 @@ describe('what a set weighs', () => {
   it('on a deload they stay at the week they are planned at', async () => {
     const deload: Plan = { week: 4, supplementalWeek: 1, supplemental: 5, ...anything }
     expect(await lift(deload, 'LOG', 'LOG', 'change main 1')).toContain('supplemental 1: to do 130 x 5')
+  })
+})
+
+describe('another supplemental scheme, chosen in Settings halfway', () => {
+  const HALFWAY = [...MAIN_SETS, 'LOG', 'LOG']
+  const heading = () => document.querySelector('[data-section="supplemental"]')?.textContent
+
+  it('leaves the sets that are done, with their undo, and has the ones that are left', async () => {
+    expect(await lift(WEEK_1, ...HALFWAY, 'choose BBB and come back')).toEqual(expect.arrayContaining([
+      'supplemental 1: done 130 x 5', 'supplemental 2: done 130 x 5 with undo',
+      'supplemental 3: current 100 x 10', 'supplemental 5: to do 100 x 10', 'bar: MAIN 3/3, BBB 2/5',
+    ]))
+    expect(heading()).toMatch(/BBB\s+3 × 10/)
+  })
+
+  it('leaves them when there are to be no more', async () => {
+    await lift(WEEK_1, ...HALFWAY)
+    await leaveAndComeBack(WEEK_1, () => updateSettings({ supplementalTemplate: 'none' }))
+    expect(heading()).toMatch(/FSL\s+2 × 5/)
+    expect(buttonsIn(document, 'COMPLETE SESSION')).toHaveLength(1)
+  })
+})
+
+describe('the rest timer after an undo', () => {
+  it('goes back to the rest that LOG was tapped in the middle of', async () => {
+    expect(await lift(WEEK_1, 'LOG', 'LOG', 'undo')).toContain('rest: since tap 1')
+  })
+
+  it('stops if there was none, or it was skipped', async () => {
+    expect(await lift(WEEK_1, 'LOG', 'undo')).toContain('rest: none')
+    expect(await lift(WEEK_1, 'LOG', 'SKIP REST', 'LOG', 'undo')).toContain('rest: none')
+  })
+
+  it('goes on if another set was logged since', async () => {
+    expect(await lift(WITH_SQUAT, 'LOG', 'cross LOG 2', 'undo')).toContain('rest: since tap 2')
+  })
+
+  it('goes with an assistance set too, and with an exercise that is taken away', async () => {
+    expect(await card('choose Dips', 'LOG Dips', 'LOG Dips', 'undo Dips')).toContain('rest: since tap 2')
+    expect(await card('choose Dips', 'LOG Dips', 'take away Dips')).toContain('rest: none')
   })
 })
 

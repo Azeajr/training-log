@@ -545,7 +545,7 @@ export default function Workout() {
       await checkPr(lift()!.id!, lift()!.name, weight, reps, dbId)
     }
 
-    startRest(restTypeAfterSet(reps, s.reps))
+    startRest(restTypeAfterSet(reps, s.reps), setData)
     revealAboveRest()
   }
 
@@ -625,7 +625,7 @@ export default function Workout() {
     if (isPrCandidate(setData.type, weight, reps)) {
       await checkPr(section.block.movementLiftId, section.block.movementName, weight, reps, dbId)
     }
-    startRest(restTypeAfterSet(reps, s.reps))
+    startRest(restTypeAfterSet(reps, s.reps), setData)
   }
 
   const handleEditCross = (
@@ -1024,12 +1024,16 @@ export default function Workout() {
       ? `${block.movementName.toUpperCase()}  logged · no longer prescribed`
       : getCrossLabel(block, block.movementName)
 
-  const supplementalLabel = () =>
-    getSupplementalLabel(
-      supplementalTemplate(),
-      fslSets(),
+  const supplementalLabel = () => {
+    const sets = fslSets()
+    const scheme = supplementalTemplate()
+    return getSupplementalLabel(
+      // With no set of the scheme in Settings, the ones that are there say what it was.
+      sets.some(s => s.type === scheme) ? scheme : sets.at(-1)?.type ?? scheme,
+      sets,
       effectiveSupplementalWeek(workout.activeSession?.week ?? 1, settings.deloadSupplemental) ?? 1,
     )
+  }
 
   /** The plan, what went beyond it, and one that was added and still waits. */
   const accessoryTotal = (acc: ActiveAccessory) => Math.max(ACCESSORY_SETS, acc.loggedSets.length) + (acc.adding ? 1 : 0)

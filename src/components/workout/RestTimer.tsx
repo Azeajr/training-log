@@ -24,14 +24,16 @@ import Button from '../ui/Button'
 const BONUS_STEP = 30
 
 export default function RestTimer() {
-  const [elapsed, setElapsed] = createSignal(0)
-  // Time added to *this* rest by the extend button. Derived from the rest's start
-  // so a new rest always begins unextended, and does so before the scheduling
-  // effect below reads it.
-  const [bonus, setBonus] = createSignal(() => {
-    void workout.restStartedAt
-    return 0
+  // Derived from the rest's start, so it is right at once. The worker's first tick takes a
+  // second, and until then an undo would show the rest that is gone.
+  const [elapsed, setElapsed] = createSignal(() => {
+    const startedAt = workout.restStartedAt
+    return startedAt === null ? 0 : Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
   })
+  // Time added to a rest by the extend button, by when it started. So a new rest always
+  // begins unextended, and one that an undo goes back to is as long as it was.
+  const [bonuses, setBonuses] = createSignal<Record<number, number>>({})
+  const bonus = () => bonuses()[workout.restStartedAt ?? 0] ?? 0
   let prevElapsed = -1
   let wakeLock: WakeLockSentinel | null = null
 
@@ -110,7 +112,7 @@ export default function RestTimer() {
     restType: workout.restType,
     notify: settings.restTimerNotifications,
     t: activeThresholds(),
-  }), ({ isResting, restStartedAt, restType, notify, t }) => {
+  }), ({ isResting, restStartedAt, restType, notify, t }, last) => {
     if (!isResting || restStartedAt == null) {
       prevElapsed = -1
       if (notify) cancelRest()
@@ -138,7 +140,9 @@ export default function RestTimer() {
       restStartedAt, type: restType, thresholds: t,
       hidden: document.hidden, notify,
     })
-    if (notify) scheduleRest(restStartedAt, restType, t)
+    // A bell that was due while the screen was closed still rings when it opens. After that it
+    // has rung, and going back to an earlier rest does not ring it again.
+    if (notify) scheduleRest(restStartedAt, restType, t, { late: last === undefined })
     void requestWakeLock()
     ensureAudioCtx()
     // The page's own liveness, independent of message delivery. Worker beats
@@ -186,10 +190,12 @@ export default function RestTimer() {
 
   createEffect(() => ({
     isResting: workout.isResting,
+    startedAt: workout.restStartedAt,
     e: elapsed(),
     type: workout.restType,
     t: activeThresholds(),
-  }), ({ isResting, e, type, t }) => {
+  }), ({ isResting, startedAt, e, type, t }, last) => {
+    if (startedAt !== last?.startedAt) prevElapsed = -1
     if (!isResting || e === 0) return
     const prev = prevElapsed
     prevElapsed = e
@@ -240,7 +246,8 @@ export default function RestTimer() {
             <Button
               onClick={() => {
                 trace('rest.extend', { by: BONUS_STEP, elapsed: elapsed() })
-                setBonus(b => b + BONUS_STEP)
+                const startedAt = workout.restStartedAt!
+                setBonuses(all => ({ ...all, [startedAt]: (all[startedAt] ?? 0) + BONUS_STEP }))
               }}
               aria-label="Add 30 seconds to this rest"
               class="border border-border px-3 py-3 font-mono text-text-dim text-xs tracking-widest hover:border-accent hover:text-accent"

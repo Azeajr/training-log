@@ -530,6 +530,39 @@ describe('loadFromStorage', () => {
     expect(restored.workout.currentSetIndex).toBe(3)
   })
 
+  it('goes back to the rest before after a reload, and does without in a workout from an older version', async () => {
+    const set = (setNumber: number) => ({ sessionId: 1, type: 'main' as const, setNumber, weight: 100, reps: 5, isAmrap: false })
+    const store = await import('./workout-store')
+    const dispose = createRoot(d => { store.setupWorkoutPersistence(); return d })
+    for (const n of [1, 2]) { store.logSet(set(n)); store.startRest(n === 1 ? 'fail' : 'normal', set(n)) }
+    await new Promise(r => setTimeout(r, 0))
+    dispose()
+    const saved = JSON.parse(localStorage.getItem('workout-store')!)
+    const first = saved.state.earlierRests[0].startedAt
+
+    vi.resetModules()
+    const restored = await import('./workout-store')
+    restored.deleteLastSet()
+    expect(restored.workout).toMatchObject({ isResting: true, restStartedAt: first, restType: 'fail' })
+
+    delete saved.state.restOf
+    delete saved.state.earlierRests
+    localStorage.setItem('workout-store', JSON.stringify(saved))
+    vi.resetModules()
+    const older = await import('./workout-store')
+    older.deleteLastSet()
+    expect(older.workout).toMatchObject({ isResting: true, restStartedAt: saved.state.restStartedAt })
+  })
+
+  it('drops a malformed list of rests rather than storing it', async () => {
+    for (const earlierRests of ['nope', [1], [{ startedAt: 'now' }], [null], null]) {
+      localStorage.setItem('workout-store', JSON.stringify({ v: 1, state: { earlierRests, restOf: 7 } }))
+      vi.resetModules()
+      const { workout: w } = await import('./workout-store')
+      expect([w.earlierRests, w.restOf], JSON.stringify(earlierRests)).toEqual([[], null])
+    }
+  })
+
   it('drops a malformed skipped-set list rather than storing it', async () => {
     for (const skippedSets of ['nope', [1, 'two'], [-1], [1.5], null]) {
       localStorage.setItem('workout-store', JSON.stringify({ v: 1, state: { skippedSets } }))

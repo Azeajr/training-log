@@ -1,10 +1,10 @@
 import {
   calcMainSets, calcWarmup, calcAmrapTarget, calcSupplementalSets, calcJokerSet, calcJokerIncrement,
   amrapTargetReps, est1RMFromTm, applyMainCascadeToSupplemental, applySupplementalOverride,
-  supplementalSourceSetNumber, effectiveSupplementalWeek, jokerChainBaseWeight, JOKER_MIN_REPS,
+  supplementalSourceSetNumber, effectiveSupplementalWeek, isSupplementalType, jokerChainBaseWeight, JOKER_MIN_REPS,
 } from './calc'
 import type { AmrapTarget, MainSet, FslSet, WarmupSet, JokerSet, CrossSet } from './calc'
-import type { Set, SupplementalTemplate, DeloadSupplemental, HighRepDiscount } from '../types/domain'
+import type { Set, SupplementalSetType, SupplementalTemplate, DeloadSupplemental, HighRepDiscount } from '../types/domain'
 
 // The Workout screen's set derivation, lifted out of the component that renders
 // it. These were always pure — plain inputs in, plain data out, no signal reads —
@@ -127,14 +127,21 @@ export function composeAllSets(input: ComposeInput): {
   // this week's main sets. On a remapped deload (eff !== week) the supplemental
   // weight is decoupled from the lighter deload top set, so skip the cascade.
   if (loggedSource && eff === week) fsl = applyMainCascadeToSupplemental(fsl, template, loggedSource.weight)
-  const extraFsl: FslSet[] = template === 'none' ? [] : loggedSets
-    .filter(s => s.type === template && s.setNumber > fsl.length)
-    .sort((a, b) => a.setNumber - b.setNumber)
-    .map(s => ({ setNumber: s.setNumber, weight: s.weight, reps: s.reps, type: template }))
-  const supplemental: (FslSet & { added?: AddedSet })[] = [...fsl, ...extraFsl]
+  // Settings can change the scheme halfway through a workout. A set that is done stays what it
+  // was, in the place it had, and the new scheme has the places that are left.
+  const own = loggedSets.filter(s => s.type === template)
+  const others = loggedSets.filter(s => isSupplementalType(s.type) && s.type !== template)
+  const isIn = (sets: Set[], { setNumber }: FslSet) => sets.some(s => s.setNumber === setNumber)
+  const supplemental: (FslSet & { added?: AddedSet })[] = [
+    ...fsl.filter(s => isIn(own, s) || !isIn(others, s)),
+    ...[...others, ...own.filter(s => s.setNumber > fsl.length)]
+      .map(s => ({ setNumber: s.setNumber, weight: s.weight, reps: s.reps, type: s.type as SupplementalSetType })),
+  ].sort((a, b) => a.setNumber - b.setNumber)
   const last = supplemental.at(-1)
   if (last && added.includes('supplemental')) {
-    supplemental.push({ ...last, setNumber: last.setNumber + 1, added: 'supplemental' })
+    // One more of the scheme in Settings. If that has none, one more of what was done.
+    const like = supplemental.findLast(s => s.type === template) ?? fsl.at(-1) ?? last
+    supplemental.push({ ...like, setNumber: last.setNumber + 1, added: 'supplemental' })
   }
 
   const jokers: (JokerSet & { added?: AddedSet })[] = loggedSets

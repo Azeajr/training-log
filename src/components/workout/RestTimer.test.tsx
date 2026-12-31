@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, within } from '@solidjs/testing-library'
 import RestTimer from './RestTimer'
-import { startRest, stopRest, startSession, clearSession } from '../../store/workout-store'
+import { startRest, stopRest, startSession, clearSession, logSet, deleteLastSet } from '../../store/workout-store'
 import { updateSettings } from '../../store/settings-store'
 import type { Session } from '../../types/domain'
 
@@ -150,6 +150,73 @@ describe('RestTimer — audio/vibration cues', () => {
     startRest('normal')
     await vi.advanceTimersByTimeAsync(89_000)
     expect(vibrateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('RestTimer — back to the rest before', () => {
+  beforeEach(() => {
+    clearSession()
+    noopWakeLock()
+    vibrateMock.mockClear()
+    Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, writable: true, configurable: true })
+    vi.useFakeTimers()
+  })
+
+  afterEach(async () => {
+    stopRest()
+    clearSession()
+    vi.useRealTimers()
+    await drainMicro()
+  })
+
+  const vibrateMock = vi.fn()
+  const log = (setNumber: number) => {
+    const set = { sessionId: 1, type: 'main' as const, setNumber, weight: 100, reps: 5, isAmrap: false }
+    logSet(set)
+    startRest('normal', set)
+  }
+  const shown = () => screen.getByTestId('rest-timer-display').textContent
+
+  it('shows its time at once, and rings the bells that are still to come', async () => {
+    render(() => <RestTimer />)
+    log(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    log(2)
+    expect(shown()).toBe('1:30')
+    await vi.advanceTimersByTimeAsync(5_000)
+    deleteLastSet()
+    await drainMicro()
+    expect(shown()).toBe('0:25')
+    await vi.advanceTimersByTimeAsync(24_000)
+    expect(vibrateMock).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(vibrateMock).toHaveBeenCalledOnce()
+  })
+
+  it('is as long as it was made with +30s', async () => {
+    render(() => <RestTimer />)
+    log(1)
+    screen.getByText('+30s').click()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(shown()).toBe('1:40')
+    log(2)
+    expect(shown()).toBe('1:30')
+    deleteLastSet()
+    await drainMicro()
+    expect(shown()).toBe('1:40')
+  })
+
+  it('does not ring one again that has rung', async () => {
+    render(() => <RestTimer />)
+    log(1)
+    await vi.advanceTimersByTimeAsync(100_000)
+    log(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(vibrateMock).toHaveBeenCalledOnce()
+    deleteLastSet()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(shown()).toBe('+0:20')
+    expect(vibrateMock).toHaveBeenCalledOnce()
   })
 })
 
@@ -330,6 +397,41 @@ describe('RestTimer — SW notification scheduling', () => {
     const calls = postMessage.mock.calls.map(c => c[0])
     expect(calls.filter(c => c.type === 'cancel' && c.tag === 'rest-timer')).toHaveLength(1)
     expect(calls.filter(c => c.type === 'schedule' && c.tag === 'rest-timer')).toHaveLength(2)
+  })
+
+  it('notifies only of the bells still to come when an undo goes back to a rest', async () => {
+    render(() => <RestTimer />)
+    await drain()
+    const now = vi.spyOn(Date, 'now')
+    const start = new Date('2026-01-06T18:00:00').getTime()
+    for (const [setNumber, at] of [[1, start], [2, start + 100_000]]) {
+      now.mockReturnValue(at)
+      const set = { sessionId: 1, type: 'main' as const, setNumber, weight: 100, reps: 5, isAmrap: false }
+      logSet(set)
+      startRest('normal', set)
+      await drain()
+    }
+    postMessage.mockClear()
+    deleteLastSet()
+    await drain()
+    now.mockRestore()
+    expect(postMessage.mock.calls.map(c => c[0]).filter(c => c.type === 'schedule').map(c => c.fireAt)).toEqual([start + 180_000])
+  })
+
+  it('does not notify again of a bell that has rung when the rest is made longer', async () => {
+    const { getByText } = render(() => <RestTimer />)
+    await drain()
+    const now = vi.spyOn(Date, 'now')
+    const start = new Date('2026-01-06T18:00:00').getTime()
+    now.mockReturnValue(start)
+    startRest('normal')
+    await drain()
+    postMessage.mockClear()
+    now.mockReturnValue(start + 130_000)
+    getByText('+30s').click()
+    await drain()
+    now.mockRestore()
+    expect(postMessage.mock.calls.map(c => c[0]).filter(c => c.type === 'schedule').map(c => c.fireAt)).toEqual([start + 210_000])
   })
 
   it('stopping rest cancels only the rest timer; the stalled timer stays armed', async () => {

@@ -9,8 +9,8 @@ export const SUPPLEMENTAL_SETS = FULL ? 2 : 1
 export const ASSISTANCE_SETS = FULL ? 3 : 1
 
 /** For `vi.mock('../lib/calc')`. */
-export const shortPlan = (calc: typeof import('../lib/calc')) => ({
+export const shortPlan = (calc: typeof import('../lib/calc'), supplemental = SUPPLEMENTAL_SETS) => ({
   ...calc,
   ACCESSORY_SETS: ASSISTANCE_SETS,
-  calcSupplementalSets: (...args: Parameters<typeof calc.calcSupplementalSets>) => calc.calcSupplementalSets(...args).slice(0, SUPPLEMENTAL_SETS),
+  calcSupplementalSets: (...args: Parameters<typeof calc.calcSupplementalSets>) => calc.calcSupplementalSets(...args).slice(0, supplemental),
 })
